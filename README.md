@@ -5,7 +5,7 @@
 
 # Droplet Docs
 
-The [current implementation plan](docs/implementation-plan.md) describes the proposed local overhaul, review/commit checkpoints, and Podman workflow. It is a draft for review; Jarvis is outside its implementation scope. The [source research](docs/environmental-data-research-2026-10-28.md) records data options and limitations.
+The [current implementation plan](docs/implementation-plan.md) governs the authorized local overhaul, review/commit checkpoints, and Podman workflow; Jarvis is outside its implementation scope. Checkpoint 1 has produced an [English/German experience proposal](docs/environmental-experience.md), [evidence contract](docs/environmental-evidence-contract.md), and [source register](docs/environmental-source-register.md), with [decisions and local verification](docs/checkpoint-1-record.md). Implementation is stopped for review before checkpoint 2; these documents do not describe newly shipped application features. The [source research](docs/environmental-data-research-2026-10-28.md) records broader options and limitations.
 
 Droplet is Germany's Platform: an operational dashboard for monitoring regional water conditions, source freshness, forecast pressure, and AI-assisted observations.
 

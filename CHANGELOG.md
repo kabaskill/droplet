@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Completed the local checkpoint-1 proposal for review: English/German desktop/mobile overview, topic detail and professional exploration, a three-free-tier capability matrix preserving existing signed-in history, and typed evidence/place/finding contracts with traceable example cases.
+- Added bounded source selections, open decision records and baseline verification evidence (42 backend tests, frontend type checking/lint, local Podman/Compose configuration). Running-stack verification remains pending. These are documentation deliverables; no new interface, schema, ingestion or deployment is included.
 - Added a draft implementation plan for the environmental-data overhaul, with eight local checkpoints, per-source commit stops, early English/German localization, and Podman-based verification.
 - Replaced the older water-focused roadmap; retained source research and historical release notes as reference material.
 - Recorded that the map source remains undecided and that Jarvis work is excluded from the local implementation plan. These entries describe planning changes, not implemented product features.
