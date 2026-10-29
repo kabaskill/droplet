@@ -1,6 +1,8 @@
 import { refreshKeycloakToken } from "@/features/auth/keycloak"
 import { useAuthStore } from "@/features/auth/auth-store"
 
+export const WATER_VIEW_VERSION = "water-compatible/2"
+
 export type Station = {
   id: string
   name: string

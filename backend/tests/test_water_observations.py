@@ -227,7 +227,7 @@ class WaterPersistenceTest(WaterDatabaseCase):
             conn.execute(text("INSERT INTO reservoir_snapshots VALUES (1, 0)"))
         migrate_water_schema(self.engine)
         with self.engine.connect() as conn:
-            self.assertEqual(2, conn.scalar(select(func.count()).select_from(versions)))
+            self.assertEqual(3, conn.scalar(select(func.count()).select_from(versions)))
             self.assertEqual(
                 1, conn.scalar(text("SELECT count(*) FROM reservoir_snapshots"))
             )

@@ -6,11 +6,31 @@ from backend.auth.decorators import require_auth
 from backend.models.database import session_scope
 from backend.repositories.water import (
     DISCOVERY_REGIONS,
-    current_conditions,
     observation_history,
 )
 
+from backend.cache.environment import cached_view
+from backend.services.environment_views import load_overview, evaluate_overview
+from backend.services.environment_contracts import API_VERSION, VIEW_VERSION
+
 water_bp = Blueprint("water", __name__)
+
+
+@water_bp.get("/metadata")
+def metadata():
+    from sqlalchemy import select
+    from backend.models.environment import Place, PlaceAssociation
+    with session_scope() as session:
+        def load():
+            return {"places": [dict(id=p.id, kind=p.kind, name=p.name, adminCode=p.admin_code,
+                latitude=p.latitude, longitude=p.longitude, metadataVersion=p.metadata_version)
+                for p in session.scalars(select(Place).order_by(Place.id))],
+                "associations": [dict(id=a.id, placeId=a.place_id, topic=a.topic, entityId=a.entity_id,
+                    state=a.state, method=a.method, scope=a.scope, version=a.version, candidates=a.candidates,
+                    reason=a.reason, distanceKm=a.distance_km, evidenceRef=a.evidence_ref)
+                    for a in session.scalars(select(PlaceAssociation).where(PlaceAssociation.valid_to.is_(None)))]}
+        payload, cache = cached_view(session, ["metadata"], load)
+        return jsonify({**payload, "meta": {"apiVersion": API_VERSION, "cache": cache}})
 
 
 @water_bp.after_request
@@ -18,6 +38,8 @@ def prevent_shared_history_cache(response):
     # Account responses must never enter public intermediary/browser persistence caches.
     response.headers["Cache-Control"] = "private, no-store"
     response.headers["Vary"] = "Authorization"
+    response.headers["X-Droplet-API-Version"] = API_VERSION
+    response.headers["X-Droplet-View-Version"] = VIEW_VERSION
     return response
 
 
@@ -25,12 +47,9 @@ def prevent_shared_history_cache(response):
 def regions():
     now = datetime.now(UTC)
     with session_scope() as session:
-        return jsonify(
-            [
-                current_conditions(session, region_id, now)
-                for region_id in DISCOVERY_REGIONS
-            ]
-        )
+        payload, cache = cached_view(session, ["map"], lambda: [
+            load_overview(session, region_id, now) for region_id in DISCOVERY_REGIONS], now=now)
+        return jsonify([evaluate_overview(row, now, cache) for row in payload])
 
 
 @water_bp.get("/regions/<region_id>")
@@ -38,7 +57,10 @@ def region(region_id):
     if region_id not in DISCOVERY_REGIONS:
         return jsonify(code="unknown_region", error="Unknown region"), 404
     with session_scope() as session:
-        return jsonify(current_conditions(session, region_id, datetime.now(UTC)))
+        now = datetime.now(UTC)
+        payload, cache = cached_view(session, ["overview", region_id],
+            lambda: load_overview(session, region_id, now), now=now)
+        return jsonify(evaluate_overview(payload, now, cache))
 
 
 @water_bp.get("/regions/<region_id>/recent")
@@ -50,16 +72,11 @@ def recent(region_id):
         return jsonify(code="recent_fixed_window", error="Recent history always covers the last 24 hours"), 400
     end = datetime.now(UTC)
     with session_scope() as session:
-        return jsonify(
-            observation_history(
-                session,
-                region_id,
-                end - timedelta(hours=24),
-                end,
-                "hour",
-                details=False,
-            )
-        )
+        # Quantize the moving query bound to one minute; keep the actual range explicit.
+        end = end.replace(second=0, microsecond=0)
+        payload, cache = cached_view(session, ["recent", region_id, end.isoformat()],
+            lambda: observation_history(session, region_id, end - timedelta(hours=24), end, "hour", details=False))
+        return jsonify({**payload, "meta": {"apiVersion": API_VERSION, "cache": cache}})
 
 
 @water_bp.get("/regions/<region_id>/details")
@@ -68,9 +85,10 @@ def details(region_id):
     if region_id not in DISCOVERY_REGIONS:
         return jsonify(code="unknown_region", error="Unknown region"), 404
     with session_scope() as session:
-        return jsonify(
-            current_conditions(session, region_id, datetime.now(UTC), details=True)
-        )
+        now = datetime.now(UTC)
+        payload, cache = cached_view(session, ["details", region_id],
+            lambda: load_overview(session, region_id, now, details=True), subject=g.current_user["subject"], now=now)
+        return jsonify(evaluate_overview(payload, now, cache))
 
 
 @water_bp.get("/regions/<region_id>/history")
@@ -83,7 +101,9 @@ def history(region_id):
     except ValueError as error:
         return jsonify(code="invalid_history_range", error=str(error)), 400
     with session_scope() as session:
-        return jsonify(observation_history(session, region_id, start, end, interval))
+        payload, cache = cached_view(session, ["history", region_id, start.isoformat(), end.isoformat(), interval],
+            lambda: observation_history(session, region_id, start, end, interval), subject=g.current_user["subject"])
+        return jsonify({**payload, "meta": {"apiVersion": API_VERSION, "cache": cache}})
 
 
 def history_range(args, now):
@@ -100,7 +120,7 @@ def history_range(args, now):
         return stamp.astimezone(UTC)
 
     try:
-        end = parse(args["end"]) if "end" in args else now
+        end = parse(args["end"]) if "end" in args else now.replace(second=0, microsecond=0)
         start = parse(args["start"]) if "start" in args else end - timedelta(days=7)
     except (ValueError, TypeError):
         raise ValueError("Use ISO timestamps with timezone for start and end") from None

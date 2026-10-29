@@ -2,6 +2,8 @@
 
 28 October 2026 · Checkpoint 1 review specification, not a migration or implemented API.
 
+Checkpoint 3 implements the compatible measured-data subset and additive typed storage described in the [foundation record](environment-foundation.md). The future-source examples below remain contracts, not claims of enabled integrations.
+
 Companion documents: [experience](environmental-experience.md), [sources](environmental-source-register.md), [decisions and verification](checkpoint-1-record.md).
 
 ## Boundaries and existing data

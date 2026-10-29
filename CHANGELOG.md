@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Completed local checkpoint 3: additive typed evidence/revisions and place associations, provenance and release promotion, independent bounded gauge/rainfall jobs, source-check diagnostics, versioned Redis caches with age-correct responses and private scope isolation. Existing accounts, saved/default places and measured history remain compatible.
+- Verified 72 backend tests, 8 localization tests, frontend lint/types/build, PostgreSQL restore/rollback and concurrent writers, live Redis outage recovery, independent source refresh and EN/DE signed-in history. Added policy and recovery documentation. Future source tables are empty extension points; no new source integration, map selection, push or deployment is included.
+
 - Completed local checkpoint 2: English/German catalogues, persisted language choice, browser/default fallback, locale-aware measurements/dates/relative times/plurals, and translated active navigation, maps, history, account/error screens and accessible labels. Timezone and canonical API evidence remain independent of language.
 - Added stable water API validation codes, Keycloak locale handoff and bilingual fresh-realm configuration. Verified 44 backend tests, 8 localization tests, frontend lint/types/build, desktop/mobile layouts, local sign-in/out and saved/default places. Added isolated Podman startup/stop/recovery documentation and verified persistent local volumes; no source expansion, schema migration or deployment is included.
 - Completed the local checkpoint-1 proposal for review: English/German desktop/mobile overview, topic detail and professional exploration, a three-free-tier capability matrix preserving existing signed-in history, and typed evidence/place/finding contracts with traceable example cases.

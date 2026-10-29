@@ -31,6 +31,8 @@ All entries recorded 28 October 2026. Source versions/references are in the regi
 | D11 | EEA German nitrate/site coverage and UBA current endpoint/averaging schema still need sample audit | Dependencies for 6b/6a respectively; no unsupported nationwide/history promises |
 | D12 | UI language selection and formatting use EN/DE; timezone independent; browser-local language preference initially | Proposal for checkpoint 2; account-synced preference is undecided and unnecessary for initial localization |
 
+Checkpoint 3 follow-up: D6 policies and D7 additive storage are implemented/documented in [the foundation](environment-foundation.md). Future source thresholds are starting policies subject to their sample validation; map/professional/access/rights gates remain unchanged.
+
 ## Preflight evidence
 
 `git status --short` was empty before work. Branch was `main`; `git merge-base --is-ancestor 8818801a HEAD` succeeded. Recent history started with `2802bde3` (revised plan), `8818801a` (measured-water baseline), and `fdd46adc` (earlier planning). Read the completed [baseline verification](baseline-verification-2026-10-28.md); no remote audit was repeated. No applicable `AGENTS.md` was found in the repository or parent chain.

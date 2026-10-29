@@ -8,6 +8,8 @@ from typing import Any, Mapping
 from uuid import UUID
 
 import requests
+from requests.adapters import HTTPAdapter
+from urllib3.util.retry import Retry
 
 from backend.services import environmental_sources as sources
 from backend.services.water_catalog import TARGETS, configured_station
@@ -150,6 +152,8 @@ def parse_water_station(
     if not -90 <= latitude <= 90 or not -180 <= longitude <= 180:
         raise ValueError("Invalid gauge coordinates")
     return dict(
+        _evidence={"quality": "unknown", "flags": {key: measurement.get(key) for key in ("stateMnwMhw", "stateNswHsw")},
+                   "original": {"station": dict(station)}, "basis": "source_record"},
         region_id=region_id,
         station_id=station_id,
         station_name=name,
@@ -171,6 +175,7 @@ def parse_rainfall_product(
 ) -> tuple[datetime, datetime, float]:
     """Require all 24 hourly observations; a partial sum is not 24-hour rainfall."""
     hours: dict[datetime, float | None] = {}
+    conflicts = set()
     for row in sources._read_dwd_rows(raw_text):
         if row.get("STATIONS_ID", "").lstrip("0") != station_id.lstrip("0"):
             continue
@@ -186,8 +191,8 @@ def parse_rainfall_product(
         except (ValueError, TypeError):
             value = None
         if stamp in hours and hours[stamp] != value:
-            value = None
-        hours[stamp] = value
+            conflicts.add(stamp)
+        hours[stamp] = None if stamp in conflicts else value
     if not hours:
         raise ValueError("No rainfall observations for the selected station")
     end = max(hours)
@@ -198,43 +203,55 @@ def parse_rainfall_product(
 
 
 def fetch_measured_observations(
-    targets=None, timeout: float = 8, now: datetime | None = None
+    targets=None, timeout: float = 8, now: datetime | None = None, families=("water", "rainfall")
 ) -> dict:
     targets = TARGETS if targets is None else targets
     now = now or datetime.now(UTC)
+    if not set(families) <= {"water", "rainfall"}:
+        raise ValueError("Unknown source family")
     result: dict = {"water": [], "rainfall": [], "failures": {}}
     with requests.Session() as http:
-        try:
-            stations = sources._get_json(
-                http,
-                sources.PEGELONLINE_URL,
-                {
-                    "includeTimeseries": "true",
-                    "includeCurrentMeasurement": "true",
-                    "includeCharacteristicValues": "true",
-                    "prettyprint": "false",
-                },
-                timeout,
-            )
-            if not isinstance(stations, list):
-                raise ValueError("Unexpected gauge payload")
-        except SOURCE_ERRORS as error:
-            LOGGER.warning("Measured water source unavailable: %s", error)
-            stations = []
-        rain_products: dict[str, tuple[datetime, datetime, float]] = {}
+        retry = Retry(total=2, backoff_factor=0.5, status_forcelist=(429, 502, 503, 504),
+                      allowed_methods={"GET"}, respect_retry_after_header=False)
+        http.mount("https://", HTTPAdapter(max_retries=retry))
+        stations = []
+        if "water" in families:
+            try:
+                stations = sources._get_json(
+                    http,
+                    sources.PEGELONLINE_URL,
+                    {
+                        "includeTimeseries": "true",
+                        "includeCurrentMeasurement": "true",
+                        "includeCharacteristicValues": "true",
+                        "prettyprint": "false",
+                    },
+                    timeout,
+                )
+                if not isinstance(stations, list):
+                    raise ValueError("Unexpected gauge payload")
+            except SOURCE_ERRORS as error:
+                LOGGER.warning("Measured water source unavailable: %s", error)
+                stations = []
+        rain_products: dict[str, tuple] = {}
         for region_id, target in targets.items():
             failures = []
-            try:
-                result["water"].append(
-                    parse_water_station(
-                        region_id, configured_station(stations, region_id, target), now
+            if "water" in families:
+                try:
+                    result["water"].append(
+                        parse_water_station(
+                            region_id, configured_station(stations, region_id, target), now
+                        )
                     )
-                )
-            except SOURCE_ERRORS as error:
-                LOGGER.warning(
-                    "Measured water unavailable for %s: %s", region_id, error
-                )
-                failures.append("water")
+                except SOURCE_ERRORS as error:
+                    LOGGER.warning(
+                        "Measured water unavailable for %s: %s", region_id, error
+                    )
+                    failures.append("water")
+            if "rainfall" not in families:
+                if failures:
+                    result["failures"][region_id] = failures
+                continue
             try:
                 candidates = sources._nearest_dwd_stations(
                     http, sources.DWD_SOURCE_KIND_PRECIPITATION, target, timeout
@@ -259,11 +276,16 @@ def fetch_measured_observations(
                             raw_text = sources._fetch_dwd_product_text(
                                 http, url, "produkt_rr_stunde_", timeout
                             )
-                            rain_products[station.station_id] = parse_rainfall_product(
-                                raw_text, station.station_id, now
-                            )
-                        start, end, total = rain_products[station.station_id]
+                            start, end, total = parse_rainfall_product(raw_text, station.station_id, now)
+                            original = [row for row in sources._read_dwd_rows(raw_text)
+                                        if row.get("STATIONS_ID", "").lstrip("0") == station.station_id.lstrip("0")
+                                        and (stamp := sources._parse_dwd_timestamp(row.get("MESS_DATUM"))) is not None
+                                        and start < stamp <= end]
+                            rain_products[station.station_id] = (start, end, total, original)
+                        start, end, total, original = rain_products[station.station_id]
                         rain = dict(
+                            _evidence={"quality": "provisional", "flags": {"QN_8": sorted({row.get("QN_8", "") for row in original})},
+                                       "original": {"rows": original, "timezone": "UTC", "unit": "mm"}, "basis": "source_record"},
                             region_id=region_id,
                             station_id=station.station_id,
                             station_name=station.name,

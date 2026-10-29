@@ -20,6 +20,7 @@ versions = Table(
 )
 VERSION = "001_measured_water_and_rainfall"
 PLACES_VERSION = "002_saved_places"
+ENVIRONMENT_VERSION = "003_environment_evidence"
 
 
 def migrate_water_schema(engine: Engine) -> None:
@@ -33,7 +34,7 @@ def migrate_water_schema(engine: Engine) -> None:
             raise ValueError("Water migrations support PostgreSQL and SQLite")
         versions.create(connection, checkfirst=True)
         applied = set(connection.scalars(select(versions.c.version)))
-        if applied - {VERSION, PLACES_VERSION}:
+        if applied - {VERSION, PLACES_VERSION, ENVIRONMENT_VERSION}:
             raise RuntimeError("Water schema is newer than this application")
         if VERSION not in applied:
             WaterObservation.__table__.create(connection, checkfirst=True)
@@ -46,9 +47,28 @@ def migrate_water_schema(engine: Engine) -> None:
             SavedPlace.__table__.create(connection, checkfirst=True)
             connection.execute(versions.insert().values(version=PLACES_VERSION, applied_at=datetime.now(UTC)))
 
+        if ENVIRONMENT_VERSION not in applied:
+            from sqlalchemy.orm import Session
+            from backend.models.environment import EnvironmentBase
+            from backend.repositories.environment import seed_places, record_revision, associate_latest
+            EnvironmentBase.metadata.create_all(connection)
+            now = datetime.now(UTC)
+            with Session(bind=connection) as session:
+                seed_places(session, now)
+                for family, model, stamp in (("water", WaterObservation, "observed_at"),
+                                              ("rainfall", RainfallObservation, "window_end")):
+                    latest = {}
+                    for row in session.scalars(select(model).order_by(getattr(model, stamp), model.id)):
+                        record_revision(session, family, row, legacy=True)
+                        latest[row.region_id] = row
+                    for region_id, row in latest.items():
+                        associate_latest(session, region_id, family, row, now)
+                session.flush()
+            connection.execute(versions.insert().values(version=ENVIRONMENT_VERSION, applied_at=now))
+
 
 if __name__ == "__main__":
     from backend.models.database import engine
 
     migrate_water_schema(engine)
-    print(f"Water schema ready: {VERSION}")
+    print(f"Water schema ready: {ENVIRONMENT_VERSION}")

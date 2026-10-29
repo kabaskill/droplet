@@ -49,12 +49,16 @@ def water_history_rows(region_id, station, measurements, now):
     rows = []
     for _, measurement in sorted(buckets.values(), key=lambda item: item[0]):
         series["currentMeasurement"] = {"timestamp": measurement["timestamp"], "value": measurement["value"]}
-        rows.append(parse_water_station(region_id, template, now))
+        row = parse_water_station(region_id, template, now)
+        row["_evidence"]["original"] = {"measurement": measurement, "stationMetadata": station}
+        row["_evidence"]["basis"] = "record_with_current_metadata"
+        rows.append(row)
     return rows
 
 
 def rainfall_history_rows(raw_text, station_id, now):
     hours = {}
+    conflicts = set()
     for row in sources._read_dwd_rows(raw_text):
         if row.get("STATIONS_ID", "").lstrip("0") != station_id.lstrip("0"):
             continue
@@ -68,8 +72,8 @@ def rainfall_history_rows(raw_text, station_id, now):
         except (ValueError, TypeError):
             value = None
         if stamp in hours and hours[stamp] != value:
-            value = None
-        hours[stamp] = value
+            conflicts.add(stamp)
+        hours[stamp] = None if stamp in conflicts else value
     windows = []
     for end in sorted(hours):
         if end.hour != 0 or end < now - timedelta(days=365):

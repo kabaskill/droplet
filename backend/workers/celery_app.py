@@ -20,7 +20,11 @@ celery_app.conf.task_publish_retry = False
 celery_app.conf.task_track_started = True
 celery_app.conf.beat_schedule = {
     "refresh-water-observations": {
-        "task": "droplet.refresh_water_observations",
+        "task": "droplet.refresh_gauge_observations",
         "schedule": refresh_interval_minutes * 60,
+    },
+    "refresh-rainfall-observations": {
+        "task": "droplet.refresh_rainfall_observations",
+        "schedule": int(os.getenv("RAINFALL_REFRESH_INTERVAL_SECONDS", "86400")),
     },
 }

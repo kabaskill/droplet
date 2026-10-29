@@ -2,6 +2,8 @@
 
 28 October 2026 · Proposed bounded selections, subject to the [decision log](checkpoint-1-record.md). This register narrows the [research catalogue](environmental-data-research-2026-10-28.md); it does not declare future integrations complete. Official documentation below was checked during checkpoint 1 unless explicitly attributed to the earlier sample inspection. No production source import was performed.
 
+Checkpoint 3 operational decisions and their implementation boundaries are recorded in the [foundation policies](environment-foundation.md#jobs-policies-and-bounded-queries); they supersede the unresolved retention/cache proposals below. Source-specific rights, sample and field-validation gates remain open.
+
 Each source slice must retain the exact documentation/product version, attribution and actual first/last usable timestamps per imported series. Dataset-wide coverage is not a promise for every German station, place or parameter. Proposed polling is Droplet policy, not provider publication cadence. Unresolved fields block the corresponding finding, not unrelated sources.
 
 ## S1 — PEGELONLINE

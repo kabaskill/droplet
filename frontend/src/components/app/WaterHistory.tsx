@@ -4,6 +4,7 @@ import { useQuery } from "@tanstack/react-query"
 import { useAuthStore } from "@/features/auth/auth-store"
 import {
   waterRequest,
+  WATER_VIEW_VERSION,
   type WaterHistory as History,
   type WaterRegion,
 } from "@/services/water-api"
@@ -20,6 +21,7 @@ export function WaterHistory({ region }: { region: WaterRegion }) {
       region.discoveryRegion.id,
       range,
       range > 1 ? auth.user?.subject : "public",
+      WATER_VIEW_VERSION,
     ],
     queryFn: ({ signal }) => {
       if (range === 1)
@@ -30,6 +32,7 @@ export function WaterHistory({ region }: { region: WaterRegion }) {
           signal
         )
       const end = new Date()
+      end.setUTCSeconds(0, 0)
       const params = new URLSearchParams({
         start: new Date(end.getTime() - range * 86400000).toISOString(),
         end: end.toISOString(),

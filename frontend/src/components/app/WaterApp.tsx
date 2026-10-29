@@ -9,6 +9,7 @@ import { WaterMap } from "@/components/app/WaterMap"
 import { WaterHistory } from "@/components/app/WaterHistory"
 import {
   waterRequest,
+  WATER_VIEW_VERSION,
   type SavedPlace,
   type WaterRegion,
 } from "@/services/water-api"
@@ -44,13 +45,13 @@ function WaterWorkspace() {
     select: (state) => (state.location.search as { place?: string }).place,
   })
   const regions = useQuery({
-    queryKey: ["water-regions"],
+    queryKey: ["water-regions", WATER_VIEW_VERSION],
     queryFn: ({ signal }) =>
       waterRequest<WaterRegion[]>("/regions", false, undefined, signal),
     refetchInterval: 60000,
   })
   const places = useQuery({
-    queryKey: ["water-places", auth.user?.subject],
+    queryKey: ["water-places", auth.user?.subject, WATER_VIEW_VERSION],
     queryFn: ({ signal }) =>
       waterRequest<SavedPlace[]>("/places", true, undefined, signal),
     enabled: auth.status === "authenticated",
@@ -68,7 +69,7 @@ function WaterWorkspace() {
           query.queryKey[0] === "water-history",
       })
     }
-  }, [auth.user?.subject, client])
+  }, [auth.user?.subject, auth.status, client])
   const save = useMutation({
     mutationFn: ({
       id,

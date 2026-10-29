@@ -8,19 +8,26 @@ from backend.services.water_sources import fetch_measured_observations
 from backend.workers.celery_app import celery_app
 
 
+def _refresh(family):
+    from backend.services.environment_ingestion import ingest_product
+    migrate_water_schema(engine)
+    return ingest_product(family, engine, session_scope, fetch_measured_observations)
+
+
+@celery_app.task(name="droplet.refresh_gauge_observations", soft_time_limit=300, time_limit=330)
+def refresh_gauge_observations():
+    return _refresh("water")
+
+
+@celery_app.task(name="droplet.refresh_rainfall_observations", soft_time_limit=1200, time_limit=1230)
+def refresh_rainfall_observations():
+    return _refresh("rainfall")
+
+
 @celery_app.task(name="droplet.refresh_water_observations")
 def refresh_water_observations():
-    migrate_water_schema(engine)
-    now = datetime.now(UTC)
-    batch = fetch_measured_observations(now=now)
-    with session_scope() as session:
-        counts = persist_observations(
-            session,
-            batch,
-            now,
-            retention_days=int(os.getenv("WATER_OBSERVATION_RETENTION_DAYS", "395")),
-        )
-    return {**counts, "sourceFailures": batch["failures"]}
+    """Compatibility/manual entry point; beat schedules each family independently."""
+    return {"water": refresh_gauge_observations(), "rainfall": refresh_rainfall_observations()}
 
 
 if __name__ == "__main__":
