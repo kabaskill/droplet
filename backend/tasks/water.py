@@ -11,7 +11,8 @@ from backend.workers.celery_app import celery_app
 def _refresh(family):
     from backend.services.environment_ingestion import ingest_product
     migrate_water_schema(engine)
-    return ingest_product(family, engine, session_scope, fetch_measured_observations)
+    from backend.services.weather_expansion import fetch_temperature
+    return ingest_product(family, engine, session_scope, fetch_temperature if family == "temperature" else fetch_measured_observations)
 
 
 @celery_app.task(name="droplet.refresh_gauge_observations", soft_time_limit=300, time_limit=330)
@@ -24,10 +25,16 @@ def refresh_rainfall_observations():
     return _refresh("rainfall")
 
 
+@celery_app.task(name="droplet.refresh_temperature_observations", soft_time_limit=1200, time_limit=1230)
+def refresh_temperature_observations():
+    return _refresh("temperature")
+
+
 @celery_app.task(name="droplet.refresh_water_observations")
 def refresh_water_observations():
     """Compatibility/manual entry point; beat schedules each family independently."""
-    return {"water": refresh_gauge_observations(), "rainfall": refresh_rainfall_observations()}
+    return {"water": refresh_gauge_observations(), "rainfall": refresh_rainfall_observations(),
+            "temperature": refresh_temperature_observations()}
 
 
 if __name__ == "__main__":

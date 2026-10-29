@@ -6,7 +6,7 @@ from datetime import UTC, datetime, timedelta
 from redis import Redis
 from redis.exceptions import RedisError
 
-from backend.repositories.environment import generation
+from backend.repositories.environment import cache_generation
 from backend.services.environment_contracts import API_VERSION, VIEW_VERSION, INTERPRETATION_VERSION, canonical, digest
 
 
@@ -17,7 +17,7 @@ def client():
 
 def cached_view(session, identity, loader, *, subject=None, now=None, redis=None):
     now = now or datetime.now(UTC)
-    versions = [API_VERSION, VIEW_VERSION, INTERPRETATION_VERSION, generation(session)]
+    versions = [API_VERSION, VIEW_VERSION, INTERPRETATION_VERSION, cache_generation(session, identity)]
     # Private scope is mandatory at callers and never shares a public cache entry.
     scope = ["user", subject] if subject is not None else ["public"]
     key = "droplet:environment:" + digest([versions, scope, identity])

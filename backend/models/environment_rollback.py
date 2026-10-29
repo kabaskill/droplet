@@ -1,13 +1,13 @@
 """Explicit additive-schema rollback. Back up first; never run from app startup.
 
-Only environment tables and migration marker 003 are removed. Baseline measured
+All environment tables and migration markers 003/004 are removed. Baseline measured
 records, saved places, identity data and legacy tables are left intact. Preserve
 the backup to retain the revision audit trail, which old code cannot read.
 """
 from sqlalchemy import delete, text
 
 from backend.models.environment import EnvironmentBase
-from backend.models.water_migrations import ENVIRONMENT_VERSION, versions
+from backend.models.water_migrations import ENVIRONMENT_VERSION, WEATHER_VERSION, versions
 
 
 def rollback_foundation(engine):
@@ -18,7 +18,7 @@ def rollback_foundation(engine):
         elif engine.dialect.name == "sqlite":
             connection.exec_driver_sql("BEGIN IMMEDIATE")
         EnvironmentBase.metadata.drop_all(connection)
-        connection.execute(delete(versions).where(versions.c.version == ENVIRONMENT_VERSION))
+        connection.execute(delete(versions).where(versions.c.version.in_([ENVIRONMENT_VERSION, WEATHER_VERSION])))
 
 
 if __name__ == "__main__":

@@ -11,6 +11,9 @@ from backend.services.environment_contracts import API_VERSION, VIEW_VERSION, IN
 
 def load_overview(session, region_id, now, details=False):
     view = current_conditions(session, region_id, now, details)
+    from backend.repositories.weather_expansion import region_temperature, scalar_payload
+    view["temperature"] = region_temperature(session, region_id, now)
+    view["discharge"] = scalar_payload(session, "discharge", f"pegelonline:{view['water']['station']['id']}" if view['water']['station'] else None, now)
     view["associations"] = [dict(id=row.id, entityId=row.entity_id, topic=row.topic,
         method=row.method, scope=row.scope, distanceKm=row.distance_km, state=row.state,
         candidates=row.candidates, reason=row.reason, version=row.version)
@@ -26,7 +29,7 @@ def load_overview(session, region_id, now, details=False):
 def evaluate_overview(payload, now, cache):
     view = deepcopy(payload)
     findings, notices = [], []
-    for family, stamp_key in (("water", "observedAt"), ("rainfall", "windowEnd")):
+    for family, stamp_key in (("water", "observedAt"), ("rainfall", "windowEnd"), ("temperature", "observedAt")):
         data = view[family]
         stamp = data.get(stamp_key)
         data.update(freshness(datetime.fromisoformat(stamp) if stamp else None, now, POLICIES[family]["freshnessHours"]))
@@ -49,8 +52,9 @@ def evaluate_overview(payload, now, cache):
             notices.append({"code": "place.unavailable", "params": {"topic": family, "candidates": []}})
             continue
         params = {"levelCm": data["levelCm"], "observedAt": stamp} if family == "water" else {
-            "totalMm": data["totalMm"], "from": data["windowStart"], "to": stamp, "hoursCovered": 24}
-        code = "gauge.reading" if family == "water" else "weather.precipitation_window"
+            "temperatureC": data["value"], "observedAt": stamp, "statistic": "hourly_value", "heightM": 2
+        } if family == "temperature" else {"totalMm": data["totalMm"], "from": data["windowStart"], "to": stamp, "hoursCovered": 24}
+        code = {"water": "gauge.reading", "temperature": "weather.temperature", "rainfall": "weather.precipitation_window"}[family]
         findings.append(dict(findingId=digest([code, evidence["revisionId"], association["id"], INTERPRETATION_VERSION]),
             code=code, params=params, evidenceRefs=[evidence], associationRefs=[association["id"]],
             placeId=view["discoveryRegion"]["id"], viewVersion=VIEW_VERSION, evaluatedAt=iso(now),
@@ -58,10 +62,15 @@ def evaluate_overview(payload, now, cache):
             interpretationVersion=INTERPRETATION_VERSION, eligibility="current", quality=evidence["quality"]))
         if family == "water":
             mean = data.get("meanComparison")
+            references = data.get('referenceComparisons', [])
+            selected_reference = next((r for r in references if (r['code'] == 'MNW' and r['differenceCm'] < 0)
+                                      or (r['code'] == 'MHW' and r['differenceCm'] > 0)), None)
+            if selected_reference:
+                mean = selected_reference
             if mean and not data.get("tidal"):
                 code = "gauge.reference_comparison"
                 findings.append({**findings[-1], "findingId": digest([code, evidence["revisionId"], association["id"], INTERPRETATION_VERSION]),
-                    "code": code, "params": {**params, "referenceCode": "MW", "referenceCm": mean["meanCm"],
+                    "code": code, "params": {**params, "referenceCode": mean.get('code', 'MW'), "referenceCm": mean["meanCm"],
                         "differenceCm": mean["differenceCm"], "periodStart": mean["periodStart"], "periodEnd": mean["periodEnd"]}})
             change = view.get("change24h")
             if change and all(change.get("evidenceRefs", [])) and len(change.get("evidenceRefs", [])) == 2:
@@ -74,6 +83,13 @@ def evaluate_overview(payload, now, cache):
                         else "validated" if all(r["quality"] == "validated" for r in refs) else "unknown"})
     if view["water"]["status"] != "current":
         view["change24h"] = None
+    discharge = view['discharge']
+    discharge.update(freshness(datetime.fromisoformat(discharge['observedAt']) if discharge['observedAt'] else None, now, 2))
+    # One water finding, then precipitation and temperature: maximum three overview slots.
+    water_findings = [f for f in findings if f['code'].startswith('gauge.')]
+    preferred = next((f for f in water_findings if f['code'] == 'gauge.reference_comparison'),
+        next((f for f in water_findings if f['code'] == 'gauge.change'), water_findings[0] if water_findings else None))
+    view['overviewFindings'] = ([preferred] if preferred else []) + [f for f in findings if f['code'].startswith('weather.')]
     view.update(findings=findings, notices=notices, meta={"apiVersion": API_VERSION, "viewVersion": VIEW_VERSION,
         "interpretationVersion": INTERPRETATION_VERSION, "evaluatedAt": iso(now), "cache": cache})
     return view

@@ -92,7 +92,7 @@ def persist_observations(
         associate_latest(session, region_id, kind, latest_for_region(session, model, region_id, column), now)
     if any(counts.values()):
         session.flush()
-        invalidate(session)
+        invalidate(session, families=families or ('water', 'rainfall'))
     return counts
 
 
@@ -116,7 +116,7 @@ def station(row) -> dict:
     }
 
 
-def mean_comparison(row: WaterObservation) -> dict | None:
+def mean_comparison(row: WaterObservation, code="MW") -> dict | None:
     # MW is the published historical mean, never an average across different gauges.
     for reference in row.references:
         valid_from = reference.get("validFrom")
@@ -126,7 +126,7 @@ def mean_comparison(row: WaterObservation) -> dict | None:
                     continue
             except (ValueError, TypeError):
                 continue
-        if reference.get("shortname") == "MW" and reference.get("unit") == "cm":
+        if reference.get("shortname") == code and reference.get("unit") == "cm":
             return {
                 "meanCm": reference["value"],
                 "differenceCm": round(row.level_cm - reference["value"], 2),
@@ -155,6 +155,9 @@ def water_payload(row: WaterObservation | None, now: datetime, details=False) ->
         "source": {"name": "PEGELONLINE", "url": row.source_url},
         "provenance": "observed",
         "meanComparison": mean_comparison(row),
+        "referenceComparisons": [{"code": code, **value} for code in ("MNW", "MW", "MHW")
+                                 if (value := mean_comparison(row, code))],
+        "references": row.references,
         "tidal": any(r.get("shortname") in {"MThw", "MTnw"} for r in row.references),
     }
     if details:

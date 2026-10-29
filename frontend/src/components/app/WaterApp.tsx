@@ -6,7 +6,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
 import { useAuthStore } from "@/features/auth/auth-store"
 import { openKeycloakAccount } from "@/features/auth/keycloak"
 import { WaterMap } from "@/components/app/WaterMap"
-import { WaterHistory } from "@/components/app/WaterHistory"
+import { EnvironmentalOverview } from "@/components/app/EnvironmentalOverview"
 import {
   waterRequest,
   WATER_VIEW_VERSION,
@@ -303,133 +303,16 @@ function WaterWorkspace() {
                         : t("makeDefault")}
                     </button>
                   )}
-                  <WaterReading region={selected} />
-                  <WaterHistory
+                  <EnvironmentalOverview
                     key={selected.discoveryRegion.id}
                     region={selected}
                   />
-                  <details className="reading-details">
-                    <summary>{t("aboutMeasurements")}</summary>
-                    <p>{t("gaugeExplanation")}</p>
-                    <p>{t("referenceExplanation")}</p>
-                    {selected.water.tidal && <p>{t("tidalExplanation")}</p>}
-                    <p>{t("rainExplanation")}</p>
-                    {selected.water.source && (
-                      <a
-                        href={selected.water.source.url}
-                        target="_blank"
-                        rel="noreferrer"
-                      >
-                        {t("gaugeSource")}
-                      </a>
-                    )}
-                    {selected.rainfall.source && (
-                      <a
-                        href={selected.rainfall.source.url}
-                        target="_blank"
-                        rel="noreferrer"
-                      >
-                        {t("rainSource")}
-                      </a>
-                    )}
-                  </details>
                 </aside>
               )}
             </div>
           </>
         )}
       </SidebarInset>
-    </>
-  )
-}
-
-function WaterReading({ region }: { region: WaterRegion }) {
-  const { t, number, unit, time, relative, condition, timeZone } = useI18n()
-  const { water, rainfall, change24h } = region
-  const mean = water.meanComparison
-  return (
-    <>
-      <p className="quiet">{t("timeZone", { zone: timeZone })}</p>
-      <section className="water-reading">
-        <div className="section-heading">
-          <h3>{t("gaugeLevel")}</h3>
-          <span
-            className={`condition condition-${water.status === "current" ? water.condition : "unknown"}`}
-          >
-            {condition(water)}
-          </span>
-        </div>
-        <div className="reading-number">
-          {water.levelCm === null ? "—" : number(water.levelCm)} <span>cm</span>
-        </div>
-        <p className="observation-time">
-          {water.observedAt
-            ? t(water.status === "stale" ? "lastObservedAt" : "observedAt", {
-                time: time(water.observedAt),
-                relative: relative(water.observedAt),
-              })
-            : t("noMeasurement")}
-        </p>
-        {mean ? (
-          <div className="mean-comparison">
-            <strong>
-              {mean.differenceCm === 0
-                ? t("meanEqual")
-                : t(mean.differenceCm < 0 ? "meanBelow" : "meanAbove", {
-                    value: unit(Math.abs(mean.differenceCm), "centimeter"),
-                  })}
-            </strong>
-            <span>
-              {mean.periodStart && mean.periodEnd
-                ? t("publishedMeanPeriod", {
-                    value: unit(mean.meanCm, "centimeter"),
-                    start: mean.periodStart.slice(0, 4),
-                    end: mean.periodEnd.slice(0, 4),
-                  })
-                : t("publishedMean", {
-                    value: unit(mean.meanCm, "centimeter"),
-                  })}
-            </span>
-          </div>
-        ) : (
-          water.levelCm !== null && <p className="quiet">{t("noMean")}</p>
-        )}
-        <p className="daily-change">
-          {change24h
-            ? t(
-                change24h.deltaCm > 0
-                  ? "changeUp"
-                  : change24h.deltaCm < 0
-                    ? "changeDown"
-                    : "changeSame",
-                {
-                  value: unit(Math.abs(change24h.deltaCm), "centimeter"),
-                  period: unit(change24h.elapsedHours, "hour"),
-                }
-              )
-            : t("noChange")}
-        </p>
-      </section>
-      <section className="rain-reading">
-        <div>
-          <h3>{t("rainfall24")}</h3>
-          <div className="rain-number">
-            {rainfall.totalMm === null ? "—" : number(rainfall.totalMm)}{" "}
-            <span>mm</span>
-          </div>
-        </div>
-        <div>
-          <p>{rainfall.station?.name ?? t("noCompleteObservation")}</p>
-          <p className="quiet">
-            {rainfall.windowEnd
-              ? t(rainfall.status === "stale" ? "lastWindow" : "window", {
-                  start: time(rainfall.windowStart),
-                  end: time(rainfall.windowEnd),
-                })
-              : t("unavailable")}
-          </p>
-        </div>
-      </section>
     </>
   )
 }

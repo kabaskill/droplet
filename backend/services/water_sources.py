@@ -209,7 +209,7 @@ def fetch_measured_observations(
     now = now or datetime.now(UTC)
     if not set(families) <= {"water", "rainfall"}:
         raise ValueError("Unknown source family")
-    result: dict = {"water": [], "rainfall": [], "failures": {}}
+    result: dict = {"water": [], "rainfall": [], "gauges": [], "discharge": [], "failures": {}}
     with requests.Session() as http:
         retry = Retry(total=2, backoff_factor=0.5, status_forcelist=(429, 502, 503, 504),
                       allowed_methods={"GET"}, respect_retry_after_header=False)
@@ -234,6 +234,8 @@ def fetch_measured_observations(
                 LOGGER.warning("Measured water source unavailable: %s", error)
                 stations = []
         rain_products: dict[str, tuple] = {}
+        if "rainfall" in families:
+            sources._DWD_STATION_CACHE.pop(sources.DWD_SOURCE_KIND_PRECIPITATION, None)
         for region_id, target in targets.items():
             failures = []
             if "water" in families:
@@ -248,6 +250,19 @@ def fetch_measured_observations(
                         "Measured water unavailable for %s: %s", region_id, error
                     )
                     failures.append("water")
+                from backend.services.weather_expansion import nearby_gauges, parse_discharge
+                options = nearby_gauges(stations, region_id, target, now)
+                # The saved/default gauge remains available even if not among the nearest four.
+                primary = next((r for r in result["water"] if r["region_id"] == region_id), None)
+                if primary and primary["station_id"] not in {option[1] for option in options}:
+                    original = next(s for s in stations if s.get("uuid") == primary["station_id"])
+                    options.append((0, primary["station_id"], primary, original))
+                for _, _, row, original in options:
+                    result["gauges"].append(row)
+                    try:
+                        result["discharge"].append(parse_discharge(region_id, original, now))
+                    except SOURCE_ERRORS:
+                        pass  # Q is optional and must not remove a valid W measurement.
             if "rainfall" not in families:
                 if failures:
                     result["failures"][region_id] = failures

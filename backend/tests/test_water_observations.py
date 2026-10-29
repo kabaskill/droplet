@@ -227,7 +227,7 @@ class WaterPersistenceTest(WaterDatabaseCase):
             conn.execute(text("INSERT INTO reservoir_snapshots VALUES (1, 0)"))
         migrate_water_schema(self.engine)
         with self.engine.connect() as conn:
-            self.assertEqual(3, conn.scalar(select(func.count()).select_from(versions)))
+            self.assertEqual(4, conn.scalar(select(func.count()).select_from(versions)))
             self.assertEqual(
                 1, conn.scalar(text("SELECT count(*) FROM reservoir_snapshots"))
             )
@@ -403,7 +403,27 @@ class WaterApiTest(WaterDatabaseCase):
             self.assertEqual(200, response.status_code)
         payload = self.client.get("/api/water/regions/bavaria").get_json()
         self.assertEqual(394, payload["water"]["levelCm"])
-        self.assertNotIn("references", payload["water"])
+        # Public reference definitions substantiate the new public overview findings.
+        self.assertIn("references", payload["water"])
+        self.assertNotIn("gaugeZero", payload["water"])
+
+    def test_gauge_history_preserves_guest_and_authenticated_bounds(self):
+        self.persist([water()])
+        base = f'/api/water/gauges/{STATION_ID}'
+        self.assertEqual(200, self.client.get(base).status_code)
+        self.assertEqual(200, self.client.get(base+'/recent').status_code)
+        self.assertEqual(400, self.client.get(base+'/recent?start=2020-01-01').status_code)
+        self.assertEqual(401, self.client.get(base+'/history').status_code)
+        with patch('backend.auth.decorators.validate_access_token', return_value={'subject':'test'}):
+            headers = {'Authorization':'Bearer test'}
+            self.assertEqual(400, self.client.get(base+'/history?interval=minute', headers=headers).status_code)
+            response = self.client.get(base+'/history', headers=headers)
+            self.assertEqual(200, response.status_code)
+            self.assertEqual('private, no-store', response.headers['Cache-Control'])
+
+    def test_unknown_gauge_and_place_are_explicitly_missing(self):
+        self.assertEqual(404, self.client.get('/api/water/gauges/missing').status_code)
+        self.assertEqual(404, self.client.get('/api/water/regions/missing/gauges').status_code)
 
     def test_guests_cannot_request_extended_history_or_details(self):
         for suffix in ("/history", "/details"):

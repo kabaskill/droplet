@@ -9,16 +9,30 @@ import {
   type WaterRegion,
 } from "@/services/water-api"
 
-export function WaterHistory({ region }: { region: WaterRegion }) {
+type Metric = "water" | "rainfall" | "temperature" | "discharge"
+
+export function WaterHistory({
+  region,
+  gaugeId = "",
+  metrics = ["water", "rainfall"],
+}: {
+  region: WaterRegion
+  gaugeId?: string
+  metrics?: Metric[]
+}) {
   const { t, number, time, plural, unit: formatUnit } = useI18n()
   const [days, setDays] = useState(1)
-  const [metric, setMetric] = useState<"water" | "rainfall">("water")
+  const [metric, setMetric] = useState<Metric>(metrics[0])
   const auth = useAuthStore()
   const range = auth.status === "authenticated" ? days : 1
+  const endpoint = gaugeId
+    ? `/gauges/${gaugeId}`
+    : `/regions/${region.discoveryRegion.id}`
   const history = useQuery({
     queryKey: [
       "water-history",
       region.discoveryRegion.id,
+      gaugeId,
       range,
       range > 1 ? auth.user?.subject : "public",
       WATER_VIEW_VERSION,
@@ -26,7 +40,7 @@ export function WaterHistory({ region }: { region: WaterRegion }) {
     queryFn: ({ signal }) => {
       if (range === 1)
         return waterRequest<History>(
-          `/regions/${region.discoveryRegion.id}/recent`,
+          `${endpoint}/recent`,
           false,
           undefined,
           signal
@@ -39,7 +53,7 @@ export function WaterHistory({ region }: { region: WaterRegion }) {
         interval: range > 30 ? "day" : "hour",
       })
       return waterRequest<History>(
-        `/regions/${region.discoveryRegion.id}/history?${params}`,
+        `${endpoint}/history?${params}`,
         true,
         undefined,
         signal
@@ -55,12 +69,19 @@ export function WaterHistory({ region }: { region: WaterRegion }) {
           series: row.seriesId,
           name: row.station.name,
         }))
-      : (history.data?.rainfall ?? []).map((row) => ({
-          x: Date.parse(row.windowEnd),
-          y: row.rainfall24hMm,
-          series: row.station.id,
-          name: row.station.name,
-        }))
+      : metric === "rainfall"
+        ? (history.data?.rainfall ?? []).map((row) => ({
+            x: Date.parse(row.windowEnd),
+            y: row.rainfall24hMm,
+            series: row.station.id,
+            name: row.station.name,
+          }))
+        : (history.data?.[metric] ?? []).map((row) => ({
+            x: Date.parse(row.observedAt),
+            y: row.value,
+            series: row.seriesId,
+            name: row.station.name,
+          }))
   const yMin = Math.min(...points.map((p) => p.y))
   const yMax = Math.max(...points.map((p) => p.y))
   const margin = Math.max((yMax - yMin) * 0.15, 2)
@@ -70,7 +91,22 @@ export function WaterHistory({ region }: { region: WaterRegion }) {
   const end = Date.parse(history.data?.end ?? "")
   const x = (value: number) => 45 + ((value - start) / (end - start)) * 300
   const y = (value: number) => 130 - ((value - low) / (high - low)) * 100
-  const unit = metric === "water" ? "cm" : "mm"
+  const unit = {
+    water: "cm",
+    rainfall: "mm",
+    temperature: "°C",
+    discharge: "m³/s",
+  }[metric]
+  const labels = {
+    water: "waterLevel",
+    rainfall: "rainfallWindow",
+    temperature: "hourlyTemperature",
+    discharge: "discharge",
+  } as const
+  const pointValue = (value: number) =>
+    metric === "water" || metric === "rainfall"
+      ? formatUnit(value, metric === "water" ? "centimeter" : "millimeter")
+      : t("stationValue", { value: number(value), unit })
   return (
     <section className="history-section">
       <div className="section-heading">
@@ -78,10 +114,13 @@ export function WaterHistory({ region }: { region: WaterRegion }) {
         <select
           aria-label={t("historyMeasurement")}
           value={metric}
-          onChange={(e) => setMetric(e.target.value as "water" | "rainfall")}
+          onChange={(e) => setMetric(e.target.value as Metric)}
         >
-          <option value="water">{t("waterLevel")}</option>
-          <option value="rainfall">{t("rainfallWindow")}</option>
+          {metrics.map((m) => (
+            <option key={m} value={m}>
+              {t(labels[m])}
+            </option>
+          ))}
         </select>
       </div>
       <div className="range-controls" aria-label={t("historyPeriod")}>
@@ -124,7 +163,7 @@ export function WaterHistory({ region }: { region: WaterRegion }) {
             className="history-chart"
             role="img"
             aria-label={plural("chart", points.length, {
-              metric: t(metric === "water" ? "gaugeLevel" : "rainfallWindow"),
+              metric: t(labels[metric]),
               unit,
             })}
           >
@@ -151,7 +190,7 @@ export function WaterHistory({ region }: { region: WaterRegion }) {
             {points.map((point, i) => {
               const prev = points[i - 1]
               const connect =
-                metric === "water" &&
+                metric !== "rainfall" &&
                 prev &&
                 prev.series === point.series &&
                 point.x - prev.x <=
@@ -187,10 +226,7 @@ export function WaterHistory({ region }: { region: WaterRegion }) {
                     <title>
                       {t("chartPoint", {
                         station: point.name,
-                        value: formatUnit(
-                          point.y,
-                          metric === "water" ? "centimeter" : "millimeter"
-                        ),
+                        value: pointValue(point.y),
                         time: time(new Date(point.x).toISOString()),
                       })}
                     </title>

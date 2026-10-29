@@ -60,13 +60,18 @@ def ingest_product(family, engine, sessions, fetch, now=None):
             batch = fetch(families=(family,), now=started)
         except Exception:
             # Retain the last valid evidence; expose a code, never secrets/HTTP exception text.
-            batch = {"water": [], "rainfall": [], "failures": {key: [family] for key in DISCOVERY_REGIONS}}
+            batch = {"water": [], "rainfall": [], "temperature": [], "failures": {key: [family] for key in DISCOVERY_REGIONS}}
         finished = now or datetime.now(UTC)
         with sessions() as session:
             write_lock(session)
             retention = int(os.getenv("WATER_OBSERVATION_RETENTION_DAYS" if family == "water" else "RAINFALL_OBSERVATION_RETENTION_DAYS",
                                       str(POLICIES[family]["retentionDays"])))
             counts = persist_observations(session, batch, finished, retention_days=retention, run_id=run_id, families=(family,))
+            if family in {"water", "temperature"}:
+                from backend.repositories.weather_expansion import persist_expansion
+                extra = persist_expansion(session, batch, family, finished, run_id)
+                counts["rejected"] += extra.pop("rejected")
+                counts.update(extra)
             rejected_places = set(session.scalars(select(ValidationIssue.place_id).where(ValidationIssue.run_id == run_id)))
             failures = {key: "source_unavailable" for key, topics in batch.get("failures", {}).items() if family in topics}
             failures.update({key: "validation_failed" for key in rejected_places if key})
@@ -89,5 +94,5 @@ def ingest_product(family, engine, sessions, fetch, now=None):
                     check.last_failure, check.status = finished, failures.get(place_id, "source_unavailable")
             session.flush()
             expire_observation_raw(session, family, finished)
-            invalidate(session)
+            invalidate(session, families=(family,))
             return {**counts, "status": run.status, "product": product, "runId": run_id, "sourceFailures": failures}

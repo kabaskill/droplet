@@ -1,6 +1,6 @@
 # Isolated local development with Podman
 
-Verified through checkpoint 3 on 28–29 October 2026. This setup runs PostgreSQL, Redis and Keycloak in Podman, with the API and Vite on the host. It is a development setup. No Jarvis configuration, data or credentials are used.
+Verified through checkpoint 4 on 28–29 October 2026. This setup runs PostgreSQL, Redis and Keycloak in Podman, with the API and Vite on the host. It is a development setup. No Jarvis configuration, data or credentials are used.
 
 ## Prerequisites and private configuration
 
@@ -45,7 +45,7 @@ Start the API in one terminal (substitute your Python 3.12 environment path if d
 /tmp/droplet-checkpoint-1-py312/bin/python -c 'from dotenv import load_dotenv; load_dotenv(".env.local"); from backend.api.app import create_app; create_app().run(host="127.0.0.1", port=15000)'
 ```
 
-`create_app()` initializes the database and runs the existing idempotent migrations. The verified migration versions are `001_measured_water_and_rainfall`, `002_saved_places` and `003_environment_evidence`. Back up before the checkpoint-3 upgrade; see recovery below. Start Vite in another terminal:
+`create_app()` initializes the database and runs the existing idempotent migrations. The verified migration versions are `001_measured_water_and_rainfall`, `002_saved_places`, `003_environment_evidence` and `004_measured_weather`. Back up before any schema upgrade; see recovery below. Start Vite in another terminal:
 
 ```sh
 cd frontend
@@ -58,7 +58,7 @@ Open `http://localhost:5173`. The API is on loopback port 15000, PostgreSQL 1543
 /tmp/droplet-checkpoint-1-py312/bin/python -c 'from dotenv import load_dotenv; load_dotenv(".env.local"); from backend.tasks.water import refresh_water_observations; print(refresh_water_observations())'
 ```
 
-This contacts the existing PEGELONLINE/DWD sources and persists real observations. It is not a source expansion or synthetic data seed. One verified refresh produced 15 water and 16 rainfall records; Thüringen has no verified gauge in the current catalogue. Availability and counts can vary over time.
+This contacts the existing PEGELONLINE/DWD sources and persists real observations. It includes expanded gauge/Q and hourly temperature imports, with no synthetic data seed. The checkpoint-4 refresh produced 15 primary water records, 58 gauge/place records, 15 discharge records, 16 rainfall records and 732 hourly temperature records; Thüringen has no verified gauge in the current catalogue. Availability and counts can vary over time.
 
 ## Stop and recover
 
@@ -84,19 +84,19 @@ node node_modules/vite/bin/vite.js build
 node tests/i18n.test.ts
 ```
 
-Results and browser coverage are in [checkpoint 2](checkpoint-2-record.md) and [checkpoint 3](checkpoint-3-record.md). Node emits a module-register deprecation warning and Vite reports a bundle over 500 kB; the build completes successfully. These warnings are not hidden by changed build thresholds.
+Results and browser coverage are in [checkpoint 2](checkpoint-2-record.md), [checkpoint 3](checkpoint-3-record.md) and [checkpoint 4](checkpoint-4-record.md). Node emits a module-register deprecation warning and Vite reports a bundle over 500 kB; the build completes successfully. These warnings are not hidden by changed build thresholds.
 
 ## Independent ingestion jobs
 
-For a continuously refreshing local stack, run a worker in one terminal and beat in another. The checkpoint verified the two tasks through a temporary `checkpoint3` queue, then stopped that worker; beat is not left running automatically.
+For a continuously refreshing local stack, run a worker in one terminal and beat in another. Checkpoint 4 verified the three tasks through a temporary `checkpoint4` queue, then stopped that worker; beat is not left running automatically.
 
 ```sh
 # Repository root; each command runs in its own terminal.
-/tmp/droplet-checkpoint-1-py312/bin/python -c 'from dotenv import load_dotenv; load_dotenv(".env.local"); from backend.workers.celery_app import celery_app; celery_app.worker_main(["worker", "--loglevel=INFO", "--concurrency=2"])'
+/tmp/droplet-checkpoint-1-py312/bin/python -c 'from dotenv import load_dotenv; load_dotenv(".env.local"); from backend.workers.celery_app import celery_app; celery_app.worker_main(["worker", "--loglevel=INFO", "--concurrency=3"])'
 /tmp/droplet-checkpoint-1-py312/bin/python -c 'from dotenv import load_dotenv; load_dotenv(".env.local"); from backend.workers.celery_app import celery_app; celery_app.start(["beat", "--loglevel=INFO", "--schedule=/tmp/droplet-local-beat"])'
 ```
 
-Beat schedules `droplet.refresh_gauge_observations` and `droplet.refresh_rainfall_observations` independently. Do not run multiple beat processes. Stop worker/beat with Ctrl-C before schema recovery. Publication, freshness, retention and task limits are in the [foundation policies](environment-foundation.md). The synchronous manual refresh above still works, now returning separate per-product results.
+Beat schedules `droplet.refresh_gauge_observations`, `droplet.refresh_rainfall_observations` and `droplet.refresh_temperature_observations` independently. Do not run multiple beat processes. Stop worker/beat with Ctrl-C before schema recovery. Publication, freshness, retention and task limits are in the [current water/weather policies](measured-water-weather.md). The synchronous manual refresh above still works, now returning separate per-product results.
 
 ## Checkpoint-3 backup, restore and rollback
 
@@ -142,7 +142,7 @@ PY
 
 Inspect the clone and compare measured counts, revision counts and saved/default-place links before changing any local connection configuration. Do not point the app at the clone containing rehearsal fixtures. No restore-over-primary or drop-database command is necessary for verification.
 
-To use checkpoint-2 code after an upgrade, stop new readers/writers, back up, then remove only the additive foundation schema and its `003` marker. Old code rejects a newer marker. The rollback intentionally discards the foundation audit trail **in the selected database**; retain the backup to recover it. Baseline observations, saved places and legacy tables survive. The explicit CLI is:
+To use checkpoint-2 code after an upgrade, stop new readers/writers, back up, then remove the additive foundation schema and its `003`/`004` markers. For checkpoint-3 code, use the evidence-preserving checkpoint-4 rollback below instead. Old code rejects a newer marker. The rollback intentionally discards the foundation audit trail **in the selected database**; retain the backup to recover it. Baseline observations, saved places and legacy tables survive. The explicit CLI is:
 
 ```sh
 # Supply DATABASE_URL explicitly for the intended isolated database.
@@ -185,3 +185,32 @@ PY
 ```
 
 Alternatively supply `CHECKPOINT_RESTORE_DATABASE_URL` privately and run `python -m backend.tests.verify_environment_postgres`. A clone that already has migration 003 is rejected until deliberately rolled back or replaced by a newly restored baseline backup. Existing unrelated databases/volumes are never pruned.
+
+## Checkpoint-4 recovery without deleting evidence
+
+Use the same private backup/restore workflow above, with a new directory and new clone names. The checkpoint used `.local-backups/checkpoint-4/before.dump` (pre-upgrade) and `final.dump` (post-import), plus databases `droplet_checkpoint4_upgrade_restore` and `droplet_checkpoint4_snapshot_restore`. Do not overwrite those recovery copies or restore over the primary during a rehearsal.
+
+Migration 004 adds discharge and gauge-coverage tables, and seeds topic cache counters. Temperature uses checkpoint 3's existing typed table. Rolling back to checkpoint-3 code removes only marker 004 and rotates the cache namespace; all evidence, tables, saved places and user data remain. Stop API/worker/beat, back up, explicitly select the intended database, then run:
+
+```sh
+# DATABASE_URL must explicitly identify the intended database; no implicit .env load.
+/tmp/droplet-checkpoint-1-py312/bin/python -m backend.models.weather_rollback --confirm-rollback-weather
+```
+
+For an isolated clone rehearsal, this avoids exposing credentials:
+
+```sh
+/tmp/droplet-checkpoint-1-py312/bin/python - <<'PY'
+import os
+from dotenv import load_dotenv
+from sqlalchemy import create_engine
+from sqlalchemy.engine import make_url
+from backend.models.weather_rollback import rollback_weather
+load_dotenv('.env.local')
+engine = create_engine(make_url(os.environ['DATABASE_URL']).set(database='droplet_checkpoint4_snapshot_restore'))
+rollback_weather(engine)
+engine.dispose()
+PY
+```
+
+Run checkpoint-3 code only after removing the newer marker. Forward migration safely re-adds it and retains all recorded Q/temperature/history. If older workers ran during rollback, re-upgrading invalidates their old response contracts. Restart the current source jobs to refresh evidence; they cannot recover temperature hours outside the import overlap that were never recorded. The full foundation rollback is for returning to checkpoint 2 and does delete typed evidence in the selected database; it is not the checkpoint-4 rollback.

@@ -550,3 +550,22 @@
 .range-controls { flex-wrap: wrap; }
 .map-legend { max-width: calc(100% - 32px); }
 .water-detail, .water-account { overflow-wrap: anywhere; }
+
+.overview-findings { display: grid; gap: 12px; margin: 20px 0; }
+.overview-finding { padding: 16px; border: 1px solid var(--line); border-radius: 10px; background: #f8faf9; }
+.overview-finding h3 { margin: 0 0 8px; font-size: 12px; font-weight: 600; }
+.overview-finding p { margin: 7px 0 0; line-height: 1.55; font-size: 12px; }
+.overview-value { display: block; font-size: 26px; font-weight: 500; letter-spacing: -.03em; }
+.evidence-quality { font-size: 11px; color: var(--muted); }
+.topic-details { border-top: 1px solid var(--line); padding: 18px 0; }
+.topic-details > summary { cursor: pointer; font-weight: 600; font-size: 13px; line-height: 1.6; }
+.topic-details a { color: #126b5d; text-decoration: underline; font-size: 12px; }
+.topic-details .quiet { margin: 12px 0; line-height: 1.6; }
+.topic-reading { padding: 20px 0; border-bottom: 1px solid var(--line); }
+.topic-reading h3 { font-size: 13px; margin-bottom: 8px; }
+.scalar-number { font-size: 28px; margin: 8px 0; }
+.scalar-number span { font-size: 16px; }
+.gauge-picker { display: grid; gap: 8px; margin-top: 18px; font-size: 12px; }
+.gauge-picker select { width: 100%; min-width: 0; padding: 10px; border: 1px solid var(--line); border-radius: 6px; background: white; }
+.topic-notice { color: #815218; }
+.station-scope { margin: 18px 0 8px; line-height: 1.6; }

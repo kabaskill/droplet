@@ -6,14 +6,70 @@ from backend.auth.decorators import require_auth
 from backend.models.database import session_scope
 from backend.repositories.water import (
     DISCOVERY_REGIONS,
-    observation_history,
 )
+from backend.repositories.weather_expansion import expanded_history as observation_history
 
 from backend.cache.environment import cached_view
 from backend.services.environment_views import load_overview, evaluate_overview
 from backend.services.environment_contracts import API_VERSION, VIEW_VERSION
 
 water_bp = Blueprint("water", __name__)
+
+
+@water_bp.get('/regions/<region_id>/gauges')
+def nearby_gauge_options(region_id):
+    if region_id not in DISCOVERY_REGIONS:
+        return jsonify(code='unknown_region'), 404
+    from backend.repositories.weather_expansion import gauge_options
+    with session_scope() as session:
+        payload, cache = cached_view(session, ['gauges', region_id], lambda: gauge_options(session, region_id, datetime.now(UTC)))
+        return jsonify(gauges=payload, meta={'cache': cache})
+
+
+@water_bp.get('/gauges/<station_id>')
+def gauge(station_id):
+    from backend.repositories.weather_expansion import gauge_payload
+    from backend.repositories.water import freshness
+    now = datetime.now(UTC)
+    with session_scope() as session:
+        payload, cache = cached_view(session, ['gauge', station_id], lambda: gauge_payload(session, f'pegelonline:{station_id}', now), now=now)
+        if not payload:
+            return jsonify(code='unknown_gauge'), 404
+        for family in ('water', 'discharge'):
+            stamp = payload[family]['observedAt']
+            payload[family].update(freshness(datetime.fromisoformat(stamp) if stamp else None, now))
+        return jsonify(**payload, meta={'cache': cache})
+
+
+def _gauge_history(station_id, private):
+    from backend.repositories.weather_expansion import gauge_history
+    now = datetime.now(UTC)
+    try:
+        if private:
+            start, end, interval = history_range(request.args, now)
+        else:
+            if request.args:
+                return jsonify(code='recent_fixed_window'), 400
+            end = now.replace(second=0, microsecond=0)
+            start, interval = end - timedelta(hours=24), 'hour'
+    except ValueError:
+        return jsonify(code='invalid_history_range'), 400
+    with session_scope() as session:
+        payload, cache = cached_view(session, ['gauge-history', station_id, start.isoformat(), end.isoformat(), interval],
+            lambda: gauge_history(session, f'pegelonline:{station_id}', start, end, interval),
+            subject=g.current_user['subject'] if private else None)
+        return jsonify(**payload, meta={'cache': cache})
+
+
+@water_bp.get('/gauges/<station_id>/recent')
+def gauge_recent(station_id):
+    return _gauge_history(station_id, False)
+
+
+@water_bp.get('/gauges/<station_id>/history')
+@require_auth()
+def gauge_extended_history(station_id):
+    return _gauge_history(station_id, True)
 
 
 @water_bp.get("/metadata")

@@ -1,5 +1,7 @@
 # Environmental foundation — checkpoint 3
 
+Checkpoint 4 implementation update: [measured water/weather](measured-water-weather.md) records the enabled temperature/discharge products, expanded gauge coverage, current view/cache contracts and operating limits. The original checkpoint decisions below remain historical context.
+
 Implemented locally on 29 October 2026. This is the compatibility foundation for the [implementation plan](implementation-plan.md), not the source expansion or new overview interface. Verification is in [checkpoint 3](checkpoint-3-record.md). The existing 16 discovery areas, 15 reviewed gauges and rainfall selection remain unchanged.
 
 ## Data and provenance

@@ -22,9 +22,26 @@ def generation(session):
     return [row.namespace, row.generation]
 
 
-def invalidate(session):
-    session.execute(update(EnvironmentVersion).where(EnvironmentVersion.id == "views").values(
+def invalidate(session, families=None):
+    ids = ["views", "metadata"] if families is None else ["views", *families]
+    session.execute(update(EnvironmentVersion).where(EnvironmentVersion.id.in_(ids)).values(
         generation=EnvironmentVersion.generation + 1))
+
+
+def seed_cache_scopes(session):
+    for key in ('metadata', *PRODUCTS):
+        if not session.get(EnvironmentVersion, key):
+            session.add(EnvironmentVersion(id=key, generation=1, namespace=uuid4().hex))
+    session.flush()
+
+
+def cache_generation(session, identity):
+    namespace = generation(session)[0]
+    kind = identity[0]
+    families = [] if kind == 'metadata' else ['water'] if kind in {'gauges', 'gauge', 'gauge-history'} else list(PRODUCTS)
+    rows = session.scalars(select(EnvironmentVersion).where(EnvironmentVersion.id.in_(['metadata', *families]))
+                          .execution_options(populate_existing=True)).all()
+    return [namespace, sorted([[row.id, row.generation] for row in rows])]
 
 
 def rotate_cache_namespace(session):
@@ -83,7 +100,7 @@ def set_association(session, place_id, topic, entity_id, state, method, scope, n
     return row
 
 
-def record_revision(session, family, row, *, evidence=None, run_id=None, legacy=False):
+def record_revision(session, family, row, *, evidence=None, run_id=None, legacy=False, link_compatibility=True):
     evidence = evidence or {}
     source = "pegelonline" if family == "water" else "dwd"
     entity_id = f"{source}:{row.station_id}"
@@ -136,6 +153,9 @@ def record_revision(session, family, row, *, evidence=None, run_id=None, legacy=
         session.add(revision)
         session.flush()
         session.add(model(revision_id=revision.id, **typed))
+    if not link_compatibility:
+        session.flush()
+        return revision
     link = session.get(ObservationLink, (family, row.id))
     if link:
         link.revision_id = revision.id
@@ -223,7 +243,8 @@ def expire_observation_raw(session, family, now, days=30):
     """Only compact raw records expire. Typed revisions, releases and metadata remain."""
     if days <= 0:
         raise ValueError("raw_retention_must_be_positive")
-    series = select(ObservationSeries.id).where(ObservationSeries.product == PRODUCTS[family])
+    products = [PRODUCTS[family], 'pegelonline.q'] if family == 'water' else [PRODUCTS[family]]
+    series = select(ObservationSeries.id).where(ObservationSeries.product.in_(products))
     result = session.execute(update(EvidenceRevision).where(EvidenceRevision.series_id.in_(series),
         EvidenceRevision.received_at < now - timedelta(days=days), EvidenceRevision.original.is_not(None)
     ).values(original=None).execution_options(synchronize_session=False))

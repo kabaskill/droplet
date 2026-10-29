@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Completed local checkpoint 4: expanded verified same-river gauge choices, independent discharge readings, published reference periods, and provisional DWD hourly temperature at 2 m alongside complete rainfall windows. Added a compact English/German overview and deliberately opened topic details, source context and charts.
+- Added migration 004, evidence-preserving checkpoint-3 rollback, topic-specific cache invalidation and recorded-source regression fixtures. Verified 88 backend tests, 8 localization tests, frontend lint/types/build, live source ingestion, cached views, desktop/mobile EN/DE journeys and PostgreSQL upgrade/restore/rollback. Stopped before checkpoint 5; the existing map remains and no push or deployment occurred.
+
 - Completed local checkpoint 3: additive typed evidence/revisions and place associations, provenance and release promotion, independent bounded gauge/rainfall jobs, source-check diagnostics, versioned Redis caches with age-correct responses and private scope isolation. Existing accounts, saved/default places and measured history remain compatible.
 - Verified 72 backend tests, 8 localization tests, frontend lint/types/build, PostgreSQL restore/rollback and concurrent writers, live Redis outage recovery, independent source refresh and EN/DE signed-in history. Added policy and recovery documentation. Future source tables are empty extension points; no new source integration, map selection, push or deployment is included.
 

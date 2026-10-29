@@ -5,13 +5,14 @@ import math
 from datetime import UTC, datetime, timedelta
 
 API_VERSION = "environment/1"
-VIEW_VERSION = "water-compatible/2"
-INTERPRETATION_VERSION = "measured-findings/1"
+VIEW_VERSION = "water-weather/3"
+INTERPRETATION_VERSION = "measured-findings/2"
 NORMALIZATION_VERSION = "measured/2"
-PRODUCTS = {"water": "pegelonline.w", "rainfall": "dwd.hourly_precipitation"}
+PRODUCTS = {"water": "pegelonline.w", "rainfall": "dwd.hourly_precipitation", "temperature": "dwd.hourly_temperature"}
 POLICIES = {
     "water": {"freshnessHours": 2, "checkSeconds": 1800, "retentionDays": 395},
     "rainfall": {"freshnessHours": 36, "checkSeconds": 86400, "retentionDays": 395},
+    "temperature": {"freshnessHours": 36, "checkSeconds": 86400, "retentionDays": 395},
 }
 
 

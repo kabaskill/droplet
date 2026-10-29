@@ -1,7 +1,43 @@
 import { refreshKeycloakToken } from "@/features/auth/keycloak"
 import { useAuthStore } from "@/features/auth/auth-store"
 
-export const WATER_VIEW_VERSION = "water-compatible/2"
+export const WATER_VIEW_VERSION = "water-weather/3"
+
+export type Evidence = {
+  quality: "unknown" | "provisional" | "validated"
+  revised: boolean
+  revisionId: string
+}
+export type ScalarReading = {
+  status: "current" | "stale" | "unavailable"
+  value: number | null
+  observedAt: string | null
+  station: Station | null
+  source: { name: string; url: string } | null
+  evidence: Evidence | null
+}
+export type Finding = {
+  code:
+    | "gauge.reading"
+    | "gauge.reference_comparison"
+    | "gauge.change"
+    | "weather.precipitation_window"
+    | "weather.temperature"
+  params: {
+    referenceCode?: string
+    referenceCm?: number
+    differenceCm?: number
+    deltaCm?: number
+    elapsedHours?: number
+  }
+  evidenceRefs: Evidence[]
+}
+export type GaugeOption = {
+  id: string
+  name: string
+  waterBody: string
+  distanceKm: number
+}
 
 export type Station = {
   id: string
@@ -12,6 +48,14 @@ export type Station = {
 }
 export type WaterRegion = {
   discoveryRegion: { id: string; name: string; code: string }
+  temperature: ScalarReading
+  discharge: ScalarReading
+  overviewFindings: Finding[]
+  findings: Finding[]
+  notices: {
+    code: string
+    params: { topic: string; lastSuccess?: string | null }
+  }[]
   water: {
     status: "current" | "stale" | "unavailable"
     levelCm: number | null
@@ -20,6 +64,14 @@ export type WaterRegion = {
     station: Station | null
     source: { name: string; url: string } | null
     tidal?: boolean
+    evidence?: Evidence | null
+    references?: {
+      shortname: string
+      value: number
+      unit: string
+      timespanStart?: string | null
+      timespanEnd?: string | null
+    }[]
     meanComparison?: {
       meanCm: number
       differenceCm: number
@@ -28,6 +80,7 @@ export type WaterRegion = {
     } | null
   }
   rainfall: {
+    evidence?: Evidence | null
     status: "current" | "stale" | "unavailable"
     totalMm: number | null
     windowStart: string | null
@@ -46,6 +99,8 @@ export type WaterHistory = {
   interval: "hour" | "day"
   start: string
   end: string
+  temperature: ScalarHistoryPoint[]
+  discharge: ScalarHistoryPoint[]
   water: {
     bucketStart: string
     lastObservedAt: string
@@ -62,6 +117,12 @@ export type WaterHistory = {
     windowEnd: string
     station: Station
   }[]
+}
+export type ScalarHistoryPoint = {
+  observedAt: string
+  value: number
+  seriesId: string
+  station: Station
 }
 export type SavedPlace = { regionId: string; isDefault: boolean }
 

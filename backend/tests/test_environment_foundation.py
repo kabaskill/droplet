@@ -244,7 +244,7 @@ class CacheTests(WaterDatabaseCase):
         self.persist([water(timestamp=NOW - timedelta(hours=2))], [rain()])
         cache = MemoryCache()
         payload, meta = cached_view(self.session, ["bavaria"], lambda: load_overview(self.session, "bavaria", NOW), redis=cache, now=NOW)
-        self.assertEqual(2, len(evaluate_overview(payload, NOW, meta)["findings"]))
+        self.assertEqual(3, len(evaluate_overview(payload, NOW, meta)["findings"]))
         later = NOW + timedelta(seconds=1)
         payload, meta = cached_view(self.session, ["bavaria"], lambda: self.fail("should hit"), redis=cache, now=later)
         result = evaluate_overview(payload, later, meta)

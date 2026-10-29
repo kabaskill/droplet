@@ -1,0 +1,283 @@
+[
+  {
+    "uuid": "9f12c405-35ac-4d90-9b7b-023be355867e",
+    "number": "10091008",
+    "shortname": "PASSAU DONAU",
+    "longname": "PASSAU DONAU",
+    "km": 2226.7,
+    "agency": "STANDORT REGENSBURG",
+    "longitude": 13.459076,
+    "latitude": 48.576133,
+    "voiceServiceNumber": "+49 228 286527 022",
+    "water": {
+      "shortname": "DONAU",
+      "longname": "DONAU"
+    },
+    "timeseries": [
+      {
+        "shortname": "W",
+        "longname": "WASSERSTAND ROHDATEN",
+        "unit": "cm",
+        "equidistance": 15,
+        "currentMeasurement": {
+          "timestamp": "2026-10-29T22:00:00+01:00",
+          "value": 408.0,
+          "stateMnwMhw": "normal",
+          "stateNswHsw": "normal"
+        },
+        "gaugeZero": {
+          "unit": "m. ü. NHN",
+          "value": 286.439,
+          "validFrom": "2019-11-01"
+        },
+        "characteristicValues": [
+          {
+            "shortname": "HHW",
+            "longname": "Höchster Hochwasserstand",
+            "unit": "cm",
+            "value": 1289.0,
+            "occurrences": [
+              "1954-07-10",
+              "2013-06-03"
+            ]
+          },
+          {
+            "shortname": "NNW",
+            "longname": "Niedrigster Niedrigwasserstand",
+            "unit": "cm",
+            "value": 372.0,
+            "occurrences": [
+              "1962-12-06"
+            ]
+          },
+          {
+            "shortname": "MNW",
+            "longname": "Mittel der Niedrigwasserstände ",
+            "unit": "cm",
+            "value": 404.0,
+            "timespanStart": "2006-11-01",
+            "timespanEnd": "2015-10-31"
+          },
+          {
+            "shortname": "NW",
+            "longname": "Niedrigster Tageswasserstand ",
+            "unit": "cm",
+            "value": 393.0,
+            "occurrences": [
+              "2003"
+            ],
+            "timespanStart": "2000-11-01",
+            "timespanEnd": "2010-10-31"
+          },
+          {
+            "shortname": "ZS_I",
+            "longname": "Stauziel I im Oberwasser einer Staustufe (Normalstau)",
+            "unit": "cm",
+            "value": 354.0,
+            "validFrom": "2003-01-01"
+          },
+          {
+            "shortname": "MW",
+            "longname": "Mittel der Tageswasserstände ",
+            "unit": "cm",
+            "value": 490.0,
+            "timespanStart": "2006-11-01",
+            "timespanEnd": "2015-10-31"
+          },
+          {
+            "shortname": "RNW",
+            "longname": "Regulierungs-Niedrigwasserstand",
+            "unit": "cm",
+            "value": 415.0,
+            "validFrom": "1998-07-01"
+          },
+          {
+            "shortname": "MHW",
+            "longname": "Mittel der Hochwasserstände ",
+            "unit": "cm",
+            "value": 841.0,
+            "timespanStart": "2006-11-01",
+            "timespanEnd": "2015-10-31"
+          },
+          {
+            "shortname": "HSW",
+            "longname": "höchster Schifffahrtswasserstand",
+            "unit": "cm",
+            "value": 780.0,
+            "validFrom": "2003-01-08"
+          },
+          {
+            "shortname": "HW",
+            "longname": "Höchster Momentanwasserstand ",
+            "unit": "cm",
+            "value": 1081.0,
+            "occurrences": [
+              "2002"
+            ],
+            "timespanStart": "2000-11-01",
+            "timespanEnd": "2010-10-31"
+          }
+        ]
+      },
+      {
+        "shortname": "LT",
+        "longname": "LUFTTEMPERATUR",
+        "unit": "°C",
+        "equidistance": 60,
+        "currentMeasurement": {
+          "timestamp": "2026-10-29T22:00:00+01:00",
+          "value": 8.5
+        },
+        "characteristicValues": []
+      },
+      {
+        "shortname": "WT",
+        "longname": "WASSERTEMPERATUR",
+        "unit": "°C",
+        "equidistance": 60,
+        "currentMeasurement": {
+          "timestamp": "2026-10-29T22:00:00+01:00",
+          "value": 11.0
+        },
+        "characteristicValues": []
+      }
+    ]
+  },
+  {
+    "uuid": "616dd98e-816d-4e17-b8cd-57b163dbc8a2",
+    "number": "10088003",
+    "shortname": "HOFKIRCHEN",
+    "longname": "HOFKIRCHEN",
+    "km": 2256.9,
+    "agency": "STANDORT REGENSBURG",
+    "longitude": 13.115154,
+    "latitude": 48.676675,
+    "voiceServiceNumber": "+49 228 286527 027",
+    "water": {
+      "shortname": "DONAU",
+      "longname": "DONAU"
+    },
+    "timeseries": [
+      {
+        "shortname": "Q",
+        "longname": "ABFLUSS",
+        "unit": "m³/s",
+        "equidistance": 15,
+        "currentMeasurement": {
+          "timestamp": "2026-10-29T21:45:00+01:00",
+          "value": 296.0
+        },
+        "characteristicValues": []
+      },
+      {
+        "shortname": "W",
+        "longname": "WASSERSTAND ROHDATEN",
+        "unit": "cm",
+        "equidistance": 15,
+        "currentMeasurement": {
+          "timestamp": "2026-10-29T22:00:00+01:00",
+          "value": 194.0,
+          "stateMnwMhw": "low",
+          "stateNswHsw": "normal"
+        },
+        "gaugeZero": {
+          "unit": "m. ü. NHN",
+          "value": 299.575,
+          "validFrom": "2019-11-01"
+        },
+        "characteristicValues": [
+          {
+            "shortname": "HHW",
+            "longname": "Höchster Hochwasserstand",
+            "unit": "cm",
+            "value": 730.0,
+            "occurrences": [
+              "1956-03-04",
+              "2013-06-04"
+            ]
+          },
+          {
+            "shortname": "NNW",
+            "longname": "Niedrigster Niedrigwasserstand",
+            "unit": "cm",
+            "value": 155.0,
+            "occurrences": [
+              "2022-08-15"
+            ]
+          },
+          {
+            "shortname": "MNW",
+            "longname": "Mittel der Niedrigwasserstände ",
+            "unit": "cm",
+            "value": 194.0,
+            "timespanStart": "2006-11-01",
+            "timespanEnd": "2015-10-31"
+          },
+          {
+            "shortname": "NW",
+            "longname": "Niedrigster Tageswasserstand ",
+            "unit": "cm",
+            "value": 166.0,
+            "occurrences": [
+              "2003"
+            ],
+            "timespanStart": "2000-11-01",
+            "timespanEnd": "2010-10-31"
+          },
+          {
+            "shortname": "RNW",
+            "longname": "Regulierungs-Niedrigwasserstand",
+            "unit": "cm",
+            "value": 207.0,
+            "validFrom": "1998-07-01"
+          },
+          {
+            "shortname": "MW",
+            "longname": "Mittel der Tageswasserstände ",
+            "unit": "cm",
+            "value": 290.0,
+            "timespanStart": "2006-11-01",
+            "timespanEnd": "2015-10-31"
+          },
+          {
+            "shortname": "MHW",
+            "longname": "Mittel der Hochwasserstände ",
+            "unit": "cm",
+            "value": 540.0,
+            "timespanStart": "2006-11-01",
+            "timespanEnd": "2015-10-31"
+          },
+          {
+            "shortname": "HSW",
+            "longname": "höchster Schifffahrtswasserstand",
+            "unit": "cm",
+            "value": 480.0,
+            "validFrom": "2003-01-08"
+          },
+          {
+            "shortname": "HW",
+            "longname": "Höchster Momentanwasserstand ",
+            "unit": "cm",
+            "value": 664.0,
+            "occurrences": [
+              "2002"
+            ],
+            "timespanStart": "2000-11-01",
+            "timespanEnd": "2010-10-31"
+          }
+        ]
+      },
+      {
+        "shortname": "LT",
+        "longname": "LUFTTEMPERATUR",
+        "unit": "°C",
+        "equidistance": 60,
+        "currentMeasurement": {
+          "timestamp": "2026-10-29T22:00:00+01:00",
+          "value": 5.3
+        },
+        "characteristicValues": []
+      }
+    ]
+  }
+]

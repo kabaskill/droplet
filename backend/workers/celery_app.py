@@ -27,4 +27,8 @@ celery_app.conf.beat_schedule = {
         "task": "droplet.refresh_rainfall_observations",
         "schedule": int(os.getenv("RAINFALL_REFRESH_INTERVAL_SECONDS", "86400")),
     },
+    "refresh-temperature-observations": {
+        "task": "droplet.refresh_temperature_observations",
+        "schedule": int(os.getenv("TEMPERATURE_REFRESH_INTERVAL_SECONDS", "86400")),
+    },
 }

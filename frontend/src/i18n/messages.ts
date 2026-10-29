@@ -1,4 +1,49 @@
 export const en = {
+  overview: "At this place",
+  waterTopic: "Water · stations and history",
+  weatherTopic: "Weather · stations and history",
+  temperature: "Air temperature · 2 m",
+  discharge: "Discharge",
+  hourlyTemperature: "Hourly air temperature",
+  stationScope:
+    "Individual stations near this discovery area; measurements do not represent the whole state.",
+  nearbyGauges: "Gauge station",
+  defaultGauge: "Saved discovery gauge",
+  nearbyOption: "{station} · {distance} km from the discovery point",
+  loadingWater: "Loading water observations…",
+  waterLoadError:
+    "Water observations could not be loaded. Weather observations remain available.",
+  qualityProvisional: "Provisional source data",
+  qualityUnknown: "Source quality not specified",
+  qualityValidated: "Source quality checked",
+  revisedReading: "Corrected source record",
+  sourceUpdateFailed:
+    "The latest source check failed. Previously stored measurements remain dated below.",
+  temperatureExplanation:
+    "DWD records air temperature at 2 m. These are hourly station values, not forecasts or daily averages. The recent archive is published daily and remains provisional.",
+  dischargeExplanation:
+    "Discharge is the volume of water passing the gauge per second (m³/s). It has its own measurement time and is not river depth. Not every gauge publishes discharge.",
+  weatherAttribution:
+    "Deutscher Wetterdienst (DWD), CC BY 4.0. Hourly precipitation is summed only across complete 24-hour windows; temperature values retain their hourly timestamps.",
+  referenceMW: "historical mean (MW)",
+  referenceMNW: "mean low-water reference (MNW)",
+  referenceMHW: "mean high-water reference (MHW)",
+  referenceBelow: "{value} below this gauge’s {reference}",
+  referenceAbove: "{value} above this gauge’s {reference}",
+  referenceEqual: "At this gauge’s {reference}",
+  sourceLink: "View source ↗",
+  temperatureMissing: "No verified temperature measurement for this place.",
+  dischargeMissing: "No discharge measurement published for this gauge.",
+  staleOverview:
+    "Latest measurement is outdated. Open details for its value and time.",
+  weatherDetails:
+    "Rainfall and temperature may come from different stations and times.",
+  stationValue: "{value} {unit}",
+  sourceReferences: "Published gauge references",
+  referenceDefinition:
+    "MW is the historical mean; MNW and MHW are mean low/high-water references over the published reference period. These are not safety or navigation limits.",
+  gaugeLocation: "{station} · {river}",
+
   language: "Language",
   unavailable: "Unavailable",
   retry: "Retry",
@@ -131,6 +176,51 @@ export const en = {
 
 export type MessageKey = keyof typeof en
 export const de: Record<MessageKey, string> = {
+  overview: "An diesem Ort",
+  waterTopic: "Wasser · Messstellen und Verlauf",
+  weatherTopic: "Wetter · Messstellen und Verlauf",
+  temperature: "Lufttemperatur · 2 m",
+  discharge: "Abfluss",
+  hourlyTemperature: "Stündliche Lufttemperatur",
+  stationScope:
+    "Einzelne Messstellen nahe diesem Suchgebiet; die Messwerte gelten nicht für das gesamte Bundesland.",
+  nearbyGauges: "Pegel auswählen",
+  defaultGauge: "Gespeicherter Ausgangspegel",
+  nearbyOption: "{station} · {distance} km vom Ausgangspunkt",
+  loadingWater: "Wassermesswerte werden geladen…",
+  waterLoadError:
+    "Wassermesswerte konnten nicht geladen werden. Wettermesswerte bleiben verfügbar.",
+  qualityProvisional: "Vorläufige Quelldaten",
+  qualityUnknown: "Qualitätsstatus nicht angegeben",
+  qualityValidated: "Qualitätsgeprüfte Quelldaten",
+  revisedReading: "Korrigierter Quelldatensatz",
+  sourceUpdateFailed:
+    "Die letzte Quellenabfrage ist fehlgeschlagen. Bereits gespeicherte Messwerte sind weiterhin mit Datum sichtbar.",
+  temperatureExplanation:
+    "Der DWD misst die Lufttemperatur in 2 m Höhe. Dies sind stündliche Stationswerte, keine Vorhersagen oder Tagesmittelwerte. Das vorläufige aktuelle Archiv wird täglich veröffentlicht.",
+  dischargeExplanation:
+    "Der Abfluss ist das Wasservolumen, das den Pegel pro Sekunde passiert (m³/s). Er hat einen eigenen Messzeitpunkt und ist keine Flusstiefe. Nicht jeder Pegel veröffentlicht Abflusswerte.",
+  weatherAttribution:
+    "Deutscher Wetterdienst (DWD), CC BY 4.0. Stündlicher Niederschlag wird nur über vollständige 24-Stunden-Zeiträume summiert; Temperaturwerte behalten ihre stündlichen Zeitangaben.",
+  referenceMW: "historischen Mittelwert (MW)",
+  referenceMNW: "mittleren Niedrigwasserstand (MNW)",
+  referenceMHW: "mittleren Hochwasserstand (MHW)",
+  referenceBelow: "{value} unter dem {reference} dieses Pegels",
+  referenceAbove: "{value} über dem {reference} dieses Pegels",
+  referenceEqual: "Entspricht dem {reference} dieses Pegels",
+  sourceLink: "Quelle öffnen ↗",
+  temperatureMissing: "Keine bestätigte Temperaturmessung für diesen Ort.",
+  dischargeMissing: "Für diesen Pegel ist keine Abflussmessung veröffentlicht.",
+  staleOverview:
+    "Der letzte Messwert ist veraltet. Wert und Zeitpunkt stehen in den Details.",
+  weatherDetails:
+    "Niederschlag und Temperatur können von unterschiedlichen Stationen und Zeitpunkten stammen.",
+  stationValue: "{value} {unit}",
+  sourceReferences: "Veröffentlichte Pegelreferenzen",
+  referenceDefinition:
+    "MW ist der historische Mittelwert; MNW und MHW sind mittlere Niedrig- bzw. Hochwasserstände des veröffentlichten Bezugszeitraums. Sie sind keine Sicherheits- oder Schifffahrtsgrenzen.",
+  gaugeLocation: "{station} · {river}",
+
   language: "Sprache",
   unavailable: "Nicht verfügbar",
   retry: "Erneut versuchen",

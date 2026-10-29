@@ -11,6 +11,7 @@ from backend.services.environment_contracts import API_VERSION, VIEW_VERSION, IN
 
 
 def diagnostics(session):
+    from backend.repositories.weather_expansion import region_temperature
     now = datetime.now(UTC)
     raw_bytes = session.scalar(select(func.coalesce(func.sum(func.length(cast(EvidenceRevision.original, Text))), 0)))
     return {
@@ -26,8 +27,8 @@ def diagnostics(session):
             lastAttempt=iso(r.last_attempt), lastSuccess=iso(r.last_success) if r.last_success else None,
             lastFailure=iso(r.last_failure) if r.last_failure else None) for r in session.scalars(select(SourceCheck))],
         "evidenceAge": [{"placeId": key, **{topic: {field: payload[topic][field] for field in ("status", "ageMinutes")}
-            for topic in ("water", "rainfall")}} for key in DISCOVERY_REGIONS
-            for payload in [current_conditions(session, key, now)]],
+            for topic in ("water", "rainfall", "temperature")}} for key in DISCOVERY_REGIONS
+            for payload in [{**current_conditions(session, key, now), "temperature": region_temperature(session, key, now)}]],
     }
 
 

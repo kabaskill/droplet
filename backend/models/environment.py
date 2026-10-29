@@ -249,3 +249,19 @@ class TemperatureRevision(EnvironmentBase):
     temperature_c: Mapped[float] = mapped_column(Float)
     height_m: Mapped[float] = mapped_column(Float)
     statistic: Mapped[str] = mapped_column(String(32))
+
+
+class DischargeRevision(EnvironmentBase):
+    __tablename__ = "environment_discharge_revisions"
+    revision_id: Mapped[str] = mapped_column(ForeignKey(EvidenceRevision.id), primary_key=True)
+    observed_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), index=True)
+    discharge_m3_s: Mapped[float] = mapped_column(Float)
+
+
+class GaugeCoverage(EnvironmentBase):
+    """Reviewed catalogue options; never a statewide water measurement."""
+    __tablename__ = "environment_gauge_coverage"
+    place_id: Mapped[str] = mapped_column(ForeignKey(Place.id), primary_key=True)
+    entity_id: Mapped[str] = mapped_column(ForeignKey(SourceEntity.id), primary_key=True)
+    distance_km: Mapped[float] = mapped_column(Float)
+    verified_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))

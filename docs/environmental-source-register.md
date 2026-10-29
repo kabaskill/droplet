@@ -1,5 +1,7 @@
 # Environmental source register — checkpoint 1
 
+Checkpoint 4 implementation update: [measured water/weather](measured-water-weather.md) records the enabled temperature/discharge products, expanded gauge coverage, current view/cache contracts and operating limits. The original checkpoint decisions below remain historical context.
+
 28 October 2026 · Proposed bounded selections, subject to the [decision log](checkpoint-1-record.md). This register narrows the [research catalogue](environmental-data-research-2026-10-28.md); it does not declare future integrations complete. Official documentation below was checked during checkpoint 1 unless explicitly attributed to the earlier sample inspection. No production source import was performed.
 
 Checkpoint 3 operational decisions and their implementation boundaries are recorded in the [foundation policies](environment-foundation.md#jobs-policies-and-bounded-queries); they supersede the unresolved retention/cache proposals below. Source-specific rights, sample and field-validation gates remain open.

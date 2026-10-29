@@ -21,6 +21,7 @@ versions = Table(
 VERSION = "001_measured_water_and_rainfall"
 PLACES_VERSION = "002_saved_places"
 ENVIRONMENT_VERSION = "003_environment_evidence"
+WEATHER_VERSION = "004_measured_weather"
 
 
 def migrate_water_schema(engine: Engine) -> None:
@@ -34,7 +35,7 @@ def migrate_water_schema(engine: Engine) -> None:
             raise ValueError("Water migrations support PostgreSQL and SQLite")
         versions.create(connection, checkfirst=True)
         applied = set(connection.scalars(select(versions.c.version)))
-        if applied - {VERSION, PLACES_VERSION, ENVIRONMENT_VERSION}:
+        if applied - {VERSION, PLACES_VERSION, ENVIRONMENT_VERSION, WEATHER_VERSION}:
             raise RuntimeError("Water schema is newer than this application")
         if VERSION not in applied:
             WaterObservation.__table__.create(connection, checkfirst=True)
@@ -66,9 +67,19 @@ def migrate_water_schema(engine: Engine) -> None:
                 session.flush()
             connection.execute(versions.insert().values(version=ENVIRONMENT_VERSION, applied_at=now))
 
+        if WEATHER_VERSION not in applied:
+            from backend.models.environment import DischargeRevision, GaugeCoverage
+            DischargeRevision.__table__.create(connection, checkfirst=True)
+            GaugeCoverage.__table__.create(connection, checkfirst=True)
+            connection.execute(versions.insert().values(version=WEATHER_VERSION, applied_at=datetime.now(UTC)))
+        from sqlalchemy.orm import Session
+        from backend.repositories.environment import seed_cache_scopes
+        with Session(bind=connection) as session:
+            seed_cache_scopes(session)
+
 
 if __name__ == "__main__":
     from backend.models.database import engine
 
     migrate_water_schema(engine)
-    print(f"Water schema ready: {ENVIRONMENT_VERSION}")
+    print(f"Water schema ready: {WEATHER_VERSION}")
