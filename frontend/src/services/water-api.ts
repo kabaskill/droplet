@@ -65,11 +65,10 @@ export type SavedPlace = { regionId: string; isDefault: boolean }
 
 export class WaterApiError extends Error {
   readonly status: number
-  constructor(
-    status: number,
-    message: string
-  ) {
-    super(message)
+  readonly code: string
+  constructor(status: number, code: string) {
+    super(code)
+    this.code = code
     this.status = status
   }
 }
@@ -91,7 +90,10 @@ export async function waterRequest<T>(
         token = null
       }
     }
-    if (!token) throw new Error("Please sign in to continue.")
+    if (!token) {
+      auth.rejectSession("sessionExpired")
+      throw new WaterApiError(401, "unauthenticated")
+    }
     headers.set("Authorization", `Bearer ${token}`)
   }
   if (init?.body) headers.set("Content-Type", "application/json")
@@ -101,37 +103,11 @@ export async function waterRequest<T>(
   )
   if (!response.ok) {
     if (response.status === 401 && privateRequest)
-      useAuthStore
-        .getState()
-        .rejectSession("Your session expired. Please sign in again.")
+      useAuthStore.getState().rejectSession("sessionExpired")
     throw new WaterApiError(
       response.status,
-      response.status === 401
-        ? "Please sign in to continue."
-        : "Could not load observations. Please try again."
+      response.status === 401 ? "unauthenticated" : "observations_unavailable"
     )
   }
   return response.json() as Promise<T>
 }
-
-export const conditionLabel = (water: WaterRegion["water"]) => {
-  if (water.status === "unavailable") return "Water unavailable"
-  if (water.status === "stale") return "Last known reading"
-  return {
-    low: "Low water",
-    normal: "Within reference range",
-    high: "High water",
-    unknown: water.tidal ? "Tidal gauge" : "No condition reference",
-  }[water.condition]
-}
-export const number = (value: number) =>
-  new Intl.NumberFormat("en", { maximumFractionDigits: 1 }).format(value)
-export const time = (value: string | null) =>
-  value
-    ? new Date(value).toLocaleString([], {
-        day: "numeric",
-        month: "short",
-        hour: "2-digit",
-        minute: "2-digit",
-      })
-    : "Unavailable"

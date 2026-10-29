@@ -1,3 +1,5 @@
+import { useI18n } from "@/i18n/use-i18n"
+import { LanguagePicker } from "@/i18n/LanguagePicker"
 import { useState, type ReactNode } from "react"
 import { Link } from "@tanstack/react-router"
 import {
@@ -32,9 +34,9 @@ import {
 } from "@/components/ui/sidebar"
 
 const navigation = [
-  { to: "/", label: "Explore", icon: MapsIcon },
-  { to: "/places", label: "My places", icon: Location01Icon },
-  { to: "/account", label: "Account", icon: UserShieldIcon },
+  { to: "/", label: "explore", icon: MapsIcon },
+  { to: "/places", label: "myPlaces", icon: Location01Icon },
+  { to: "/account", label: "account", icon: UserShieldIcon },
 ] as const
 
 export function WaterSidebar({
@@ -52,6 +54,7 @@ export function WaterSidebar({
   onRefresh: () => void
   children: ReactNode
 }) {
+  const { t } = useI18n()
   const [placesOpen, setPlacesOpen] = useState(true)
   const { setOpen, setOpenMobile, state } = useSidebar()
   return (
@@ -73,15 +76,15 @@ export function WaterSidebar({
       </SidebarHeader>
       <SidebarContent>
         <SidebarGroup>
-          <SidebarGroupLabel>Navigation</SidebarGroupLabel>
-          <nav aria-label="Main navigation">
+          <SidebarGroupLabel>{t("navigation")}</SidebarGroupLabel>
+          <nav aria-label={t("mainNavigation")}>
             <SidebarMenu>
               {navigation.map(({ to, label, icon }) => (
                 <SidebarMenuItem key={to}>
                   <SidebarMenuButton
                     asChild
                     isActive={path === to}
-                    tooltip={label}
+                    tooltip={t(label)}
                   >
                     <Link
                       to={to}
@@ -89,7 +92,7 @@ export function WaterSidebar({
                       onClick={() => setOpenMobile(false)}
                     >
                       <ProductIcon icon={icon} />
-                      <span>{label}</span>
+                      <span>{t(label)}</span>
                     </Link>
                   </SidebarMenuButton>
                 </SidebarMenuItem>
@@ -108,7 +111,7 @@ export function WaterSidebar({
               <SidebarMenuItem>
                 <CollapsibleTrigger asChild>
                   <SidebarMenuButton
-                    tooltip="Places"
+                    tooltip={t("places")}
                     onClick={(event) => {
                       if (state === "collapsed") {
                         event.preventDefault()
@@ -119,7 +122,7 @@ export function WaterSidebar({
                   >
                     <ProductIcon icon={Location01Icon} />
                     <span>
-                      {path === "/places" ? "Saved places" : "Places"}
+                      {t(path === "/places" ? "savedPlaces" : "places")}
                     </span>
                     <ProductIcon
                       icon={ArrowDown01Icon}
@@ -134,8 +137,8 @@ export function WaterSidebar({
               <div className="px-1 pt-2 pb-3">
                 <SidebarInput
                   type="search"
-                  aria-label="Search states, gauges or rivers"
-                  placeholder="Search state, gauge or river…"
+                  aria-label={t("searchPlaces")}
+                  placeholder={t("searchPlaceholder")}
                   value={search}
                   onChange={(event) => onSearch(event.target.value)}
                 />
@@ -146,17 +149,20 @@ export function WaterSidebar({
         </SidebarGroup>
       </SidebarContent>
       <SidebarFooter>
+        <div className="group-data-[collapsible=icon]:hidden">
+          <LanguagePicker />
+        </div>
         <SidebarSeparator />
         <SidebarMenuButton
           disabled={refreshing}
           onClick={onRefresh}
-          tooltip="Refresh observations"
+          tooltip={t("refreshObservations")}
         >
           <ProductIcon
             icon={RefreshIcon}
             className={refreshing ? "animate-spin" : ""}
           />
-          <span>{refreshing ? "Updating…" : "Refresh"}</span>
+          <span>{t(refreshing ? "updating" : "refresh")}</span>
         </SidebarMenuButton>
       </SidebarFooter>
       <SidebarRail />

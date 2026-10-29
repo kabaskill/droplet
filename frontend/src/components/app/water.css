@@ -534,3 +534,19 @@
     padding: 24px;
   }
 }
+
+/* Allow complete German labels to wrap instead of clipping translated text. */
+.water-sidebar [data-slot="sidebar-menu-button"] {
+  height: auto;
+  min-height: 2rem;
+  white-space: normal;
+}
+.water-sidebar [data-slot="sidebar-menu-button"] > span:last-child {
+  white-space: normal;
+  overflow: visible;
+}
+.section-heading { flex-wrap: wrap; }
+.history-section select { max-width: 100%; }
+.range-controls { flex-wrap: wrap; }
+.map-legend { max-width: calc(100% - 32px); }
+.water-detail, .water-account { overflow-wrap: anywhere; }

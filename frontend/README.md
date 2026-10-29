@@ -1,6 +1,6 @@
 # React + TypeScript + Vite + shadcn/ui
 
-This is a template for a new Vite project with React, TypeScript, and shadcn/ui.
+Droplet's active measured-water frontend uses React, TypeScript, Vite and shadcn/ui. See [local Podman development](../docs/local-development.md) for startup and checks, and [localization](../docs/localization.md) for English/German messages, formatting and authentication boundaries. New interface text must include both languages. Checkpoint 2 is locally verified; checkpoint 3 has not started.
 
 ## Adding components
 

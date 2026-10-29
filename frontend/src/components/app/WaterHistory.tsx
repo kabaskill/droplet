@@ -1,15 +1,15 @@
+import { useI18n } from "@/i18n/use-i18n"
 import { useState } from "react"
 import { useQuery } from "@tanstack/react-query"
 import { useAuthStore } from "@/features/auth/auth-store"
 import {
-  number,
-  time,
   waterRequest,
   type WaterHistory as History,
   type WaterRegion,
 } from "@/services/water-api"
 
 export function WaterHistory({ region }: { region: WaterRegion }) {
+  const { t, number, time, plural, unit: formatUnit } = useI18n()
   const [days, setDays] = useState(1)
   const [metric, setMetric] = useState<"water" | "rainfall">("water")
   const auth = useAuthStore()
@@ -71,17 +71,17 @@ export function WaterHistory({ region }: { region: WaterRegion }) {
   return (
     <section className="history-section">
       <div className="section-heading">
-        <h3>Observed history</h3>
+        <h3>{t("history")}</h3>
         <select
-          aria-label="History measurement"
+          aria-label={t("historyMeasurement")}
           value={metric}
           onChange={(e) => setMetric(e.target.value as "water" | "rainfall")}
         >
-          <option value="water">Water level</option>
-          <option value="rainfall">24-hour rainfall</option>
+          <option value="water">{t("waterLevel")}</option>
+          <option value="rainfall">{t("rainfallWindow")}</option>
         </select>
       </div>
-      <div className="range-controls" aria-label="History period">
+      <div className="range-controls" aria-label={t("historyPeriod")}>
         {[1, 7, 30, 365].map((value) => (
           <button
             key={value}
@@ -93,34 +93,37 @@ export function WaterHistory({ region }: { region: WaterRegion }) {
             }}
           >
             {value === 1
-              ? "24 hours"
+              ? t("day")
               : value === 365
-                ? "1 year"
-                : `${value} days`}
+                ? t("year")
+                : t("days", { count: number(value) })}
           </button>
         ))}
       </div>
       {history.isPending ? (
-        <p className="quiet">Loading observations…</p>
+        <p className="quiet">{t("loadingObservations")}</p>
       ) : history.isError ? (
         <p role="alert">
-          History couldn’t be loaded.{" "}
+          {t("historyError")}
           <button
             className="text-button"
             onClick={() => void history.refetch()}
           >
-            Retry
+            {t("retry")}
           </button>
         </p>
       ) : points.length === 0 ? (
-        <p className="empty-history">No measurements in this period.</p>
+        <p className="empty-history">{t("noHistory")}</p>
       ) : (
         <>
           <svg
             viewBox="0 0 360 160"
             className="history-chart"
             role="img"
-            aria-label={`${metric === "water" ? "Gauge level" : "24-hour rainfall"} in ${unit}; ${points.length} observed points`}
+            aria-label={plural("chart", points.length, {
+              metric: t(metric === "water" ? "gaugeLevel" : "rainfallWindow"),
+              unit,
+            })}
           >
             {[0, 0.5, 1].map((step) => {
               const value = low + (high - low) * step
@@ -179,31 +182,34 @@ export function WaterHistory({ region }: { region: WaterRegion }) {
                     fill={metric === "water" ? "#16806d" : "#639bb6"}
                   >
                     <title>
-                      {point.name}: {number(point.y)} {unit} ·{" "}
-                      {time(new Date(point.x).toISOString())}
+                      {t("chartPoint", {
+                        station: point.name,
+                        value: formatUnit(
+                          point.y,
+                          metric === "water" ? "centimeter" : "millimeter"
+                        ),
+                        time: time(new Date(point.x).toISOString()),
+                      })}
                     </title>
                   </circle>
                 </g>
               )
             })}
             <text x="45" y="152">
-              {new Date(start).toLocaleDateString([], {
-                month: "short",
-                day: "numeric",
-              })}
+              {time(history.data?.start ?? null, true)}
             </text>
             <text x="345" y="152" textAnchor="end">
-              Now
+              {t("now")}
             </text>
           </svg>
           <details className="observation-table">
-            <summary>View measurements</summary>
+            <summary>{t("viewMeasurements")}</summary>
             <div>
               <table>
                 <thead>
                   <tr>
-                    <th>Observed</th>
-                    <th>Gauge / station</th>
+                    <th>{t("observed")}</th>
+                    <th>{t("station")}</th>
                     <th>{unit}</th>
                   </tr>
                 </thead>
@@ -222,7 +228,7 @@ export function WaterHistory({ region }: { region: WaterRegion }) {
               </table>
             </div>
             <p className="quiet">
-              Most recent {Math.min(points.length, 100)} points in this period.
+              {plural("recentPoints", Math.min(points.length, 100))}
             </p>
           </details>
         </>
@@ -230,9 +236,8 @@ export function WaterHistory({ region }: { region: WaterRegion }) {
       {auth.status !== "authenticated" && (
         <p className="quiet">
           <button className="text-button" onClick={() => void auth.login()}>
-            Sign in
-          </button>{" "}
-          for longer history.
+            {t("signInHistory")}
+          </button>
         </p>
       )}
     </section>

@@ -10,7 +10,8 @@ import { ProductIcon } from "@/components/app/ProductIcon"
 import { Button } from "@/components/ui/button"
 import { useAppStore } from "@/stores/app-store"
 import germanySvg from "@/assets/germany.svg?raw"
-import { conditionLabel, type WaterRegion } from "@/services/water-api"
+import { useI18n } from "@/i18n/use-i18n"
+import { type WaterRegion } from "@/services/water-api"
 
 const document = new DOMParser().parseFromString(germanySvg, "image/svg+xml")
 const paths = Array.from(document.querySelectorAll("path")).map((path) => ({
@@ -45,6 +46,7 @@ export function WaterMap({
   selected: string | null
   select: (id: string) => void
 }) {
+  const { t, condition, placeName } = useI18n()
   const svgRef = useRef<SVGSVGElement>(null)
   const layerRef = useRef<SVGGElement>(null)
   const zoomRef = useRef<d3.ZoomBehavior<SVGSVGElement, unknown> | null>(null)
@@ -115,7 +117,7 @@ export function WaterMap({
   }
 
   return (
-    <section className="water-map" aria-label="Gauge locations in Germany">
+    <section className="water-map" aria-label={t("gaugeLocations")}>
       <svg
         ref={svgRef}
         tabIndex={0}
@@ -152,7 +154,7 @@ export function WaterMap({
         }}
         viewBox="-15 -15 615 823"
         role="group"
-        aria-label="Select a state or gauge"
+        aria-label={t("selectGauge")}
       >
         <g ref={layerRef}>
           {paths.map((path) => {
@@ -171,7 +173,13 @@ export function WaterMap({
                 }
                 onClick={() => region && select(region.discoveryRegion.id)}
               >
-                <title>{path.name}</title>
+                <title>
+                  {placeName(
+                    region?.discoveryRegion.id ??
+                      path.name.toLowerCase().replaceAll(" ", "-"),
+                    path.name
+                  )}
+                </title>
               </path>
             )
           })}
@@ -188,7 +196,11 @@ export function WaterMap({
                 key={discoveryRegion.id}
                 role="button"
                 tabIndex={0}
-                aria-label={`${discoveryRegion.name}: ${water.station.name}, ${conditionLabel(water)}`}
+                aria-label={t("markerLabel", {
+                  place: placeName(discoveryRegion.id, discoveryRegion.name),
+                  station: water.station.name,
+                  condition: condition(water),
+                })}
                 aria-pressed={active}
                 onClick={() => select(discoveryRegion.id)}
                 onKeyDown={(event) => {
@@ -216,19 +228,22 @@ export function WaterMap({
                   vectorEffect="non-scaling-stroke"
                 />
                 <title>
-                  {water.station.name} · {conditionLabel(water)}
+                  {t("markerTitle", {
+                    station: water.station.name,
+                    condition: condition(water),
+                  })}
                 </title>
               </g>
             )
           })}
         </g>
       </svg>
-      <div className="map-controls" role="group" aria-label="Map controls">
+      <div className="map-controls" role="group" aria-label={t("mapControls")}>
         <Button
           variant="ghost"
           size="icon-sm"
-          title="Zoom in"
-          aria-label="Zoom in"
+          title={t("zoomIn")}
+          aria-label={t("zoomIn")}
           disabled={scale >= 6}
           onClick={() => zoomBy(1.4)}
         >
@@ -237,8 +252,8 @@ export function WaterMap({
         <Button
           variant="ghost"
           size="icon-sm"
-          title="Zoom out"
-          aria-label="Zoom out"
+          title={t("zoomOut")}
+          aria-label={t("zoomOut")}
           disabled={scale <= 1}
           onClick={() => zoomBy(1 / 1.4)}
         >
@@ -247,8 +262,8 @@ export function WaterMap({
         <Button
           variant="ghost"
           size="icon-sm"
-          title="Fit Germany"
-          aria-label="Fit Germany"
+          title={t("fitGermany")}
+          aria-label={t("fitGermany")}
           onClick={reset}
         >
           <ProductIcon icon={FitToScreenIcon} />
@@ -256,30 +271,30 @@ export function WaterMap({
         <Button
           variant="ghost"
           size="icon-sm"
-          title="Focus selected state"
-          aria-label="Focus selected state"
+          title={t("focusState")}
+          aria-label={t("focusState")}
           disabled={!selected}
           onClick={focusSelected}
         >
           <ProductIcon icon={CenterFocusIcon} />
         </Button>
       </div>
-      <div className="map-legend" aria-label="Gauge conditions">
+      <div className="map-legend" aria-label={t("gaugeConditions")}>
         <span>
           <i style={{ background: "#b87819" }} />
-          Low
+          {t("low")}
         </span>
         <span>
           <i style={{ background: "#16806d" }} />
-          Within range
+          {t("withinRange")}
         </span>
         <span>
           <i style={{ background: "#b74449" }} />
-          High
+          {t("high")}
         </span>
         <span>
           <i style={{ background: "#577e98" }} />
-          Unclassified
+          {t("unclassified")}
         </span>
       </div>
     </section>

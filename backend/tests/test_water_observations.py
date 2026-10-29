@@ -490,6 +490,25 @@ class WaterApiTest(WaterDatabaseCase):
     def test_unknown_region_has_a_clear_404(self):
         self.assertEqual(404, self.client.get("/api/water/regions/unknown").status_code)
 
+    def test_language_headers_do_not_localize_canonical_evidence(self):
+        self.persist([water(394.5)], [rain(0)])
+        english = self.client.get("/api/water/regions/bavaria", headers={"Accept-Language": "en"}).get_json()
+        german = self.client.get("/api/water/regions/bavaria", headers={"Accept-Language": "de"}).get_json()
+        for payload in (english, german):
+            self.assertEqual(394.5, payload["water"]["levelCm"])
+            self.assertEqual(0, payload["rainfall"]["totalMm"])
+        self.assertEqual(english["water"]["observedAt"], german["water"]["observedAt"])
+
+    def test_validation_errors_have_stable_codes_for_localized_clients(self):
+        self.assertEqual("unknown_region", self.client.get("/api/water/regions/unknown").get_json()["code"])
+        self.assertEqual("recent_fixed_window", self.client.get("/api/water/regions/bavaria/recent?start=bad").get_json()["code"])
+        with patch("backend.auth.decorators.validate_access_token", return_value={"subject": "user-a"}):
+            headers = {"Authorization": "Bearer test"}
+            response = self.client.get("/api/water/regions/bavaria/history?start=bad", headers=headers)
+            self.assertEqual("invalid_history_range", response.get_json()["code"])
+            response = self.client.put("/api/water/places/bavaria", json={"isDefault": "yes"}, headers=headers)
+            self.assertEqual("invalid_place_request", response.get_json()["code"])
+
 
 if __name__ == "__main__":
     unittest.main()

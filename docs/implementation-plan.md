@@ -1,11 +1,11 @@
 # Droplet implementation plan
 
-Status: execution authorized by the user on 28 October 2026. Checkpoint 1 proposal delivered for review; stopped before checkpoint 2. Created and revised 28 October 2026.
+Status: execution authorized by the user on 28 October 2026. Checkpoints 1 and 2 completed locally; stopped before checkpoint 3. Created 28 October; status updated 29 October 2026.
 
 This is the current implementation plan. It replaces `docs/water-focused-roadmap.md`.
 The [source research](environmental-data-research-2026-10-28.md) explains candidates and limitations; it is reference material, not an additional implementation checklist.
 
-Checkpoint 1 review: [experience and access matrix](environmental-experience.md), [evidence contract](environmental-evidence-contract.md), [source register](environmental-source-register.md), and [decisions/local verification](checkpoint-1-record.md). These proposed choices await review; checkpoints 2–8 have not started. Local Podman/Compose configuration and baseline tests are verified; the isolated running stack remains to be verified before application changes.
+Checkpoint 1 review: [experience and access matrix](environmental-experience.md), [evidence contract](environmental-evidence-contract.md), [source register](environmental-source-register.md), and [decisions/local verification](checkpoint-1-record.md). The user authorized checkpoint 2; choices reserved for later decision gates remain open. Checkpoint 2 delivered [English/German localization](localization.md), with [verification evidence](checkpoint-2-record.md) and an [isolated running Podman workflow](local-development.md). Checkpoints 3–8 have not started.
 
 ## Objective
 

@@ -58,7 +58,7 @@ async function requestJson<T>(path: string, init?: RequestInit): Promise<T> {
     const message = await responseErrorMessage(response)
 
     if (response.status === 401) {
-      useAuthStore.getState().rejectSession(message)
+      useAuthStore.getState().rejectSession("sessionExpired")
     }
 
     throw new DropletApiError(response.status, message)
@@ -83,7 +83,7 @@ async function activeAccessToken() {
 
     return token
   } catch {
-    auth.rejectSession("Authentication session expired")
+    auth.rejectSession("sessionExpired")
     return null
   }
 }

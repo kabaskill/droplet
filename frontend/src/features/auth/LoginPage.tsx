@@ -1,3 +1,5 @@
+import { useI18n } from "@/i18n/use-i18n"
+import { LanguagePicker } from "@/i18n/LanguagePicker"
 import { Navigate } from "@tanstack/react-router"
 import {
   DropletIcon,
@@ -10,6 +12,7 @@ import { Button } from "@/components/ui/button"
 import { useAuthStore } from "@/features/auth/auth-store"
 
 export function LoginPage() {
+  const { t } = useI18n()
   const error = useAuthStore((state) => state.error)
   const login = useAuthStore((state) => state.login)
   const mode = useAuthStore((state) => state.mode)
@@ -31,30 +34,32 @@ export function LoginPage() {
           </div>
         </div>
 
+        <LanguagePicker />
         <div className="rounded-md border bg-card p-5 shadow-sm">
           <div className="mb-5 flex items-start gap-3">
             <span className="mt-0.5 flex size-8 items-center justify-center rounded-md bg-accent text-primary">
               <ProductIcon icon={SparklesIcon} />
             </span>
             <div className="min-w-0">
-              <h2 className="font-medium">Sign in</h2>
+              <h2 className="font-medium">{t("signIn")}</h2>
               <p className="mt-1 text-sm leading-6 text-muted-foreground">
-                {mode === "demo"
-                  ? "Continue with the local demo account."
-                  : "Save places and access longer history."}
+                {mode === "demo" ? t("demoLogin") : t("loginDescription")}
               </p>
             </div>
           </div>
 
           {error ? (
-            <div className="mb-4 rounded-md border border-destructive/30 bg-destructive/10 px-3 py-2 text-sm text-destructive">
-              {error}
+            <div
+              role="alert"
+              className="mb-4 rounded-md border border-destructive/30 bg-destructive/10 px-3 py-2 text-sm text-destructive"
+            >
+              {t(error)}
             </div>
           ) : null}
 
           <Button size="lg" className="w-full" onClick={() => void login()}>
             <ProductIcon icon={Login01Icon} />
-            Sign in or create account
+            {t("signInCreate")}
           </Button>
         </div>
       </section>

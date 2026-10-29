@@ -1,3 +1,5 @@
+import { ErrorScreen } from "@/components/app/AppErrorBoundary"
+import { NotFound } from "@/routes/NotFound"
 import {
   createRootRoute,
   createRoute,
@@ -7,7 +9,11 @@ import {
 import { WaterApp } from "@/components/app/WaterApp"
 import { LoginPage } from "@/features/auth/LoginPage"
 import { RootLayout } from "@/routes/RootLayout"
-const rootRoute = createRootRoute({ component: RootLayout })
+const rootRoute = createRootRoute({
+  component: RootLayout,
+  errorComponent: ErrorScreen,
+  notFoundComponent: NotFound,
+})
 const routeTree = rootRoute.addChildren([
   ...(["/", "/places", "/account"] as const).map((path) =>
     createRoute({

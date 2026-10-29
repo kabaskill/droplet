@@ -36,7 +36,7 @@ def regions():
 @water_bp.get("/regions/<region_id>")
 def region(region_id):
     if region_id not in DISCOVERY_REGIONS:
-        return jsonify(error="Unknown region"), 404
+        return jsonify(code="unknown_region", error="Unknown region"), 404
     with session_scope() as session:
         return jsonify(current_conditions(session, region_id, datetime.now(UTC)))
 
@@ -44,10 +44,10 @@ def region(region_id):
 @water_bp.get("/regions/<region_id>/recent")
 def recent(region_id):
     if region_id not in DISCOVERY_REGIONS:
-        return jsonify(error="Unknown region"), 404
+        return jsonify(code="unknown_region", error="Unknown region"), 404
     # Ignore no user-controlled historical offsets: guests can only access the latest day.
     if request.args:
-        return jsonify(error="Recent history always covers the last 24 hours"), 400
+        return jsonify(code="recent_fixed_window", error="Recent history always covers the last 24 hours"), 400
     end = datetime.now(UTC)
     with session_scope() as session:
         return jsonify(
@@ -66,7 +66,7 @@ def recent(region_id):
 @require_auth()
 def details(region_id):
     if region_id not in DISCOVERY_REGIONS:
-        return jsonify(error="Unknown region"), 404
+        return jsonify(code="unknown_region", error="Unknown region"), 404
     with session_scope() as session:
         return jsonify(
             current_conditions(session, region_id, datetime.now(UTC), details=True)
@@ -77,11 +77,11 @@ def details(region_id):
 @require_auth()
 def history(region_id):
     if region_id not in DISCOVERY_REGIONS:
-        return jsonify(error="Unknown region"), 404
+        return jsonify(code="unknown_region", error="Unknown region"), 404
     try:
         start, end, interval = history_range(request.args, datetime.now(UTC))
     except ValueError as error:
-        return jsonify(error=str(error)), 400
+        return jsonify(code="invalid_history_range", error=str(error)), 400
     with session_scope() as session:
         return jsonify(observation_history(session, region_id, start, end, interval))
 
@@ -128,10 +128,10 @@ def save_place(region_id):
     from sqlalchemy.dialects.sqlite import insert as sqlite_insert
     from backend.models.water import SavedPlace
     if region_id not in DISCOVERY_REGIONS:
-        return jsonify(error="Unknown region"), 404
+        return jsonify(code="unknown_region", error="Unknown region"), 404
     body = request.get_json(silent=True) or {}
     if not isinstance(body, dict) or set(body) - {"isDefault"} or ("isDefault" in body and not isinstance(body["isDefault"], bool)):
-        return jsonify(error="isDefault must be a boolean"), 400
+        return jsonify(code="invalid_place_request", error="isDefault must be a boolean"), 400
     subject = g.current_user["subject"]
     with session_scope() as session:
         dialect = session.get_bind().dialect.name

@@ -1,3 +1,4 @@
+import type { MessageKey } from "@/i18n/messages"
 import { create } from "zustand"
 
 import {
@@ -15,12 +16,12 @@ import type { AuthStatus, AuthUser } from "@/features/auth/types"
 
 type AuthState = {
   config: AuthConfig
-  error: string | null
+  error: MessageKey | null
   initialize: () => Promise<void>
   login: () => Promise<void>
   logout: () => Promise<void>
   mode: AuthMode
-  rejectSession: (message: string) => void
+  rejectSession: (message: MessageKey) => void
   status: AuthStatus
   token: string | null
   user: AuthUser | null
@@ -52,9 +53,9 @@ export const useAuthStore = create<AuthState>((set, get) => ({
         token: session.token,
         user: session.user,
       })
-    } catch (error) {
+    } catch {
       set({
-        error: error instanceof Error ? error.message : "Authentication failed",
+        error: "authFailed",
         status: "unauthenticated",
         token: null,
         user: null,
@@ -74,11 +75,21 @@ export const useAuthStore = create<AuthState>((set, get) => ({
       return
     }
 
-    await loginWithKeycloak(config)
+    try {
+      set({ error: null })
+      await loginWithKeycloak(config)
+    } catch {
+      set({ error: "loginFailed" })
+    }
   },
   logout: async () => {
     if (get().mode === "keycloak") {
-      await logoutFromKeycloak()
+      try {
+        await logoutFromKeycloak()
+      } catch {
+        set({ error: "logoutFailed" })
+        return
+      }
     }
 
     set({ error: null, status: "unauthenticated", token: null, user: null })

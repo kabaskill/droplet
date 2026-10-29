@@ -2,8 +2,10 @@
 
 ## Unreleased
 
+- Completed local checkpoint 2: English/German catalogues, persisted language choice, browser/default fallback, locale-aware measurements/dates/relative times/plurals, and translated active navigation, maps, history, account/error screens and accessible labels. Timezone and canonical API evidence remain independent of language.
+- Added stable water API validation codes, Keycloak locale handoff and bilingual fresh-realm configuration. Verified 44 backend tests, 8 localization tests, frontend lint/types/build, desktop/mobile layouts, local sign-in/out and saved/default places. Added isolated Podman startup/stop/recovery documentation and verified persistent local volumes; no source expansion, schema migration or deployment is included.
 - Completed the local checkpoint-1 proposal for review: English/German desktop/mobile overview, topic detail and professional exploration, a three-free-tier capability matrix preserving existing signed-in history, and typed evidence/place/finding contracts with traceable example cases.
-- Added bounded source selections, open decision records and baseline verification evidence (42 backend tests, frontend type checking/lint, local Podman/Compose configuration). Running-stack verification remains pending. These are documentation deliverables; no new interface, schema, ingestion or deployment is included.
+- Added bounded source selections, open decision records and baseline verification evidence (42 backend tests, frontend type checking/lint, local Podman/Compose configuration). Running-stack verification was pending at checkpoint 1 and completed at checkpoint 2. Checkpoint 1's deliverables are documentary; no interface, schema, ingestion or deployment was included in that checkpoint.
 - Added a draft implementation plan for the environmental-data overhaul, with eight local checkpoints, per-source commit stops, early English/German localization, and Podman-based verification.
 - Replaced the older water-focused roadmap; retained source research and historical release notes as reference material.
 - Recorded that the map source remains undecided and that Jarvis work is excluded from the local implementation plan. These entries describe planning changes, not implemented product features.

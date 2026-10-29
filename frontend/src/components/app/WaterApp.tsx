@@ -1,3 +1,5 @@
+import { useI18n } from "@/i18n/use-i18n"
+import { LanguagePicker } from "@/i18n/LanguagePicker"
 import { useEffect, useState } from "react"
 import { Link, useNavigate, useRouterState } from "@tanstack/react-router"
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
@@ -6,9 +8,6 @@ import { openKeycloakAccount } from "@/features/auth/keycloak"
 import { WaterMap } from "@/components/app/WaterMap"
 import { WaterHistory } from "@/components/app/WaterHistory"
 import {
-  conditionLabel,
-  number,
-  time,
   waterRequest,
   type SavedPlace,
   type WaterRegion,
@@ -34,6 +33,7 @@ export function WaterApp() {
 }
 
 function WaterWorkspace() {
+  const { t, number, placeName, condition, locale } = useI18n()
   const { setOpenMobile } = useSidebar()
   const navigate = useNavigate()
   const path = useRouterState({ select: (state) => state.location.pathname })
@@ -102,12 +102,13 @@ function WaterWorkspace() {
         saved.some((place) => place.regionId === region.discoveryRegion.id)) &&
       [
         region.discoveryRegion.name,
+        placeName(region.discoveryRegion.id, region.discoveryRegion.name),
         region.water.station?.name,
         region.water.station?.waterBody,
       ]
         .join(" ")
-        .toLocaleLowerCase()
-        .includes(search.toLocaleLowerCase())
+        .toLocaleLowerCase(locale)
+        .includes(search.toLocaleLowerCase(locale))
   )
   const select = (id: string) => {
     setOpenMobile(false)
@@ -132,7 +133,7 @@ function WaterWorkspace() {
       >
         {regions.isPending ? (
           <p className="empty-history" role="status">
-            Loading places…
+            {t("loadingPlaces")}
           </p>
         ) : path === "/places" && auth.status !== "authenticated" ? (
           <div className="empty-history">
@@ -140,19 +141,17 @@ function WaterWorkspace() {
               className="primary-button"
               onClick={() => void auth.login()}
             >
-              Sign in to save places
+              {t("signInSave")}
             </button>
           </div>
         ) : places.isError && path === "/places" ? (
           <p className="empty-history" role="alert">
-            Saved places couldn’t be loaded.{" "}
-            <button onClick={() => void places.refetch()}>Retry</button>
+            {t("placesLoadError")}
+            <button onClick={() => void places.refetch()}>{t("retry")}</button>
           </p>
         ) : filtered.length === 0 ? (
           <p className="empty-history">
-            {search
-              ? "No matching places."
-              : "Save a place from Explore to find it here."}
+            {search ? t("noMatches") : t("saveHint")}
           </p>
         ) : (
           filtered.map((region) => (
@@ -163,7 +162,10 @@ function WaterWorkspace() {
               onClick={() => select(region.discoveryRegion.id)}
             >
               <span className="place-row-title">
-                {region.discoveryRegion.name}
+                {placeName(
+                  region.discoveryRegion.id,
+                  region.discoveryRegion.name
+                )}
                 <span>
                   {region.water.levelCm === null ? (
                     "—"
@@ -175,12 +177,12 @@ function WaterWorkspace() {
                 </span>
               </span>
               <span className="place-station">
-                {region.water.station?.name ?? "No verified water gauge"}
+                {region.water.station?.name ?? t("noGauge")}
               </span>
               <span
                 className={`condition condition-${region.water.status === "current" ? region.water.condition : "unknown"}`}
               >
-                {conditionLabel(region.water)}
+                {condition(region.water)}
               </span>
             </button>
           ))
@@ -190,6 +192,9 @@ function WaterWorkspace() {
         <div className="water-mobile-toolbar">
           <SidebarTrigger />
           <span>Droplet</span>
+          <div className="ml-auto">
+            <LanguagePicker />
+          </div>
         </div>
         {path === "/account" ? (
           <Account />
@@ -197,17 +202,20 @@ function WaterWorkspace() {
           <>
             {regions.isError && (
               <div className="water-alert" role="alert">
-                {regions.data
-                  ? "Updates unavailable. Showing previous observations."
-                  : "Observations couldn’t be loaded."}
+                {regions.data ? t("updateError") : t("observationsError")}
                 <button onClick={() => void regions.refetch()}>
-                  Try again
+                  {t("tryAgain")}
                 </button>
+              </div>
+            )}
+            {auth.error && (
+              <div className="water-alert" role="alert">
+                {t(auth.error)}
               </div>
             )}
             {save.isError && (
               <div className="water-alert" role="alert">
-                Your places couldn’t be updated. Please try again.
+                {t("placesSaveError")}
               </div>
             )}
             <div
@@ -219,11 +227,16 @@ function WaterWorkspace() {
               {selected && (
                 <aside
                   className="water-detail"
-                  aria-label={`${selected.discoveryRegion.name} observations`}
+                  aria-label={t("placeObservations", {
+                    place: placeName(
+                      selected.discoveryRegion.id,
+                      selected.discoveryRegion.name
+                    ),
+                  })}
                 >
                   <button
                     className="detail-close"
-                    aria-label="Close place details"
+                    aria-label={t("closeDetails")}
                     onClick={() => {
                       void navigate({
                         to: path === "/places" ? "/places" : "/",
@@ -233,14 +246,21 @@ function WaterWorkspace() {
                   >
                     ×
                   </button>
-                  <div className="eyebrow">{selected.discoveryRegion.name}</div>
+                  <div className="eyebrow">
+                    {placeName(
+                      selected.discoveryRegion.id,
+                      selected.discoveryRegion.name
+                    )}
+                  </div>
                   <h2>
                     {selected.water.station?.name ??
-                      selected.discoveryRegion.name}
+                      placeName(
+                        selected.discoveryRegion.id,
+                        selected.discoveryRegion.name
+                      )}
                   </h2>
                   <p className="river-name">
-                    {selected.water.station?.waterBody ??
-                      "Water observations unavailable"}
+                    {selected.water.station?.waterBody ?? t("waterUnavailable")}
                   </p>
                   <button
                     className="save-button"
@@ -250,8 +270,8 @@ function WaterWorkspace() {
                     {saved.some(
                       (place) => place.regionId === selected.discoveryRegion.id
                     )
-                      ? "★ Saved place"
-                      : "☆ Save place"}
+                      ? t("savedPlace")
+                      : t("savePlace")}
                   </button>
                   {saved.some(
                     (place) => place.regionId === selected.discoveryRegion.id
@@ -278,8 +298,8 @@ function WaterWorkspace() {
                           place.regionId === selected.discoveryRegion.id &&
                           place.isDefault
                       )
-                        ? "Default place"
-                        : "Make default"}
+                        ? t("defaultPlace")
+                        : t("makeDefault")}
                     </button>
                   )}
                   <WaterReading region={selected} />
@@ -288,35 +308,18 @@ function WaterWorkspace() {
                     region={selected}
                   />
                   <details className="reading-details">
-                    <summary>About these measurements</summary>
-                    <p>
-                      Gauge level is height above this station’s reference
-                      point, not river depth. Raw levels at different gauges
-                      cannot be ranked against each other.
-                    </p>
-                    <p>
-                      Low and high conditions come from PEGELONLINE’s
-                      station-specific references. These describe this gauge,
-                      not the whole state.
-                    </p>
-                    {selected.water.tidal && (
-                      <p>
-                        This gauge is affected by tides. Its regular tidal rise
-                        and fall is not classified as low or high river water.
-                      </p>
-                    )}
-                    <p>
-                      Rainfall comes from a nearby DWD station and covers the
-                      stated 24-hour period. DWD’s archive updates less
-                      frequently than live gauges.
-                    </p>
+                    <summary>{t("aboutMeasurements")}</summary>
+                    <p>{t("gaugeExplanation")}</p>
+                    <p>{t("referenceExplanation")}</p>
+                    {selected.water.tidal && <p>{t("tidalExplanation")}</p>}
+                    <p>{t("rainExplanation")}</p>
                     {selected.water.source && (
                       <a
                         href={selected.water.source.url}
                         target="_blank"
                         rel="noreferrer"
                       >
-                        View gauge source ↗
+                        {t("gaugeSource")}
                       </a>
                     )}
                     {selected.rainfall.source && (
@@ -325,7 +328,7 @@ function WaterWorkspace() {
                         target="_blank"
                         rel="noreferrer"
                       >
-                        View rainfall source ↗
+                        {t("rainSource")}
                       </a>
                     )}
                   </details>
@@ -340,17 +343,19 @@ function WaterWorkspace() {
 }
 
 function WaterReading({ region }: { region: WaterRegion }) {
+  const { t, number, unit, time, relative, condition, timeZone } = useI18n()
   const { water, rainfall, change24h } = region
   const mean = water.meanComparison
   return (
     <>
+      <p className="quiet">{t("timeZone", { zone: timeZone })}</p>
       <section className="water-reading">
         <div className="section-heading">
-          <h3>Gauge level</h3>
+          <h3>{t("gaugeLevel")}</h3>
           <span
             className={`condition condition-${water.status === "current" ? water.condition : "unknown"}`}
           >
-            {conditionLabel(water)}
+            {condition(water)}
           </span>
         </div>
         <div className="reading-number">
@@ -358,49 +363,69 @@ function WaterReading({ region }: { region: WaterRegion }) {
         </div>
         <p className="observation-time">
           {water.observedAt
-            ? `${water.status === "stale" ? "Last observed" : "Observed"} ${time(water.observedAt)}`
-            : "No verified measurement available for this place."}
+            ? t(water.status === "stale" ? "lastObservedAt" : "observedAt", {
+                time: time(water.observedAt),
+                relative: relative(water.observedAt),
+              })
+            : t("noMeasurement")}
         </p>
         {mean ? (
           <div className="mean-comparison">
             <strong>
               {mean.differenceCm === 0
-                ? "At this gauge’s historical mean"
-                : `${number(Math.abs(mean.differenceCm))} cm ${mean.differenceCm < 0 ? "below" : "above"} this gauge’s historical mean`}
+                ? t("meanEqual")
+                : t(mean.differenceCm < 0 ? "meanBelow" : "meanAbove", {
+                    value: unit(Math.abs(mean.differenceCm), "centimeter"),
+                  })}
             </strong>
             <span>
-              Published mean: {number(mean.meanCm)} cm
               {mean.periodStart && mean.periodEnd
-                ? ` · ${mean.periodStart.slice(0, 4)}–${mean.periodEnd.slice(0, 4)}`
-                : ""}
+                ? t("publishedMeanPeriod", {
+                    value: unit(mean.meanCm, "centimeter"),
+                    start: mean.periodStart.slice(0, 4),
+                    end: mean.periodEnd.slice(0, 4),
+                  })
+                : t("publishedMean", {
+                    value: unit(mean.meanCm, "centimeter"),
+                  })}
             </span>
           </div>
         ) : (
-          water.levelCm !== null && (
-            <p className="quiet">No published mean available for this gauge.</p>
-          )
+          water.levelCm !== null && <p className="quiet">{t("noMean")}</p>
         )}
         <p className="daily-change">
           {change24h
-            ? `${change24h.deltaCm > 0 ? "↑ Up" : change24h.deltaCm < 0 ? "↓ Down" : "Unchanged"}${change24h.deltaCm !== 0 ? ` ${number(Math.abs(change24h.deltaCm))} cm` : ""} over ${number(change24h.elapsedHours)} hours`
-            : "24-hour change not yet available"}
+            ? t(
+                change24h.deltaCm > 0
+                  ? "changeUp"
+                  : change24h.deltaCm < 0
+                    ? "changeDown"
+                    : "changeSame",
+                {
+                  value: unit(Math.abs(change24h.deltaCm), "centimeter"),
+                  period: unit(change24h.elapsedHours, "hour"),
+                }
+              )
+            : t("noChange")}
         </p>
       </section>
       <section className="rain-reading">
         <div>
-          <h3>Rainfall · 24 hours</h3>
+          <h3>{t("rainfall24")}</h3>
           <div className="rain-number">
             {rainfall.totalMm === null ? "—" : number(rainfall.totalMm)}{" "}
             <span>mm</span>
           </div>
         </div>
         <div>
-          <p>{rainfall.station?.name ?? "No complete observation"}</p>
+          <p>{rainfall.station?.name ?? t("noCompleteObservation")}</p>
           <p className="quiet">
-            {rainfall.status === "stale" && "Last available · "}
             {rainfall.windowEnd
-              ? `${time(rainfall.windowStart)} – ${time(rainfall.windowEnd)}`
-              : "Unavailable"}
+              ? t(rainfall.status === "stale" ? "lastWindow" : "window", {
+                  start: time(rainfall.windowStart),
+                  end: time(rainfall.windowEnd),
+                })
+              : t("unavailable")}
           </p>
         </div>
       </section>
@@ -409,35 +434,40 @@ function WaterReading({ region }: { region: WaterRegion }) {
 }
 
 function Account() {
+  const { t } = useI18n()
   const auth = useAuthStore()
   return (
     <section className="water-account">
-      <h1>Account</h1>
-      {auth.error && <p role="alert">{auth.error}</p>}
+      <h1>{t("account")}</h1>
+      {auth.error && <p role="alert">{t(auth.error)}</p>}
       {auth.status === "authenticated" ? (
         <>
           <div className="account-card">
-            <h2>Your account</h2>
+            <h2>{t("yourAccount")}</h2>
             <p>{auth.user?.email ?? auth.user?.name}</p>
             <div className="account-actions">
               {auth.mode === "keycloak" && (
                 <button
                   className="primary-button"
-                  onClick={() => void openKeycloakAccount(auth.config)}
+                  onClick={() =>
+                    void openKeycloakAccount(auth.config).catch(() =>
+                      useAuthStore.setState({ error: "accountFailed" })
+                    )
+                  }
                 >
-                  Manage profile & password
+                  {t("manageProfile")}
                 </button>
               )}
               <button
                 className="save-button"
                 onClick={() => void auth.logout()}
               >
-                Sign out
+                {t("signOut")}
               </button>
             </div>
           </div>
           <Link to="/places" className="text-button">
-            Open my places →
+            {t("openPlaces")}
           </Link>
         </>
       ) : (
@@ -446,7 +476,7 @@ function Account() {
           disabled={auth.status === "loading"}
           onClick={() => void auth.login()}
         >
-          Sign in or create account
+          {t("signInCreate")}
         </button>
       )}
     </section>

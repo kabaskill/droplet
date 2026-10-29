@@ -1,3 +1,4 @@
+import { useLocaleStore } from "@/i18n/locale-store"
 import Keycloak from "keycloak-js"
 
 import type { AuthConfig } from "@/features/auth/auth-config"
@@ -76,7 +77,7 @@ function sessionFromToken(client: Keycloak): KeycloakSession {
       tokenName ||
       parsedToken?.name ||
       parsedToken?.preferred_username ||
-      "Droplet user",
+      "Droplet",
     subject: client.subject ?? parsedToken?.sub ?? "keycloak-user",
   }
 
@@ -84,7 +85,7 @@ function sessionFromToken(client: Keycloak): KeycloakSession {
 }
 
 export async function loginWithKeycloak(config: AuthConfig) {
-  await getClient(config).login()
+  await getClient(config).login({ locale: useLocaleStore.getState().locale })
 }
 
 export async function logoutFromKeycloak() {
@@ -96,14 +97,20 @@ export async function openKeycloakAccount(config: AuthConfig) {
   const accountUrl = createAccountUrl(client)
 
   if (!client.authenticated) {
-    await client.login({ redirectUri: window.location.href })
+    await client.login({
+      redirectUri: window.location.href,
+      locale: useLocaleStore.getState().locale,
+    })
     return
   }
 
   try {
     await client.updateToken(30)
   } catch {
-    await client.login({ redirectUri: window.location.href })
+    await client.login({
+      redirectUri: window.location.href,
+      locale: useLocaleStore.getState().locale,
+    })
     return
   }
 
@@ -118,6 +125,7 @@ function createAccountUrl(client: Keycloak) {
   )
 
   accountUrl.searchParams.set("scope", "openid profile email")
+  accountUrl.searchParams.set("kc_locale", useLocaleStore.getState().locale)
 
   return accountUrl.toString()
 }
