@@ -1,11 +1,11 @@
 # Droplet implementation plan
 
-Status: execution authorized by the user on 28 October 2026. Checkpoints 1–4 completed locally; stopped before checkpoint 5. Created 28 October; status updated 29 October 2026.
+Status: execution authorized by the user on 28 October 2026. Checkpoints 1–5 completed locally; stopped before checkpoint 6a. Created 28 October; status updated 30 October 2026.
 
 This is the current implementation plan. It replaces `docs/water-focused-roadmap.md`.
 The [source research](environmental-data-research-2026-10-28.md) explains candidates and limitations; it is reference material, not an additional implementation checklist.
 
-Checkpoint 1 review: [experience and access matrix](environmental-experience.md), [evidence contract](environmental-evidence-contract.md), [source register](environmental-source-register.md), and [decisions/local verification](checkpoint-1-record.md). The user authorized checkpoint 2; choices reserved for later decision gates remain open. Checkpoint 2 delivered [English/German localization](localization.md), with [verification evidence](checkpoint-2-record.md) and an [isolated running Podman workflow](local-development.md). Checkpoint 3 delivered the [environmental foundation](environment-foundation.md), with [verification and recovery evidence](checkpoint-3-record.md). Checkpoint 4 delivered the [measured water/weather expansion](measured-water-weather.md), with [verification and recovery evidence](checkpoint-4-record.md). Checkpoints 5–8 have not started.
+Checkpoint 1 review: [experience and access matrix](environmental-experience.md), [evidence contract](environmental-evidence-contract.md), [source register](environmental-source-register.md), and [decisions/local verification](checkpoint-1-record.md). The user authorized checkpoint 2; choices reserved for later decision gates remain open. Checkpoint 2 delivered [English/German localization](localization.md), with [verification evidence](checkpoint-2-record.md) and an [isolated running Podman workflow](local-development.md). Checkpoint 3 delivered the [environmental foundation](environment-foundation.md), with [verification and recovery evidence](checkpoint-3-record.md). Checkpoint 4 delivered the [measured water/weather expansion](measured-water-weather.md), with [verification and recovery evidence](checkpoint-4-record.md). Checkpoint 5 uses the user-approved MapLibre + Protomaps PMTiles + PostgreSQL/PostGIS + local German place index design. See [map discovery](map-discovery.md) and [checkpoint-5 verification](checkpoint-5-record.md). Checkpoints 6–8 have not started.
 
 ## Objective
 
@@ -20,7 +20,7 @@ All three access tiers are free initially: guest, signed-in, and professional. T
 - The user separately authorized a one-time read-only Jarvis audit to repair the pre-existing Git baseline on 28 October 2026. That audit is complete and recorded in [baseline verification](baseline-verification-2026-10-28.md); it does not authorize recurring Jarvis access during implementation.
 - Completing checkpoint 8 ends this local implementation plan. Any later Jarvis preparation or deployment requires a separate explicit user instruction. Completion does not trigger deployment.
 - Do not push commits, create a PR, or publish anything as part of these checkpoints. Local commits are the stopping points.
-- The map source and renderer are undecided. Natural Earth is not selected. The user is researching options; checkpoint 5 has an explicit decision gate.
+- The checkpoint-5 map decision gate is resolved by the user: MapLibre GL JS, OSM-derived Protomaps PMTiles, PostgreSQL/PostGIS, PEGELONLINE and a local German locality index. Prefer a bounded local Germany extract; tiles must not block place/station interactions. Natural Earth is not selected.
 - Preserve the existing measured-data guarantees, accounts, saved/default places, and valid stored history during the transition. Do not revive fabricated production fallbacks, AI analysis, or blended environmental/confidence scores.
 - Deferred: additional state/utility integrations, climate-history/reanalysis features, CO2, billing, identity-provider replacement, and production infrastructure redesign. Existing observation history remains in scope for charts and professional use.
 

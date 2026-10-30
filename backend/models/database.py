@@ -28,6 +28,8 @@ def init_database() -> None:
     from backend.models.water_migrations import migrate_water_schema
 
     migrate_water_schema(engine)
+    from backend.models.geography import migrate_geography
+    migrate_geography(engine)
 
 
 @contextmanager

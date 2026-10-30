@@ -204,7 +204,10 @@ def save_place(region_id):
     from sqlalchemy.dialects.sqlite import insert as sqlite_insert
     from backend.models.water import SavedPlace
     if region_id not in DISCOVERY_REGIONS:
-        return jsonify(code="unknown_region", error="Unknown region"), 404
+        from backend.repositories.discovery import location
+        with session_scope() as session:
+            if session.get_bind().dialect.name != 'postgresql' or not location(session, region_id):
+                return jsonify(code="unknown_region", error="Unknown region"), 404
     body = request.get_json(silent=True) or {}
     if not isinstance(body, dict) or set(body) - {"isDefault"} or ("isDefault" in body and not isinstance(body["isDefault"], bool)):
         return jsonify(code="invalid_place_request", error="isDefault must be a boolean"), 400

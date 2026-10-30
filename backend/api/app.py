@@ -17,6 +17,8 @@ def create_app() -> Flask:
 
     app.register_blueprint(api_bp, url_prefix="/api")
     app.register_blueprint(water_bp, url_prefix="/api/water")
+    from backend.api.discovery_routes import bp as discovery_bp
+    app.register_blueprint(discovery_bp, url_prefix="/api/discovery")
 
     @app.get("/healthz")
     def healthz():

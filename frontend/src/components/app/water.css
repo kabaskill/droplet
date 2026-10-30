@@ -569,3 +569,43 @@
 .gauge-picker select { width: 100%; min-width: 0; padding: 10px; border: 1px solid var(--line); border-radius: 6px; background: white; }
 .topic-notice { color: #815218; }
 .station-scope { margin: 18px 0 8px; line-height: 1.6; }
+
+.map-container { min-width: 0; min-height: 0; position: relative; }
+.discovery-layout { display: flex; height: 100%; min-height: 400px; position: relative; }
+.discovery-map-wrap { flex: 1; min-width: 0; position: relative; }
+.discovery-canvas { height: 100%; min-height: 400px; width: 100%; }
+.discovery-tools { position: absolute; top: 12px; left: 12px; right: 12px; display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+.discovery-tools label,.discovery-tools button { background: white; padding: 8px; border: 1px solid var(--line); border-radius: 6px; font-size: 12px; }
+.discovery-tools select { max-width: 190px; }
+.discovery-legend { position: absolute; bottom: 30px; left: 50px; right: 12px; background: #ffffffea; padding: 5px; font-size: 10px; }
+.city-detail { width: 370px; flex-shrink: 0; padding: 28px 20px; overflow-y: auto; position: relative; background: white; border-left: 1px solid var(--line); font-size: 12px; }
+.city-detail h2 { font-size: 24px; margin-bottom: 12px; }
+.city-detail p { margin: 12px 0; line-height: 1.6; }
+.nearby-station { display: flex; flex-direction: column; gap: 6px; width: 100%; text-align: left; border: 1px solid var(--line); padding: 12px; border-radius: 7px; margin-bottom: 10px; background: white; font-size: 12px; }
+.nearby-station[aria-pressed="true"] { border: 2px solid #16806d; background: #f2faf7; }
+.nearby-station span { line-height: 1.5; }
+.station-popover { position: absolute; bottom: 65px; left: 50px; right: 15px; max-width: 360px; padding: 18px; background: white; border: 1px solid var(--line); border-radius: 8px; box-shadow: 0 3px 15px #0002; font-size: 12px; overflow-wrap: anywhere; }
+.station-popover h3 { font-size: 16px; padding-right: 20px; }
+.station-popover p { margin: 8px 0; }
+.station-popover a,.geography-attribution a { text-decoration: underline; }
+.popover-close { position: absolute; right: 8px; top: 6px; padding: 5px; font-size: 20px; }
+.map-station-list { position: absolute; top: 65px; left: 12px; width: min(340px,80%); max-height: 65%; overflow: auto; background: white; padding: 10px; border-radius: 6px; z-index: 2; font-size: 12px; }
+.map-station-list summary { cursor: pointer; }
+.map-station-list .nearby-stations { margin-top: 12px; }
+.geography-attribution { font-size: 10px; line-height: 1.6; }
+.city-results-heading { padding: 10px; font-size: 12px; }
+.map-load-notice { position: absolute; top: 110px; left: 12px; right: 12px; background: #fff4d9; padding: 10px; font-size: 12px; }
+@media(max-width:767px) {
+ .discovery-layout.with-city { flex-direction: column; overflow-y: auto; }
+ .with-city .discovery-map-wrap { flex: none; height: 360px; }
+ .with-city .discovery-canvas { min-height: 360px; }
+ .city-detail { width: 100%; overflow: visible; padding: 24px; }
+ .station-popover { left: 45px; bottom: 55px; padding: 12px; max-height: 200px; overflow-y: auto; }
+}
+
+.city-results-heading ~ .place-row, [aria-label] > .place-row {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 4px;
+}

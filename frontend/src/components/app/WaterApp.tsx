@@ -5,7 +5,8 @@ import { Link, useNavigate, useRouterState } from "@tanstack/react-router"
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
 import { useAuthStore } from "@/features/auth/auth-store"
 import { openKeycloakAccount } from "@/features/auth/keycloak"
-import { WaterMap } from "@/components/app/WaterMap"
+import { DiscoveryMap } from "@/components/app/DiscoveryMap"
+import { CityResults } from "@/components/app/CityResults"
 import { EnvironmentalOverview } from "@/components/app/EnvironmentalOverview"
 import {
   waterRequest,
@@ -130,8 +131,23 @@ function WaterWorkspace() {
         search={search}
         onSearch={setSearch}
         refreshing={regions.isFetching}
-        onRefresh={() => void regions.refetch()}
+        onRefresh={() => {
+          void regions.refetch()
+          void client.invalidateQueries({ queryKey: ["station-map"] })
+          void client.invalidateQueries({ queryKey: ["city-discovery"] })
+        }}
       >
+        <CityResults
+          search={search}
+          select={select}
+          savedIds={
+            path === "/places"
+              ? saved
+                  .filter((p) => p.regionId.startsWith("bkg:"))
+                  .map((p) => p.regionId)
+              : []
+          }
+        />
         {regions.isPending ? (
           <p className="empty-history" role="status">
             {t("loadingPlaces")}
@@ -150,7 +166,7 @@ function WaterWorkspace() {
             {t("placesLoadError")}
             <button onClick={() => void places.refetch()}>{t("retry")}</button>
           </p>
-        ) : filtered.length === 0 ? (
+        ) : filtered.length === 0 && search.trim().length < 2 ? (
           <p className="empty-history">
             {search ? t("noMatches") : t("saveHint")}
           </p>
@@ -223,7 +239,25 @@ function WaterWorkspace() {
               className={`water-workspace ${selected ? "has-selection" : ""}`}
             >
               <div className="map-container">
-                <WaterMap regions={all} selected={selectedId} select={select} />
+                <DiscoveryMap
+                  selected={selectedId}
+                  region={selected}
+                  save={() => selectedId && toggleSave(selectedId)}
+                  isSaved={saved.some((p) => p.regionId === selectedId)}
+                  isDefault={saved.some(
+                    (p) => p.regionId === selectedId && p.isDefault
+                  )}
+                  makeDefault={() =>
+                    selectedId &&
+                    save.mutate({ id: selectedId, isDefault: true })
+                  }
+                  close={() =>
+                    void navigate({
+                      to: path === "/places" ? "/places" : "/",
+                      search: { place: "" },
+                    })
+                  }
+                />
               </div>
               {selected && (
                 <aside

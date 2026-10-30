@@ -32,3 +32,5 @@ celery_app.conf.beat_schedule = {
         "schedule": int(os.getenv("TEMPERATURE_REFRESH_INTERVAL_SECONDS", "86400")),
     },
 }
+
+celery_app.conf.beat_schedule['refresh-discovery-catalog'] = {"task":"droplet.refresh_discovery_catalog","schedule":1800}

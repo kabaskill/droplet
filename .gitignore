@@ -8,4 +8,5 @@ venv/
 .env.*
 !.env.example
 .local-backups/
+.local-data/
 

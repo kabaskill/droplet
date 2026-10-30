@@ -102,9 +102,10 @@ def persist_expansion(session, batch, family, now, run_id):
 
 def latest_points(session, model, product, entity_id=None):
     # First discard superseded revisions, then choose the latest observed instant per entity.
+    observed = model.window_end if product == 'dwd.hourly_precipitation' else model.observed_at
     ranked = select(EvidenceRevision.id.label('id'), func.row_number().over(
         partition_by=ObservationSeries.entity_id,
-        order_by=(model.observed_at.desc(), EvidenceRevision.received_at.desc(), EvidenceRevision.revision_number.desc())
+        order_by=(observed.desc(), EvidenceRevision.received_at.desc(), EvidenceRevision.revision_number.desc())
     ).label('rank')).join(ObservationSeries, EvidenceRevision.series_id == ObservationSeries.id).join(
         model, model.revision_id == EvidenceRevision.id).where(ObservationSeries.product == product)
     if entity_id:

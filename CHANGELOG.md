@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Completed local checkpoint 5: MapLibre with an 887 MB local Germany PMTiles extract, BKG search across 45,858 localities, PostGIS municipality boundaries and deterministic nearby station selection. Added individual gauge/discharge/rainfall/temperature layers, bilingual station details, mobile/list alternatives, manual station acquisition and saved/default city support. Nearby gauges do not represent whole-city water conditions.
+- Preserved the original PostgreSQL volume while restoring existing evidence/accounts into a new PostGIS volume. Verified 99 backend tests, 8 localization tests, lint/types/build, production map worker/tiles, EN/DE desktop/mobile flows, real source imports and isolated PostgreSQL restore/account-isolation checks. Documented sources, attribution, storage, preparation, cache rules and recovery. Stopped before checkpoint 6a; no push or deployment.
+
 - Completed local checkpoint 4: expanded verified same-river gauge choices, independent discharge readings, published reference periods, and provisional DWD hourly temperature at 2 m alongside complete rainfall windows. Added a compact English/German overview and deliberately opened topic details, source context and charts.
 - Added migration 004, evidence-preserving checkpoint-3 rollback, topic-specific cache invalidation and recorded-source regression fixtures. Verified 88 backend tests, 8 localization tests, frontend lint/types/build, live source ingestion, cached views, desktop/mobile EN/DE journeys and PostgreSQL upgrade/restore/rollback. Stopped before checkpoint 5; the existing map remains and no push or deployment occurred.
 

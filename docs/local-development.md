@@ -23,9 +23,11 @@ CELERY_RESULT_BACKEND=redis://127.0.0.1:16379/0
 CORS_ORIGINS=http://localhost:5173
 ```
 
-The exact isolated Python environment setup is recorded in [checkpoint 1](checkpoint-1-record.md#commands-and-results). Install frontend dependencies from its lockfile with `npm ci` if absent. The checkpoint used the existing installed frontend dependencies. No dependency upgrade was needed.
+The exact isolated Python environment setup is recorded in [checkpoint 1](checkpoint-1-record.md#commands-and-results). Install frontend dependencies with `cd frontend && bun install --frozen-lockfile`. Checkpoint 5 adds MapLibre, PMTiles and the Protomaps style package. See [map discovery](map-discovery.md) for the BKG index, tile preparation and the required pre-existing-database upgrade to the new PostGIS volume.
 
 ## Startup and migration
+
+Checkpoint 5 uses a new `postgres_geo_data` volume and PostGIS image. Before running `up` against an existing checkpoint-4 installation, follow the [backup/restore upgrade](map-discovery.md#upgrade-and-recovery). The old `postgres_data` volume remains preserved; new containers do not automatically copy it.
 
 From the repository root:
 
@@ -42,7 +44,7 @@ Wait for Keycloak startup before signing in. The imported realm permits `http://
 Start the API in one terminal (substitute your Python 3.12 environment path if different):
 
 ```sh
-/tmp/droplet-checkpoint-1-py312/bin/python -c 'from dotenv import load_dotenv; load_dotenv(".env.local"); from backend.api.app import create_app; create_app().run(host="127.0.0.1", port=15000)'
+/tmp/droplet-checkpoint-5/venv/bin/python -c 'from dotenv import load_dotenv; load_dotenv(".env.local"); from backend.api.app import create_app; create_app().run(host="127.0.0.1", port=15000)'
 ```
 
 `create_app()` initializes the database and runs the existing idempotent migrations. The verified migration versions are `001_measured_water_and_rainfall`, `002_saved_places`, `003_environment_evidence` and `004_measured_weather`. Back up before any schema upgrade; see recovery below. Start Vite in another terminal:
@@ -55,7 +57,7 @@ VITE_API_PROXY_TARGET=http://127.0.0.1:15000 node node_modules/vite/bin/vite.js 
 Open `http://localhost:5173`. The API is on loopback port 15000, PostgreSQL 15432, Redis 16379 and Keycloak 18080. This infrastructure-only Compose file starts no worker or scheduler. For a deliberate refresh of the existing measured sources, run from the root:
 
 ```sh
-/tmp/droplet-checkpoint-1-py312/bin/python -c 'from dotenv import load_dotenv; load_dotenv(".env.local"); from backend.tasks.water import refresh_water_observations; print(refresh_water_observations())'
+/tmp/droplet-checkpoint-5/venv/bin/python -c 'from dotenv import load_dotenv; load_dotenv(".env.local"); from backend.tasks.water import refresh_water_observations; print(refresh_water_observations())'
 ```
 
 This contacts the existing PEGELONLINE/DWD sources and persists real observations. It includes expanded gauge/Q and hourly temperature imports, with no synthetic data seed. The checkpoint-4 refresh produced 15 primary water records, 58 gauge/place records, 15 discharge records, 16 rainfall records and 732 hourly temperature records; Thüringen has no verified gauge in the current catalogue. Availability and counts can vary over time.
@@ -70,13 +72,13 @@ podman compose -p droplet-checkpoint-local -f compose.local.yml --env-file .env.
 podman compose -p droplet-checkpoint-local -f compose.local.yml --env-file .env.local start
 ```
 
-Then restart the host API and Vite with the commands above. This stop/start sequence was verified, preserving all 31 observations, migration versions and the saved/default Bavaria place. Dedicated project volumes are `postgres_data`, `redis_data` and `keycloak_data` under the Compose project name. Do not delete volumes or prune resources to recover a failed startup. Inspect `podman compose ... logs <service>` using the same project/file/env flags. Checkpoint 3 separately verified PostgreSQL backup/restore and schema rollback; stop/start itself is not a backup test.
+Then restart the host API and Vite with the commands above. This stop/start sequence was verified, preserving all 31 observations, migration versions and the saved/default Bavaria place. Active project volumes are `postgres_geo_data`, `redis_data` and `keycloak_data`; `postgres_data` is the retained pre-checkpoint-5 database volume under the Compose project name. Do not delete volumes or prune resources to recover a failed startup. Inspect `podman compose ... logs <service>` using the same project/file/env flags. Checkpoint 3 separately verified PostgreSQL backup/restore and schema rollback; stop/start itself is not a backup test.
 
 ## Checks
 
 ```sh
 # Repository root
-/tmp/droplet-checkpoint-1-py312/bin/python -m unittest discover -s backend/tests -q
+/tmp/droplet-checkpoint-5/venv/bin/python -m unittest discover -s backend/tests -q
 # frontend/
 node node_modules/eslint/bin/eslint.js .
 node node_modules/typescript/bin/tsc -b --pretty false
@@ -92,8 +94,8 @@ For a continuously refreshing local stack, run a worker in one terminal and beat
 
 ```sh
 # Repository root; each command runs in its own terminal.
-/tmp/droplet-checkpoint-1-py312/bin/python -c 'from dotenv import load_dotenv; load_dotenv(".env.local"); from backend.workers.celery_app import celery_app; celery_app.worker_main(["worker", "--loglevel=INFO", "--concurrency=3"])'
-/tmp/droplet-checkpoint-1-py312/bin/python -c 'from dotenv import load_dotenv; load_dotenv(".env.local"); from backend.workers.celery_app import celery_app; celery_app.start(["beat", "--loglevel=INFO", "--schedule=/tmp/droplet-local-beat"])'
+/tmp/droplet-checkpoint-5/venv/bin/python -c 'from dotenv import load_dotenv; load_dotenv(".env.local"); from backend.workers.celery_app import celery_app; celery_app.worker_main(["worker", "--loglevel=INFO", "--concurrency=3"])'
+/tmp/droplet-checkpoint-5/venv/bin/python -c 'from dotenv import load_dotenv; load_dotenv(".env.local"); from backend.workers.celery_app import celery_app; celery_app.start(["beat", "--loglevel=INFO", "--schedule=/tmp/droplet-local-beat"])'
 ```
 
 Beat schedules `droplet.refresh_gauge_observations`, `droplet.refresh_rainfall_observations` and `droplet.refresh_temperature_observations` independently. Do not run multiple beat processes. Stop worker/beat with Ctrl-C before schema recovery. Publication, freshness, retention and task limits are in the [current water/weather policies](measured-water-weather.md). The synchronous manual refresh above still works, now returning separate per-product results.
@@ -112,7 +114,7 @@ podman exec droplet-checkpoint-local-postgres-1 pg_dump -U droplet -d droplet -F
 chmod 600 .local-backups/checkpoint-3/manual.dump
 
 # Apply migrations explicitly (API startup also performs this).
-/tmp/droplet-checkpoint-1-py312/bin/python -c 'from dotenv import load_dotenv; load_dotenv(".env.local"); from backend.models.database import engine; from backend.models.water_migrations import migrate_water_schema; migrate_water_schema(engine)'
+/tmp/droplet-checkpoint-5/venv/bin/python -c 'from dotenv import load_dotenv; load_dotenv(".env.local"); from backend.models.database import engine; from backend.models.water_migrations import migrate_water_schema; migrate_water_schema(engine)'
 
 # Restore into a NEW clone. If this name already exists, choose another name.
 podman exec droplet-checkpoint-local-postgres-1 createdb -U droplet droplet_manual_restore
@@ -122,7 +124,7 @@ podman exec -i droplet-checkpoint-local-postgres-1 pg_restore -U droplet -d drop
 Rotate the restored database's cache namespace before reading it through the API. This prevents surviving Redis keys from matching an older restored generation:
 
 ```sh
-/tmp/droplet-checkpoint-1-py312/bin/python - <<'PY'
+/tmp/droplet-checkpoint-5/venv/bin/python - <<'PY'
 import os
 from dotenv import load_dotenv
 from sqlalchemy import create_engine
@@ -146,13 +148,13 @@ To use checkpoint-2 code after an upgrade, stop new readers/writers, back up, th
 
 ```sh
 # Supply DATABASE_URL explicitly for the intended isolated database.
-/tmp/droplet-checkpoint-1-py312/bin/python -m backend.models.environment_rollback --confirm-remove-foundation
+/tmp/droplet-checkpoint-5/venv/bin/python -m backend.models.environment_rollback --confirm-remove-foundation
 ```
 
 The CLI does not load `.env.local` or pick a default database. For a clone rehearsal without printing credentials, use this equivalent explicit selection:
 
 ```sh
-/tmp/droplet-checkpoint-1-py312/bin/python - <<'PY'
+/tmp/droplet-checkpoint-5/venv/bin/python - <<'PY'
 import os
 from dotenv import load_dotenv
 from sqlalchemy import create_engine
@@ -171,7 +173,7 @@ The repeatable PostgreSQL integration rehearsal requires a fresh baseline-shaped
 
 ```sh
 # Explicit clone selection, never the app database.
-/tmp/droplet-checkpoint-1-py312/bin/python - <<'PY'
+/tmp/droplet-checkpoint-5/venv/bin/python - <<'PY'
 import os
 from dotenv import load_dotenv
 from sqlalchemy import create_engine
@@ -194,13 +196,13 @@ Migration 004 adds discharge and gauge-coverage tables, and seeds topic cache co
 
 ```sh
 # DATABASE_URL must explicitly identify the intended database; no implicit .env load.
-/tmp/droplet-checkpoint-1-py312/bin/python -m backend.models.weather_rollback --confirm-rollback-weather
+/tmp/droplet-checkpoint-5/venv/bin/python -m backend.models.weather_rollback --confirm-rollback-weather
 ```
 
 For an isolated clone rehearsal, this avoids exposing credentials:
 
 ```sh
-/tmp/droplet-checkpoint-1-py312/bin/python - <<'PY'
+/tmp/droplet-checkpoint-5/venv/bin/python - <<'PY'
 import os
 from dotenv import load_dotenv
 from sqlalchemy import create_engine

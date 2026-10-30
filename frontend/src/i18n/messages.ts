@@ -1,4 +1,36 @@
 export const en = {
+  stationSummary:
+    "{current} of {total} listed stations have current readings for this layer.",
+  cityResults: "Cities, towns and villages",
+  citySearchError: "Place or station data could not be loaded. Please retry.",
+  discoveryMap: "Map of places and individual measurement stations",
+  mapTopic: "Map topic",
+  stationDetails: "Station details",
+  nearbyObservations: "Observations near this place",
+  searchRadius:
+    "Search radius: {distance} km (expanded below three current stations).",
+  nearbyScope:
+    "Individual station observations, not measurements for the whole town. Nearby river levels do not establish local water conditions.",
+  noCurrentNearby: "No current measurement for this topic in the search area.",
+  noNearby:
+    "No stations for this topic were found within the bounded search area.",
+  insideArea: "Within the municipality",
+  outsideArea: "Nearby, outside the municipality",
+  boundaryUnknown: "Administrative boundary unavailable",
+  boundaryMeaning:
+    "The dashed boundary is the municipality, not necessarily the selected village or neighbourhood. Inclusion does not establish hydrological representativeness.",
+  hydrologyUnknown: "River relationship to this area is unverified.",
+  riverInArea:
+    "Same named waterway as a gauge in the municipality; hydrological connectivity is unverified.",
+  stationList: "Browse stations without the map",
+  basemapError:
+    "Some map content is unavailable. Place search and the station list remain available.",
+  currentReading: "Current observation",
+  weatherLoadingPolicy:
+    "Nearby weather readings load in the background. Missing readings remain unavailable until a source import succeeds.",
+  stationLegend:
+    "Individual stations: green current · amber low · red high · grey stale or unavailable. Numbered circles count stations.",
+
   overview: "At this place",
   waterTopic: "Water · stations and history",
   weatherTopic: "Weather · stations and history",
@@ -55,8 +87,8 @@ export const en = {
   mainNavigation: "Main navigation",
   places: "Places",
   savedPlaces: "Saved places",
-  searchPlaces: "Search states, gauges or rivers",
-  searchPlaceholder: "Search state, gauge or river…",
+  searchPlaces: "Search cities, villages, states or gauges",
+  searchPlaceholder: "Search city, village, state or gauge…",
   refreshObservations: "Refresh observations",
   updating: "Updating…",
   refresh: "Refresh",
@@ -176,6 +208,39 @@ export const en = {
 
 export type MessageKey = keyof typeof en
 export const de: Record<MessageKey, string> = {
+  stationSummary:
+    "{current} von {total} angezeigten Stationen haben aktuelle Messwerte für diese Ebene.",
+  cityResults: "Städte, Orte und Dörfer",
+  citySearchError:
+    "Orts- oder Messstellendaten konnten nicht geladen werden. Bitte erneut versuchen.",
+  discoveryMap: "Karte der Orte und einzelnen Messstellen",
+  mapTopic: "Kartenthema",
+  stationDetails: "Messstellendetails",
+  nearbyObservations: "Messwerte in der Nähe dieses Ortes",
+  searchRadius:
+    "Suchradius: {distance} km (erweitert bei weniger als drei aktuellen Messstellen).",
+  nearbyScope:
+    "Messwerte einzelner Stationen, keine Messwerte für den gesamten Ort. Pegel benachbarter Flüsse belegen keine örtlichen Wasserverhältnisse.",
+  noCurrentNearby: "Keine aktuelle Messung für dieses Thema im Suchgebiet.",
+  noNearby:
+    "Keine Messstellen für dieses Thema im begrenzten Suchgebiet gefunden.",
+  insideArea: "Innerhalb der Gemeinde",
+  outsideArea: "In der Nähe, außerhalb der Gemeinde",
+  boundaryUnknown: "Verwaltungsgrenze nicht verfügbar",
+  boundaryMeaning:
+    "Die gestrichelte Grenze zeigt die Gemeinde, nicht unbedingt das gewählte Dorf oder Viertel. Räumliche Zugehörigkeit belegt keine hydrologische Repräsentativität.",
+  hydrologyUnknown: "Gewässerbezug zu diesem Gebiet nicht bestätigt.",
+  riverInArea:
+    "Gleicher Gewässername wie bei einem Pegel in der Gemeinde; hydrologische Verbindung nicht bestätigt.",
+  stationList: "Messstellen ohne Karte durchsuchen",
+  basemapError:
+    "Einige Karteninhalte sind nicht verfügbar. Ortssuche und Messstellenliste bleiben nutzbar.",
+  currentReading: "Aktuelle Messung",
+  weatherLoadingPolicy:
+    "Nahegelegene Wettermesswerte werden im Hintergrund geladen. Fehlende Werte bleiben bis zum erfolgreichen Quellenimport nicht verfügbar.",
+  stationLegend:
+    "Einzelne Stationen: grün aktuell · gelb niedrig · rot hoch · grau veraltet oder nicht verfügbar. Kreise mit Zahlen zählen Stationen.",
+
   overview: "An diesem Ort",
   waterTopic: "Wasser · Messstellen und Verlauf",
   weatherTopic: "Wetter · Messstellen und Verlauf",
@@ -232,7 +297,7 @@ export const de: Record<MessageKey, string> = {
   mainNavigation: "Hauptnavigation",
   places: "Orte",
   savedPlaces: "Gespeicherte Orte",
-  searchPlaces: "Bundesländer, Pegel oder Flüsse suchen",
+  searchPlaces: "Städte, Dörfer, Bundesländer oder Pegel suchen",
   searchPlaceholder: "Bundesland, Pegel oder Fluss suchen…",
   refreshObservations: "Messwerte aktualisieren",
   updating: "Wird aktualisiert…",
