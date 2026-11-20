@@ -466,7 +466,7 @@ def _dwd_station_index(
     return stations
 
 
-def _parse_dwd_station_description(raw_text: str) -> list[DwdStation]:
+def _parse_dwd_station_description(raw_text: str, *, include_inactive=False) -> list[DwdStation]:
     stations = []
     active_cutoff = int((datetime.now(UTC) - timedelta(days=14)).strftime("%Y%m%d"))
 
@@ -482,7 +482,7 @@ def _parse_dwd_station_description(raw_text: str) -> list[DwdStation]:
         station_id, _, until_date, _, latitude, longitude, remainder = parts
 
         try:
-            if int(until_date) < active_cutoff:
+            if not include_inactive and int(until_date) < active_cutoff:
                 continue
 
             stations.append(
