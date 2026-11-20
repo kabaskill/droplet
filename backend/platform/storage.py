@@ -34,8 +34,9 @@ UPSERT = text("""
         source_flags=excluded.source_flags,
         content_hash=excluded.content_hash, provider_revision=NULL
     WHERE observations.content_hash IS DISTINCT FROM excluded.content_hash
-      AND (observations.quality<>'validated' OR excluded.quality='validated'
-        OR (excluded.quality='withdrawn' AND excluded.source_flags->>'archiveQuality'='validated'))
+      AND ((observations.quality<>'validated'
+               AND coalesce(observations.source_flags->>'archiveQuality','')<>'validated')
+         OR excluded.quality='validated' OR excluded.source_flags->>'archiveQuality'='validated')
 """)
 
 

@@ -67,8 +67,8 @@ def observations(session, filters, limit, cursor, order, **geo):
 def trends(session, filters):
     return rows(session, """
         WITH selected AS (
-          SELECT o.*, CASE WHEN o.metric_id='water_level' THEN o.metadata->'gaugeZero' END gauge_zero,
-            o.metadata->'stationLocation' station_configuration,
+          SELECT o.*, CASE WHEN o.metric_id='water_level' THEN NULLIF(o.metadata->'gaugeZero','null'::jsonb) END gauge_zero,
+            NULLIF(o.metadata->'stationLocation','null'::jsonb) station_configuration,
             CASE WHEN o.metric_id='precipitation' AND o.resolution='hourly'
                 THEN o.end_at - interval '1 microsecond' ELSE o.end_at END bucket_stamp
           FROM observations o

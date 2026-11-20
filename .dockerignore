@@ -8,3 +8,11 @@ frontend/.env
 backend/.env
 *.db
 *.sqlite
+.env
+.env.local
+.local-backups
+.local-data
+.agents
+.aws
+.codex
+.ruff_cache

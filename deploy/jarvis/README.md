@@ -1,81 +1,24 @@
-# Jarvis deployment
+# Jarvis migration runbook
 
-Droplet runs as a rootless Podman stack on Jarvis. Caddy reaches its frontend,
-API, PostgreSQL, Redis and Keycloak through `projects.network`. Runtime secrets
-stay in `~/services/config/droplet/backend.env`; no database or API host port is
-published. Public URL: https://droplet.oguzkabasakal.com.
+This is an operator procedure for a separately authorized deployment. Rehearse with a copy of the data in local Podman and record the image tags, backup checksums and row counts before scheduling cutover.
 
-## Measured-water release (17 October 2026)
+## Prepare the data and images
 
-The public app uses `/api/water/regions` and recent observation history. Gauge
-levels are stored in centimeters with stable station IDs, observation times,
-gauge datum and reference provenance. A published MW reference supplies the
-historical-mean comparison; its period is shown. Tidal gauges without a supported
-condition stay unclassified. Missing observations never become zero or synthetic
-fallbacks. State names are discovery labels, not statewide water estimates.
+1. Build and run the backend and frontend images locally using the Dockerfiles in this directory. Keep the current production backend, frontend and PostgreSQL image tags available for rollback. Capture the current Quadlets, gateway Caddy routing, application environment files and Keycloak realm configuration.
+2. Prepare a PostgreSQL 16 image with PostGIS and pg_trgm. The proposed Quadlet uses `postgis/postgis:16-3.5-alpine`. Check availability of the exact image and verify the PostGIS extension can be created. Use a separate named volume for cutover so the existing PostgreSQL volume can remain frozen.
+3. Prepare the German place index and PMTiles using [Map discovery](../../docs/map-discovery.md). Upload the tile archive to the directory mounted by the backend Quadlet. Preserve the current Keycloak volume and realm. Verify the issuer, client ID and public issuer URL against the existing browser configuration.
+4. Make local rehearsal copies of the measured database and Keycloak data. Run a rehearsal from the existing PostgreSQL 16 engine into PostGIS 16. Verify existing accounts have the same Keycloak subjects and their saved/default places are visible. Legacy region entries remain stored and can be removed through the saved-place API. Record public query performance and compare representative source histories before and after normalization.
 
-The scheduler runs only `droplet.refresh_water_observations`, every 30 minutes
-by default (`WATER_REFRESH_INTERVAL_MINUTES`). Retention defaults to 395 days
-(`WATER_OBSERVATION_RETENTION_DAYS`). API startup migrates tables but never seeds
-history or makes external source requests. Old score/AI/climate routes return
-410; authentication configuration and `/healthz` remain available. Account
-preferences are scoped to the authenticated subject. Extended history and saved
-places require an account; private responses are not persisted in the browser.
+## Cut over
 
-## Build and verify
+1. Pause application writes, then stop the old worker and scheduler. Take a final PostgreSQL custom-format dump with `pg_dump -Fc` and save role/privilege information separately. Back up the Keycloak database or volume using its current storage procedure with writers stopped. Store the dumps outside the service volumes, record checksums, and verify that `pg_restore --list` can read the database dump.
+2. Start the PostGIS 16 service against the new volume and restore the dump with `pg_restore --exit-on-error`. Restore the expected roles, privileges and database ownership. Compare the source counts for the measured water/rainfall tables, saved places and, where present, typed evidence and geographic catalogues.
+3. Before starting application containers, run `alembic upgrade head` in the new backend image with the destination database connection. Run extension DDL with a role that can install PostGIS and pg_trgm. If the application uses a distinct runtime role, grant it the required DML and sequence privileges on the new tables and keep schema-change privileges with the migration role. Import the local German place index after Alembic for deployments that predate PostGIS discovery. Compare evidence and saved-place counts again, inspect normalized history by station and validate coordinates.
+4. Start the new FastAPI and frontend services. Ensure the edge Caddy routes `/api/*` to the backend without stripping `/api`, and `/auth/*` to Keycloak with the existing issuer configuration. Check `/healthz`, `/readyz`, `/api/openapi.json`, station and historical endpoints, and a `206` response to a PMTiles range request. Exercise a real sign-in and verify each account sees only its saves.
+5. Start the worker and scheduler. Run the source backfills explicitly and stagger nationwide imports. Check `python -m backend.cli status` and `/api/v1/coverage`. Confirm a later incremental run advances coverage and the UI distinguishes missing, provisional and stale readings. The old measured release and database volume remain available throughout the verification window.
 
-From an uploaded release directory (exclude `.env*`, `.git`, `node_modules`,
-`dist`, virtual environments and bytecode from the upload):
+## Roll back
 
-```sh
-podman build -f deploy/jarvis/backend.Dockerfile -t localhost/droplet-backend:RELEASE .
-podman build -f deploy/jarvis/frontend.Dockerfile -t localhost/droplet-frontend:RELEASE .
-podman run --rm localhost/droplet-backend:RELEASE python -m unittest discover -s backend/tests -q
-```
-
-Rehearse `python -m backend.models.water_migrations` against a separate database.
-Keep the old images tagged for rollback and make a `pg_dump -Fc` backup before
-resetting observations. Stop scheduler and worker before resetting data or
-clearing their dedicated Redis queues. Change the backend/frontend image tags,
-restart the API and worker, and run the initial measured ingestion. Start the
-scheduler after verification. The new UI must ship with its matching API.
-
-For a fresh dataset, the explicitly authorized reset clears only
-`reservoir_snapshots`, `water_observations`, and `rainfall_observations`. Keep
-accounts, saved places, region metadata and archived AI records. This reset is
-an operator action, never an application-startup behavior.
-
-Bootstrap current measurements and real history:
-
-```sh
-podman exec droplet-worker python -m backend.tasks.water
-podman exec droplet-worker python -c 'from backend.tasks.water import backfill_water_observations; backfill_water_observations()'
-```
-
-The historical import keeps the final real observation of each hour from the
-last 30 days of PEGELONLINE data, only where the current datum is documented as
-valid. It imports complete daily 24-hour rainfall windows from DWD's recent
-archive for up to 365 days. Missing source periods stay empty. It can be rerun:
-existing observed rows are preserved. A year of gauge readings is **not**
-available through this source endpoint. The retired startup seeder generated
-synthetic seasonal values; it was not a historical-data download.
-
-Verify `/healthz`, `/api/water/regions`, public `/recent`, 401 for guest `/history`
-and `/places`, current station IDs and sample readings against source payloads.
-Check worker logs for source failures. Thuringia intentionally has no configured
-PEGELONLINE gauge near Erfurt; rainfall is available independently.
-
-## Rollback
-
-Before cutover, record old image IDs under `localhost/droplet-{backend,frontend}:pre-water-20261017`
-and save the database dump in `~/services/backups/droplet/`. To roll back, stop
-scheduler/worker/API, restore the matching backup, restore old image tags, and
-restart the old stack together. A rollback restores the old computed-data
-behavior; it does not reinterpret raw measurements as indices.
-
-## Frontend runtime
-
-The frontend root filesystem stays read-only. Its Caddyfile disables autosave
-and uses `/tmp/caddy` with the Quadlet's writable tmpfs. The internal HTTP server
-does not manage TLS; the outer Caddy handles TLS. Static assets have content
-hashes. The app no longer restores legacy persisted browser score caches.
+1. Stop the new scheduler, worker and writers. Take a fresh backup of the PostGIS database and back up any new account data before switching. Record the saved-place differences and any new measurement coverage.
+2. Restore the old image tags, service definitions and gateway routing. Use the frozen original volume for a direct rollback, or restore the pre-cutover backup into a clean PostgreSQL 16 volume if needed. Verify old API behavior and account access before reopening writes.
+3. Keep the new database backup for recovery of saved-place changes and normalized observations written after cutover. Reconcile those separately before a later migration. Legacy tables are retained by design. A destructive Alembic downgrade is unnecessary.

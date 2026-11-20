@@ -1,21 +1,14 @@
-# React + TypeScript + Vite + shadcn/ui
+# Droplet frontend
 
-Droplet's active measured-water frontend uses React, TypeScript, Vite and shadcn/ui. See [local Podman development](../docs/local-development.md) for startup and checks, and [localization](../docs/localization.md) for English/German messages, formatting and authentication boundaries. New interface text must include both languages. Checkpoints 1–5 are locally verified; implementation stops before checkpoint 6a. The MapLibre/PMTiles map, BKG locality search and PostGIS station matching are documented in [map discovery](../docs/map-discovery.md). Install with `bun install --frozen-lockfile`; `bun.lock` is authoritative.
+The React application uses Vite+, TypeScript, shadcn/ui, MapLibre and PMTiles. Choose a place, select a measurement and open a station to view its history, coverage and sources. The detail panel uses the generated client for the public environmental API.
 
-## Adding components
-
-To add components to your app, run the following command:
-
-```bash
-npx shadcn@latest add button
+```sh
+bun install --frozen-lockfile
+vp dev
+vp check
+bun run typecheck
+bun run test:i18n
+vp build
 ```
 
-This will place the ui components in the `src/components` directory.
-
-## Using components
-
-To use the components in your app, import them as follows:
-
-```tsx
-import { Button } from "@/components/ui/button"
-```
+The development proxy sends `/api` requests to `VITE_API_PROXY_TARGET`. Use the [local development guide](../docs/local-development.md) to start a backend with PostGIS and Keycloak. Regenerate the types after public API changes using the [API guide](../docs/api.md). Add interface text in both English and German.

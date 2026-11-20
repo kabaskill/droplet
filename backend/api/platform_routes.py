@@ -5,11 +5,19 @@ from fastapi import APIRouter, Query
 from pydantic import AwareDatetime, BaseModel
 from sqlalchemy import text
 
-from backend.api.errors import fail
+from backend.api.errors import ApiError, fail
 from backend.models.database import session_scope
 from backend.platform import queries
 
-platform_router = APIRouter(prefix="/api/v1", tags=["Environmental data"])
+platform_router = APIRouter(
+    prefix="/api/v1",
+    tags=["Environmental data"],
+    responses={
+        422: {"model": ApiError, "description": "Invalid query parameters"},
+        503: {"model": ApiError, "description": "Data temporarily unavailable"},
+    },
+)
+NOT_FOUND = {404: {"model": ApiError, "description": "Station or metric not found"}}
 Resolution = Literal["instant", "hourly", "rolling_24h"]
 Quality = Literal["unknown", "provisional", "validated", "withdrawn"]
 
@@ -191,7 +199,7 @@ def stations(source: Identifier | None = None, metric: Identifier | None = None,
     return {"items": items[:limit], "next_offset": offset + limit if len(items) > limit and offset + limit <= 10000 else None}
 
 
-@platform_router.get("/stations/{station_id}", response_model=Station, operation_id="getStation")
+@platform_router.get("/stations/{station_id}", response_model=Station, operation_id="getStation", responses=NOT_FOUND)
 def station(station_id: str):
     with session_scope() as session:
         result = queries.station(session, station_id)
@@ -200,7 +208,7 @@ def station(station_id: str):
     return result
 
 
-@platform_router.get("/observations", response_model=ObservationPage, operation_id="listObservations")
+@platform_router.get("/observations", response_model=ObservationPage, operation_id="listObservations", responses=NOT_FOUND)
 def observations(station: Identifier | None = None, metric: Identifier | None = None, source: Identifier | None = None,
                  start: AwareDatetime | None = None, end: AwareDatetime | None = None, resolution: Resolution | None = None,
                  cursor: Annotated[str | None, Query(max_length=96)] = None,
@@ -225,10 +233,12 @@ def observations(station: Identifier | None = None, metric: Identifier | None = 
         items = queries.observations(session, dict(station=station, metric=metric, source=source, start=start,
                                                    end=end, resolution=resolution), limit + 1, position, order, **geo)
     next_cursor = f"{items[limit - 1]['end_at'].isoformat()}/{items[limit - 1]['id']}" if len(items) > limit else None
-    return {"items": items[:limit], "next_cursor": next_cursor, "status": "observed" if items else "no_data"}
+    page = items[:limit]
+    return {"items": page, "next_cursor": next_cursor,
+            "status": "observed" if any(item["value"] is not None for item in page) else "no_data"}
 
 
-@platform_router.get("/trends", response_model=Trends, operation_id="getTrends")
+@platform_router.get("/trends", response_model=Trends, operation_id="getTrends", responses=NOT_FOUND)
 def trends(station: Identifier, metric: Identifier, resolution: Resolution,
            start: AwareDatetime | None = None, end: AwareDatetime | None = None):
     start, end = date_range(start, end, default=30)
@@ -244,7 +254,7 @@ def trends(station: Identifier, metric: Identifier, resolution: Resolution,
                 buckets=buckets, status="observed" if buckets else "no_data")
 
 
-@platform_router.get("/coverage", response_model=Coverage, operation_id="getCoverage")
+@platform_router.get("/coverage", response_model=Coverage, operation_id="getCoverage", responses=NOT_FOUND)
 def coverage(station: Identifier, metric: Identifier | None = None, start: AwareDatetime | None = None,
              end: AwareDatetime | None = None, limit: PageSize = 50, offset: Offset = 0):
     start, end = date_range(start, end, maximum=3660, default=366)
