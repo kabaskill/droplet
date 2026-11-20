@@ -63,19 +63,19 @@ def validate_access_token(token: str) -> dict[str, Any]:
             token,
             signing_key.key,
             algorithms=["RS256"],
-            audience=client_id,
             issuer=issuer,
-            options={"verify_exp": True},
+            options={"verify_aud": False, "require": ["exp", "sub", "iss"]},
         )
-    except (jwt.InvalidAudienceError, jwt.MissingRequiredClaimError):
-        signing_key = jwks_client().get_signing_key_from_jwt(token)
-        payload = jwt.decode(
-            token,
-            signing_key.key,
-            algorithms=["RS256"],
-            issuer=issuer,
-            options={"verify_aud": False, "verify_exp": True},
-        )
+        audience = payload.get("aud", [])
+        if isinstance(audience, str):
+            audience = [audience]
+        # Browser tokens from Keycloak may list the account service as their
+        # audience and identify this frontend through the authorized party.
+        if not ((isinstance(audience, list) and client_id in audience) or payload.get("azp") == client_id):
+            raise AuthError("Unexpected token audience")
+        subject = payload["sub"]
+        if not isinstance(subject, str) or not 0 < len(subject) <= 160:
+            raise AuthError("Invalid token subject")
     except jwt.PyJWTError as exc:
         raise AuthError(str(exc)) from exc
 
