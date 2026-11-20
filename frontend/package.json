@@ -4,13 +4,14 @@
   "version": "0.0.1",
   "type": "module",
   "scripts": {
-    "dev": "vite",
-    "build": "tsc -b && vite build",
-    "lint": "eslint .",
-    "format": "prettier --write \"**/*.{ts,tsx}\"",
-    "typecheck": "tsc --noEmit",
-    "preview": "vite preview",
-    "test:i18n": "node tests/i18n.test.ts"
+    "dev": "vp dev",
+    "build": "tsc -b && vp build",
+    "lint": "vp lint .",
+    "format": "vp fmt \"**/*.{ts,tsx}\"",
+    "typecheck": "tsc -b",
+    "preview": "vp preview",
+    "test:i18n": "node tests/i18n.test.ts",
+    "api:types": "openapi-typescript --output src/services/generated-schema.d.ts"
   },
   "dependencies": {
     "@fontsource-variable/geist": "^5.2.9",
@@ -27,6 +28,7 @@
     "d3": "^7.9.0",
     "keycloak-js": "^26.2.4",
     "maplibre-gl": "^6.16.0",
+    "openapi-fetch": "^0.17.0",
     "pmtiles": "^4.5.0",
     "radix-ui": "^1.4.3",
     "react": "^19.2.4",
@@ -38,21 +40,19 @@
     "zustand": "^5.0.13"
   },
   "devDependencies": {
-    "@eslint/js": "^9.39.4",
     "@types/d3": "^7.4.3",
     "@types/node": "^24.12.0",
     "@types/react": "^19.2.14",
     "@types/react-dom": "^19.2.3",
     "@vitejs/plugin-react": "^5.2.0",
     "babel-plugin-react-compiler": "^1.0.0",
-    "eslint": "^9.39.4",
-    "eslint-plugin-react-hooks": "^7.0.1",
-    "eslint-plugin-react-refresh": "^0.5.2",
     "globals": "^16.5.0",
-    "prettier": "^3.8.1",
-    "prettier-plugin-tailwindcss": "^0.7.2",
+    "openapi-typescript": "^7.13.0",
     "typescript": "~5.9.3",
-    "typescript-eslint": "^8.57.1",
-    "vite": "^7.3.1"
+    "vite": "npm:@voidzero-dev/vite-plus-core@8.3.8000",
+    "vite-plus": "1.7.0"
+  },
+  "overrides": {
+    "vite": "npm:@voidzero-dev/vite-plus-core@8.3.8000"
   }
 }
