@@ -12,13 +12,13 @@ export function DisplayPreferences() {
   const dark = resolvedTheme === "dark"
   const label = t(dark ? "switchToLight" : "switchToDark")
   return (
-    <div className="inline-flex max-w-full items-center gap-2">
-      <label className="inline-flex max-w-full items-center gap-2 text-xs">
+    <div className="grid grid-cols-[1fr_auto] max-w-full items-center gap-2">
+      <label className="inline-flex w-full items-center gap-2 text-xs">
         <span className="sr-only">{t("language")}</span>
         <select
           aria-label={t("language")}
           value={locale}
-          className="min-h-9 max-w-full rounded-md border bg-background px-2 text-foreground"
+          className="min-h-9 w-full rounded-md border bg-background px-2 text-foreground"
           onChange={(event) =>
             setLocale(event.target.value === "de" ? "de" : "en")
           }
