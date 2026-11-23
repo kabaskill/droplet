@@ -35,7 +35,6 @@ import {
 
 const navigation = [
   { to: "/", label: "explore", icon: MapsIcon },
-  { to: "/places", label: "myPlaces", icon: Location01Icon },
   { to: "/account", label: "account", icon: UserShieldIcon },
 ] as const
 
@@ -49,7 +48,7 @@ export function AppSidebar({
   onRefresh,
   children,
 }: {
-  onProtectedLink?: (path: "/places" | "/account") => void
+  onProtectedLink?: (path: "/account") => void
   path: string
   search: string
   onSearch: (value: string) => void
@@ -142,9 +141,7 @@ export function AppSidebar({
                     }}
                   >
                     <ProductIcon icon={Location01Icon} />
-                    <span>
-                      {t(path === "/places" ? "savedPlaces" : "places")}
-                    </span>
+                    <span>{t("places")}</span>
                     <ProductIcon
                       icon={ArrowDown01Icon}
                       className={`ml-auto transition-transform group-data-[collapsible=icon]:hidden ${placesOpen ? "" : "-rotate-90"}`}

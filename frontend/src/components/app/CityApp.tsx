@@ -1,7 +1,7 @@
 import { useI18n } from "@/i18n/use-i18n"
 import { DisplayPreferences } from "@/i18n/DisplayPreferences"
-import { useEffect, useRef, useState } from "react"
-import { Link, useNavigate, useRouterState } from "@tanstack/react-router"
+import { useEffect, useRef, useState, type ReactNode } from "react"
+import { useNavigate, useRouterState } from "@tanstack/react-router"
 import {
   useMutation,
   useQuery,
@@ -21,6 +21,7 @@ import {
   WATER_VIEW_VERSION,
   type SavedPlace,
 } from "@/services/water-api"
+import { SavedPlaces } from "./SavedPlaces"
 import { AppSidebar } from "@/components/app/AppSidebar"
 import {
   SidebarProvider,
@@ -81,21 +82,14 @@ function CityWorkspace() {
     queryFn: ({ signal }) =>
       waterRequest<SavedPlace[]>("/places", true, undefined, signal),
     enabled: auth.status === "authenticated",
+    gcTime: 0,
   })
-  useEffect(
-    () => () => {
-      void client.cancelQueries({ queryKey: ["water-places"] })
-      client.removeQueries({ queryKey: ["water-places"] })
-    },
-    [auth.user?.subject, auth.status, client]
-  )
   const saved = auth.status === "authenticated" ? (places.data ?? []) : []
   const selected =
     selection ??
     saved.find((p) => p.isDefault && p.regionId.startsWith("bkg:"))?.regionId ??
     null
   const cityId = selected?.startsWith("bkg:") ? selected : null
-  const legacy = saved.filter((p) => !p.regionId.startsWith("bkg:"))
   const save = useMutation({
     mutationFn: ({
       id,
@@ -110,9 +104,10 @@ function CityWorkspace() {
         method: remove ? "DELETE" : "PUT",
         body: remove ? undefined : JSON.stringify({ isDefault }),
       }),
-    onSuccess: () => {
-      void client.invalidateQueries({ queryKey: ["water-places"] })
-    },
+    onSuccess: () =>
+      client.invalidateQueries({
+        queryKey: ["water-places", auth.user?.subject],
+      }),
   })
   const mutatePlace = save.mutate
   useEffect(() => {
@@ -125,7 +120,7 @@ function CityWorkspace() {
     searchIntent.current++
     setOpenMobile(false)
     void navigate({
-      to: path === "/places" ? "/places" : "/",
+      to: "/",
       search: { place: id },
     })
   }
@@ -143,7 +138,7 @@ function CityWorkspace() {
   const clear = () => {
     searchIntent.current++
     void navigate({
-      to: path === "/places" ? "/places" : "/",
+      to: "/",
       search: { place: "" },
     })
   }
@@ -174,43 +169,8 @@ function CityWorkspace() {
           search={search}
           select={select}
           selected={cityId}
-          savedIds={
-            path === "/places"
-              ? saved
-                  .filter((p) => p.regionId.startsWith("bkg:"))
-                  .map((p) => p.regionId)
-              : []
-          }
+          saved={saved}
         />
-        {path === "/places" && auth.status !== "authenticated" && (
-          <button
-            className="p-3 text-primary underline"
-            onClick={() => requestLogin()}
-          >
-            {t("signInSave")}
-          </button>
-        )}
-        {path === "/places" && places.isError && (
-          <p role="alert" className="p-3">
-            {t("placesLoadError")}{" "}
-            <button onClick={() => void places.refetch()}>{t("retry")}</button>
-          </p>
-        )}
-        {path === "/places" && legacy.length > 0 && (
-          <div className="p-3 text-xs">
-            <p>{t("legacyPlaces")}</p>
-            {legacy.map((p) => (
-              <button
-                key={p.regionId}
-                disabled={save.isPending}
-                className="mt-2 block underline"
-                onClick={() => save.mutate({ id: p.regionId, remove: true })}
-              >
-                {t("removeLegacyPlace", { place: p.regionId })}
-              </button>
-            ))}
-          </div>
-        )}
         {search.trim().length < 2 && (
           <p className="p-3 text-xs text-muted-foreground">
             {t("citySearchHint")}
@@ -253,7 +213,17 @@ function CityWorkspace() {
           </p>
         )}
         {path === "/account" ? (
-          <Account requestLogin={() => requestLogin()} />
+          <Account requestLogin={() => requestLogin()}>
+            <SavedPlaces
+              places={saved}
+              loading={places.isPending}
+              failed={places.isError}
+              retry={() => void places.refetch()}
+              busy={save.isPending}
+              makeDefault={(id) => save.mutate({ id, isDefault: true })}
+              remove={(id) => save.mutate({ id, remove: true })}
+            />
+          </Account>
         ) : (
           <div className="min-h-0 flex-1 overflow-hidden">
             <DiscoveryMap
@@ -282,7 +252,13 @@ function CityWorkspace() {
     </>
   )
 }
-function Account({ requestLogin }: { requestLogin: () => void }) {
+function Account({
+  requestLogin,
+  children,
+}: {
+  requestLogin: () => void
+  children: ReactNode
+}) {
   const { t } = useI18n()
   const auth = useAuthStore()
   return (
@@ -324,12 +300,7 @@ function Account({ requestLogin }: { requestLogin: () => void }) {
               </Button>
             </div>
           </div>
-          <Link
-            to="/places"
-            className="text-primary underline underline-offset-[3px]"
-          >
-            {t("openPlaces")}
-          </Link>
+          {children}
         </>
       ) : (
         <button

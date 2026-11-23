@@ -2,6 +2,8 @@
 
 Droplet shows river level, river flow, rainfall, air temperature and air quality for places in Germany. Search for a city and press **Enter** to open the first match, or choose a result from the list. The overview shows each reading’s station and age. Select a reading for its full-width history, source and coverage gaps. A nearby river gauge reports conditions at that gauge.
 
+Sign in to save a city from its overview. Clear the sidebar search to see your saved cities. A star marks a saved city in the list and in search results. A pin marks the default city that opens in **Explore**. In **Account**, you can choose a different default or remove a city from your list.
+
 Use the theme button beside the language selector or press **D** to switch between light and dark. The app supports English and German.
 
 - [Map and station discovery](docs/map-discovery.md)

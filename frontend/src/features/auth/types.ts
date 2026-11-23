@@ -8,5 +8,5 @@ export type AuthUser = {
 
 export type LoginIntent = {
   savePlace?: string
-  destination?: "/places" | "/account"
+  destination?: "/account"
 }

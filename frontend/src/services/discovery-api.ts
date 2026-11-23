@@ -11,6 +11,14 @@ export type Location = {
   latitude: number
   active: boolean
 }
+export function placeContext(
+  place: Pick<Partial<Location>, "name" | "municipality" | "district" | "state">
+) {
+  return [...new Set([place.municipality, place.district, place.state])]
+    .filter((value) => value && value !== place.name)
+    .join(" · ")
+}
+
 export type Reading = {
   value: number
   unit: string

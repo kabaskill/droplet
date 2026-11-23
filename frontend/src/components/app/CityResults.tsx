@@ -3,9 +3,13 @@ import { queryOptions, useQuery } from "@tanstack/react-query"
 import { useI18n } from "@/i18n/use-i18n"
 import {
   discoveryRequest,
+  placeContext,
   type Location,
-  type Discovery,
 } from "@/services/discovery-api"
+import { PinIcon, StarIcon } from "@hugeicons/core-free-icons"
+import { ProductIcon } from "./ProductIcon"
+import type { SavedPlace } from "@/services/water-api"
+
 export function citySearchOptions(query: string) {
   return queryOptions({
     queryKey: ["city-search", query],
@@ -21,12 +25,12 @@ export function citySearchOptions(query: string) {
 export function CityResults({
   search,
   select,
-  savedIds = [],
+  saved,
   selected,
 }: {
   search: string
   select: (id: string) => void
-  savedIds?: string[]
+  saved: SavedPlace[]
   selected: string | null
 }) {
   const { t } = useI18n()
@@ -39,81 +43,74 @@ export function CityResults({
     ...citySearchOptions(query.trim()),
     enabled: query.trim().length >= 2,
   })
+  const searching = search.trim().length >= 2
+  const waiting = searching && query.trim() !== search.trim()
+  const byId = new Map(saved.map((place) => [place.regionId, place]))
+  const rows = searching
+    ? waiting
+      ? []
+      : (result.data?.places ?? [])
+    : saved
+        .filter((place) => place.name && place.regionId.startsWith("bkg:"))
+        .map((place) => ({ ...place, id: place.regionId }))
   return (
     <section aria-label={t("cityResults")} aria-live="polite">
-      {query.trim().length >= 2 && (
-        <>
-          <h3 className="p-2.5 text-xs">{t("cityResults")}</h3>
-          {result.isPending ? (
-            <p>{t("loadingPlaces")}</p>
-          ) : result.isError ? (
-            <p role="alert">{t("citySearchError")}</p>
-          ) : result.data?.places.length === 0 ? (
-            <p>{t("noMatches")}</p>
-          ) : (
-            result.data?.places.map((p) => (
-              <button
-                className="flex w-full flex-col items-start gap-1 rounded-md border-l-[3px] border-transparent px-2.5 py-3 text-left hover:bg-accent aria-pressed:border-l-primary aria-pressed:bg-sidebar-accent [&_small]:text-[10px] [&_small]:font-normal [&_small]:text-muted-foreground"
-                key={p.id}
-                aria-pressed={p.id === selected}
-                onClick={() => select(p.id)}
-              >
-                <strong>{p.name}</strong>
-                <span>
-                  {[
-                    p.municipality !== p.name ? p.municipality : "",
-                    p.district,
-                    p.state,
-                  ]
-                    .filter(Boolean)
-                    .join(" · ")}
+      {searching && <h3 className="p-2.5 text-xs">{t("cityResults")}</h3>}
+      {searching &&
+        (waiting || result.isPending ? (
+          <p>{t("loadingPlaces")}</p>
+        ) : result.isError ? (
+          <p role="alert">{t("citySearchError")}</p>
+        ) : (
+          rows.length === 0 && <p>{t("noMatches")}</p>
+        ))}
+      {rows.map((place) => {
+        const favorite = byId.get(place.id)
+        const context = placeContext(place)
+        return (
+          <button
+            className="flex w-full items-center gap-2 rounded-md border-l-[3px] border-transparent px-2.5 py-3 text-left hover:bg-accent aria-pressed:border-l-primary aria-pressed:bg-sidebar-accent"
+            key={place.id}
+            aria-pressed={place.id === selected}
+            onClick={() => select(place.id)}
+          >
+            <span className="min-w-0 flex-1">
+              <strong className="block">{place.name}</strong>
+              {context && (
+                <span className="block text-xs text-muted-foreground">
+                  {context}
                 </span>
-              </button>
-            ))
-          )}
-        </>
-      )}
-      {query.trim().length >= 2 && (
+              )}
+            </span>
+            {favorite && (
+              <span
+                role="img"
+                aria-label={t("savedMarker")}
+                title={t("savedMarker")}
+                className="text-primary"
+              >
+                <ProductIcon icon={StarIcon} size={16} />
+              </span>
+            )}
+            {favorite?.isDefault && (
+              <span
+                role="img"
+                aria-label={t("defaultPlace")}
+                title={t("defaultPlace")}
+                className="text-primary"
+              >
+                <ProductIcon icon={PinIcon} size={16} />
+              </span>
+            )}
+          </button>
+        )
+      })}
+      {rows.length > 0 && (
         <p className="text-[10px] leading-[1.6] [&_a]:underline">
           © <a href="https://www.bkg.bund.de">BKG</a> 2026 · GN250 ·{" "}
           <a href="https://www.govdata.de/dl-de/by-2-0">dl-de/by-2-0</a>
         </p>
       )}
-      {savedIds.map((id) => (
-        <SavedCity key={id} id={id} select={select} selected={selected} />
-      ))}
     </section>
-  )
-}
-function SavedCity({
-  selected,
-  id,
-  select,
-}: {
-  id: string
-  selected: string | null
-  select: (id: string) => void
-}) {
-  const { t } = useI18n()
-  const q = useQuery({
-    queryKey: ["city-saved-label", id],
-    queryFn: ({ signal }) =>
-      discoveryRequest<Discovery>(
-        `/locations/${encodeURIComponent(id)}?metadata=1`,
-        signal
-      ),
-    staleTime: 86400000,
-  })
-  return (
-    <button
-      className="flex w-full flex-col items-start gap-1 rounded-md border-l-[3px] border-transparent px-2.5 py-3 text-left hover:bg-accent aria-pressed:border-l-primary aria-pressed:bg-sidebar-accent [&_small]:text-[10px] [&_small]:font-normal [&_small]:text-muted-foreground"
-      aria-pressed={id === selected}
-      onClick={() => select(id)}
-    >
-      {q.data?.place.name ?? t("savedPlace")}
-      <span>
-        {q.data ? [q.data.place.district, q.data.place.state].join(" · ") : id}
-      </span>
-    </button>
   )
 }

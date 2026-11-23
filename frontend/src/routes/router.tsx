@@ -4,6 +4,7 @@ import {
   createRootRoute,
   createRoute,
   createRouter,
+  redirect,
 } from "@tanstack/react-router"
 import { CityApp } from "@/components/app/CityApp"
 import type { Topic } from "@/services/discovery-api"
@@ -16,7 +17,7 @@ const rootRoute = createRootRoute({
   notFoundComponent: NotFound,
 })
 const routeTree = rootRoute.addChildren([
-  ...(["/", "/places", "/account"] as const).map((path) =>
+  ...(["/", "/account"] as const).map((path) =>
     createRoute({
       getParentRoute: () => rootRoute,
       path,
@@ -33,6 +34,21 @@ const routeTree = rootRoute.addChildren([
       }),
     })
   ),
+  createRoute({
+    getParentRoute: () => rootRoute,
+    path: "/places",
+    beforeLoad: ({ location }) => {
+      const params = new URLSearchParams(location.searchStr)
+      const place = params.get("place")
+      if (place)
+        throw redirect({
+          to: "/",
+          search: { ...location.search, place },
+          replace: true,
+        })
+      throw redirect({ to: "/account", replace: true })
+    },
+  }),
   createRoute({
     getParentRoute: () => rootRoute,
     path: "/login",
