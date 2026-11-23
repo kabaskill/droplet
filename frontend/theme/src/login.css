@@ -46,17 +46,40 @@ body {
   color: var(--foreground);
 }
 .kcInputGroup {
-  display: flex;
-  align-items: stretch;
-  gap: 0.35rem;
+  position: relative;
+}
+.kcInputGroup > input.kcInputClass {
+  padding-inline-end: 2.75rem;
 }
 .kcFormPasswordVisibilityButtonClass {
-  padding: 0.35rem;
-  color: var(--primary);
-  font-size: 0.75rem;
+  position: absolute;
+  inset-block: 1px;
+  inset-inline-end: 1px;
+  width: 2.5rem;
+  display: grid;
+  place-items: center;
+  border-radius: var(--radius-md);
+  color: var(--muted-foreground);
 }
-.kcFormPasswordVisibilityButtonClass::after {
-  content: attr(aria-label);
+.kcFormPasswordVisibilityButtonClass:is(:hover, :focus-visible) {
+  color: var(--foreground);
+  background: var(--accent);
+}
+.kcFormPasswordVisibilityIconShow,
+.kcFormPasswordVisibilityIconHide {
+  width: 1.125rem;
+  height: 1.125rem;
+  background: currentColor;
+  mask: url("./eye.svg") center / contain no-repeat;
+}
+.kcFormPasswordVisibilityIconHide {
+  mask-image: url("./eye-off.svg");
+}
+@media (forced-colors: active) {
+  .kcFormPasswordVisibilityButtonClass i {
+    forced-color-adjust: none;
+    background: ButtonText;
+  }
 }
 .kcButtonBlockClass,
 .kcFormSocialAccountListButtonClass {
@@ -79,25 +102,6 @@ body {
 .alert-error,
 .required {
   color: var(--destructive);
-}
-#kc-locale {
-  position: relative;
-  text-align: right;
-}
-#kc-current-locale-link {
-  padding: 0.25rem 0.5rem;
-}
-#language-switch1 {
-  display: none;
-  position: absolute;
-  right: 0;
-  z-index: 1;
-  padding: 0.5rem;
-  border: 1px solid var(--border);
-  background: var(--popover);
-}
-#kc-current-locale-link[aria-expanded="true"] + ul {
-  display: block;
 }
 .kcFormCardClass :focus-visible {
   outline: 2px solid var(--primary);

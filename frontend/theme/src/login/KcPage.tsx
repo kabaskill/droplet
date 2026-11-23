@@ -1,4 +1,4 @@
-import { lazy } from "react"
+import { lazy, type ComponentProps } from "react"
 import DefaultPage from "keycloakify/login/DefaultPage"
 import Template from "keycloakify/login/Template"
 import type { KcContext } from "./KcContext"
@@ -21,6 +21,18 @@ const classes = {
   }),
 }
 
+function FormTemplate(props: ComponentProps<typeof Template>) {
+  return (
+    <Template
+      {...props}
+      i18n={{ ...props.i18n, enabledLanguages: [] }}
+      displayRequiredFields={
+        props.kcContext.pageId !== "register.ftl" && props.displayRequiredFields
+      }
+    />
+  )
+}
+
 export default function KcPage({ kcContext }: { kcContext: KcContext }) {
   const { i18n } = useI18n({ kcContext })
   const { resolvedTheme, toggleTheme } = useTheme()
@@ -32,11 +44,32 @@ export default function KcPage({ kcContext }: { kcContext: KcContext }) {
         <span className="grid size-8 place-items-center rounded-md bg-primary text-primary-foreground">
           <ProductIcon icon={DropletIcon} />
         </span>
-        Droplet
+        <span className="me-auto">Droplet</span>
+        {i18n.enabledLanguages.length > 1 && (
+          <select
+            aria-label={i18n.msgStr("languages")}
+            className="h-9 rounded-md border border-muted-foreground bg-background px-2 text-sm font-medium text-foreground focus-visible:outline-2 focus-visible:outline-primary"
+            value={
+              i18n.enabledLanguages.find(
+                ({ languageTag }) =>
+                  languageTag === i18n.currentLanguage.languageTag
+              )?.href
+            }
+            onChange={(event) =>
+              window.location.assign(event.currentTarget.value)
+            }
+          >
+            {i18n.enabledLanguages.map(({ languageTag, label, href }) => (
+              <option key={languageTag} lang={languageTag} value={href}>
+                {label}
+              </option>
+            ))}
+          </select>
+        )}
         <Button
           variant="outline"
           size="icon"
-          className="ml-auto size-9"
+          className="size-9"
           onClick={toggleTheme}
           aria-label={translate(
             locale,
@@ -50,7 +83,7 @@ export default function KcPage({ kcContext }: { kcContext: KcContext }) {
         kcContext={kcContext}
         i18n={i18n}
         classes={classes}
-        Template={Template}
+        Template={FormTemplate}
         doUseDefaultCss={false}
         UserProfileFormFields={fields}
         doMakeUserConfirmPassword
