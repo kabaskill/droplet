@@ -1,4 +1,5 @@
-import { useLayoutEffect, useRef, useState } from "react"
+import { useNavigate, useRouterState, useSearch } from "@tanstack/react-router"
+import { useLayoutEffect, useRef } from "react"
 import {
   ArrowLeft01Icon,
   ArrowRight01Icon,
@@ -246,7 +247,19 @@ export function CityMeasurements({
   const stations = new Map(
     overview.stations.map((station) => [station.id, station])
   )
-  const [activeTopic, setActiveTopic] = useState<Topic | null>(null)
+  const path = useRouterState({ select: (state) => state.location.pathname })
+  const activeTopic: Topic | null = useSearch({
+    strict: false,
+    select: (search) => search.topic ?? null,
+  })
+  const navigate = useNavigate()
+  const setActiveTopic = (topic: Topic | null) => {
+    void navigate({
+      to: path === "/places" ? "/places" : "/",
+      replace: true,
+      search: { place: overview.place.id, topic: topic ?? undefined },
+    })
+  }
   const previousTopic = useRef<Topic | null>(null)
   const rows = useRef<Partial<Record<Topic, HTMLButtonElement | null>>>({})
   const back = useRef<HTMLButtonElement>(null)

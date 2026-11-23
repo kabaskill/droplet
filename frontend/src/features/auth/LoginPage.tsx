@@ -1,20 +1,14 @@
 import { useI18n } from "@/i18n/use-i18n"
 import { DisplayPreferences } from "@/i18n/DisplayPreferences"
 import { Navigate } from "@tanstack/react-router"
-import {
-  DropletIcon,
-  Login01Icon,
-  SparklesIcon,
-} from "@hugeicons/core-free-icons"
+import { DropletIcon, SparklesIcon } from "@hugeicons/core-free-icons"
 
 import { ProductIcon } from "@/components/app/ProductIcon"
-import { Button } from "@/components/ui/button"
+import { SignInOptions } from "./SignInOptions"
 import { useAuthStore } from "@/features/auth/auth-store"
 
 export function LoginPage() {
   const { t } = useI18n()
-  const error = useAuthStore((state) => state.error)
-  const login = useAuthStore((state) => state.login)
   const mode = useAuthStore((state) => state.mode)
   const status = useAuthStore((state) => state.status)
 
@@ -48,19 +42,7 @@ export function LoginPage() {
             </div>
           </div>
 
-          {error ? (
-            <div
-              role="alert"
-              className="mb-4 rounded-md border border-destructive/30 bg-destructive/10 px-3 py-2 text-sm text-destructive"
-            >
-              {t(error)}
-            </div>
-          ) : null}
-
-          <Button size="lg" className="w-full" onClick={() => void login()}>
-            <ProductIcon icon={Login01Icon} />
-            {t("signInCreate")}
-          </Button>
+          <SignInOptions />
         </div>
       </section>
     </main>

@@ -9,6 +9,8 @@ import {
   useIsFetching,
 } from "@tanstack/react-query"
 import { useAuthStore } from "@/features/auth/auth-store"
+import type { LoginIntent } from "@/features/auth/types"
+import { SignInDialog } from "@/features/auth/SignInOptions"
 import { openKeycloakAccount } from "@/features/auth/keycloak"
 import { DiscoveryMap } from "@/components/app/DiscoveryMap"
 import { CityResults, citySearchOptions } from "@/components/app/CityResults"
@@ -50,6 +52,20 @@ function CityWorkspace() {
   const auth = useAuthStore()
   const client = useQueryClient()
   const [search, setSearch] = useState("")
+  const dialog = useRef<HTMLDialogElement>(null)
+  const [loginIntent, setLoginIntent] = useState<LoginIntent>({})
+  const requestLogin = (intent: LoginIntent = {}) => {
+    setOpenMobile(false)
+    setLoginIntent(intent)
+    dialog.current?.showModal()
+  }
+  useEffect(() => {
+    if (auth.status === "authenticated" && dialog.current?.open) {
+      dialog.current.close()
+      if (loginIntent.destination)
+        void navigate({ to: loginIntent.destination })
+    }
+  }, [auth.status, loginIntent.destination, navigate])
   const searchIntent = useRef(0)
   useEffect(
     () => () => {
@@ -90,14 +106,19 @@ function CityWorkspace() {
     }) =>
       waterRequest(`/places/${encodeURIComponent(id)}`, true, {
         method: remove ? "DELETE" : "PUT",
-        body: remove
-          ? undefined
-          : JSON.stringify({ isDefault: isDefault ?? false }),
+        body: remove ? undefined : JSON.stringify({ isDefault }),
       }),
     onSuccess: () => {
       void client.invalidateQueries({ queryKey: ["water-places"] })
     },
   })
+  const mutatePlace = save.mutate
+  useEffect(() => {
+    const pending = useAuthStore.getState().pendingSave
+    if (auth.status !== "authenticated" || !pending) return
+    useAuthStore.setState({ pendingSave: null })
+    if (pending === cityId) mutatePlace({ id: pending })
+  }, [auth.status, auth.pendingSave, cityId, mutatePlace])
   const select = (id: string) => {
     searchIntent.current++
     setOpenMobile(false)
@@ -126,8 +147,14 @@ function CityWorkspace() {
   }
   return (
     <>
+      <SignInDialog dialog={dialog} intent={loginIntent} />
       <AppSidebar
         path={path}
+        onProtectedLink={
+          auth.status === "authenticated"
+            ? undefined
+            : (destination) => requestLogin({ destination })
+        }
         search={search}
         onSearch={(value) => {
           searchIntent.current++
@@ -156,7 +183,7 @@ function CityWorkspace() {
         {path === "/places" && auth.status !== "authenticated" && (
           <button
             className="p-3 text-primary underline"
-            onClick={() => void auth.login()}
+            onClick={() => requestLogin()}
           >
             {t("signInSave")}
           </button>
@@ -224,7 +251,7 @@ function CityWorkspace() {
           </p>
         )}
         {path === "/account" ? (
-          <Account />
+          <Account requestLogin={() => requestLogin()} />
         ) : (
           <div className="min-h-0 flex-1 overflow-hidden">
             <DiscoveryMap
@@ -238,7 +265,8 @@ function CityWorkspace() {
                 if (cityId) save.mutate({ id: cityId, isDefault: true })
               }}
               save={() => {
-                if (auth.status !== "authenticated") void auth.login()
+                if (auth.status !== "authenticated")
+                  requestLogin({ savePlace: cityId ?? undefined })
                 else if (cityId)
                   save.mutate({
                     id: cityId,
@@ -252,7 +280,7 @@ function CityWorkspace() {
     </>
   )
 }
-function Account() {
+function Account({ requestLogin }: { requestLogin: () => void }) {
   const { t } = useI18n()
   const auth = useAuthStore()
   return (
@@ -269,9 +297,16 @@ function Account() {
                 <button
                   className="mt-[15px] inline-block rounded-[7px] bg-primary px-[17px] py-3 text-xs text-primary-foreground"
                   onClick={() =>
-                    void openKeycloakAccount(auth.config).catch(() =>
-                      useAuthStore.setState({ error: "accountFailed" })
-                    )
+                    void openKeycloakAccount(auth.config)
+                      .then((opened) => {
+                        if (!opened) {
+                          auth.rejectSession("sessionExpired")
+                          requestLogin()
+                        }
+                      })
+                      .catch(() =>
+                        useAuthStore.setState({ error: "accountFailed" })
+                      )
                   }
                 >
                   {t("manageProfile")}
@@ -296,7 +331,7 @@ function Account() {
         <button
           className="mt-[15px] inline-block rounded-[7px] bg-primary px-[17px] py-3 text-xs text-primary-foreground"
           disabled={auth.status === "loading"}
-          onClick={() => void auth.login()}
+          onClick={requestLogin}
         >
           {t("signInCreate")}
         </button>

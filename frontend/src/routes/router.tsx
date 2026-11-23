@@ -6,6 +6,8 @@ import {
   createRouter,
 } from "@tanstack/react-router"
 import { CityApp } from "@/components/app/CityApp"
+import type { Topic } from "@/services/discovery-api"
+import { topicKeys } from "@/components/app/discovery-topics"
 import { LoginPage } from "@/features/auth/LoginPage"
 import { RootLayout } from "@/routes/RootLayout"
 const rootRoute = createRootRoute({
@@ -21,7 +23,12 @@ const routeTree = rootRoute.addChildren([
       component: CityApp,
       validateSearch: (
         search: Record<string, unknown>
-      ): { place?: string } => ({
+      ): { place?: string; topic?: Topic } => ({
+        topic:
+          typeof search.topic === "string" &&
+          Object.hasOwn(topicKeys, search.topic)
+            ? (search.topic as Topic)
+            : undefined,
         place: typeof search.place === "string" ? search.place : undefined,
       }),
     })

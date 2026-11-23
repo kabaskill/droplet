@@ -5,3 +5,8 @@ export type AuthUser = {
   name: string
   subject: string
 }
+
+export type LoginIntent = {
+  savePlace?: string
+  destination?: "/places" | "/account"
+}

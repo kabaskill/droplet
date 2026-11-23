@@ -41,6 +41,7 @@ const navigation = [
 
 export function AppSidebar({
   path,
+  onProtectedLink,
   search,
   onSearch,
   onSubmitSearch,
@@ -48,6 +49,7 @@ export function AppSidebar({
   onRefresh,
   children,
 }: {
+  onProtectedLink?: (path: "/places" | "/account") => void
   path: string
   search: string
   onSearch: (value: string) => void
@@ -95,7 +97,19 @@ export function AppSidebar({
                     <Link
                       to={to}
                       aria-current={path === to ? "page" : undefined}
-                      onClick={() => setOpenMobile(false)}
+                      onClick={(event) => {
+                        if (
+                          onProtectedLink &&
+                          to !== "/" &&
+                          !event.metaKey &&
+                          !event.ctrlKey &&
+                          !event.shiftKey &&
+                          !event.altKey
+                        ) {
+                          event.preventDefault()
+                          onProtectedLink(to)
+                        } else setOpenMobile(false)
+                      }}
                     >
                       <ProductIcon icon={icon} />
                       <span>{t(label)}</span>

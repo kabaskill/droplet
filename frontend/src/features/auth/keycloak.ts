@@ -1,14 +1,15 @@
 import { useLocaleStore } from "@/i18n/locale-store"
 import Keycloak from "keycloak-js"
 
-import type { AuthConfig } from "@/features/auth/auth-config"
-import type { AuthUser } from "@/features/auth/types"
+import type { AuthConfig, SocialProvider } from "@/features/auth/auth-config"
+import type { AuthUser, LoginIntent } from "@/features/auth/types"
 
 let keycloak: Keycloak | null = null
 let initialization: Promise<KeycloakSession> | null = null
 let clientKey: string | null = null
 
 type KeycloakSession = {
+  pendingSave: string | null
   token: string | null
   user: AuthUser | null
 }
@@ -53,19 +54,37 @@ async function initializeClientSession(
   config: AuthConfig
 ): Promise<KeycloakSession> {
   const client = getClient(config)
+  // Keycloak validates the callback state and PKCE before this intent can run.
+  const params = new URLSearchParams(window.location.hash.slice(1))
+  const callbackState = params.get("state")
+  let pendingSave: string | null = null
+  try {
+    const intent = JSON.parse(
+      sessionStorage.getItem("droplet-save-after-login") ?? "null"
+    )
+    sessionStorage.removeItem("droplet-save-after-login")
+    if (
+      callbackState &&
+      intent?.state === callbackState &&
+      typeof intent.place === "string"
+    )
+      pendingSave = intent.place
+  } catch {
+    /* Sign-in also works with restricted storage. */
+  }
   const authenticated = await client.init({
     checkLoginIframe: false,
     pkceMethod: "S256",
   })
 
   if (!authenticated) {
-    return { token: null, user: null }
+    return { token: null, user: null, pendingSave: null }
   }
 
-  return sessionFromToken(client)
+  return { ...sessionFromToken(client), pendingSave }
 }
 
-function sessionFromToken(client: Keycloak): KeycloakSession {
+function sessionFromToken(client: Keycloak) {
   const parsedToken = client.tokenParsed
   const token = client.token ?? null
   const givenName = parsedToken?.given_name
@@ -84,8 +103,34 @@ function sessionFromToken(client: Keycloak): KeycloakSession {
   return { token, user }
 }
 
-export async function loginWithKeycloak(config: AuthConfig) {
-  await getClient(config).login({ locale: useLocaleStore.getState().locale })
+export async function loginWithKeycloak(
+  config: AuthConfig,
+  provider?: SocialProvider,
+  intent?: LoginIntent
+) {
+  const url = await getClient(config).createLoginUrl({
+    idpHint: provider,
+    redirectUri: intent?.destination
+      ? new URL(intent.destination, window.location.origin).href
+      : window.location.href,
+    locale: useLocaleStore.getState().locale,
+  })
+  try {
+    if (intent?.savePlace) {
+      sessionStorage.setItem(
+        "droplet-save-after-login",
+        JSON.stringify({
+          place: intent.savePlace,
+          state: new URL(url).searchParams.get("state"),
+        })
+      )
+    } else {
+      sessionStorage.removeItem("droplet-save-after-login")
+    }
+  } catch {
+    /* The selected city remains in the return URL. */
+  }
+  window.location.assign(url)
 }
 
 export async function logoutFromKeycloak() {
@@ -96,25 +141,15 @@ export async function openKeycloakAccount(config: AuthConfig) {
   const client = getClient(config)
   const accountUrl = createAccountUrl(client)
 
-  if (!client.authenticated) {
-    await client.login({
-      redirectUri: window.location.href,
-      locale: useLocaleStore.getState().locale,
-    })
-    return
-  }
-
+  if (!client.authenticated) return false
   try {
     await client.updateToken(30)
   } catch {
-    await client.login({
-      redirectUri: window.location.href,
-      locale: useLocaleStore.getState().locale,
-    })
-    return
+    return false
   }
 
   openExternalAccountPage(accountUrl)
+  return true
 }
 
 function createAccountUrl(client: Keycloak) {
