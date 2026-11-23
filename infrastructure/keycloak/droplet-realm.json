@@ -2,6 +2,7 @@
   "realm": "droplet",
   "enabled": true,
   "displayName": "Droplet",
+  "loginTheme": "droplet",
   "internationalizationEnabled": true,
   "supportedLocales": ["en", "de"],
   "defaultLocale": "en",

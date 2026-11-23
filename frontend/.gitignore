@@ -22,3 +22,7 @@ dist-ssr
 *.njsproj
 *.sln
 *.sw?
+
+/theme/dist_keycloak/
+/theme/public/keycloakify-dev-resources/
+/theme/src/kc.gen.tsx

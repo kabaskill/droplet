@@ -16,3 +16,7 @@ backend/.env
 .aws
 .codex
 .ruff_cache
+frontend/theme/node_modules
+frontend/theme/dist
+frontend/theme/dist_keycloak
+frontend/theme/public/keycloakify-dev-resources

@@ -4,7 +4,7 @@ Requires=projects-network.service
 After=projects-network.service
 
 [Container]
-Image=quay.io/keycloak/keycloak:26.2
+Image=localhost/droplet-keycloak:v2
 ContainerName=droplet-keycloak
 Pull=never
 Network=projects.network

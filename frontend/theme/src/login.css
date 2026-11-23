@@ -1,0 +1,105 @@
+@import "../../src/index.css";
+@source "../../src/components/ui/button-variants.ts";
+
+body {
+  background: var(--muted);
+}
+.kcFormCardClass {
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-xl);
+  padding: clamp(1rem, 5vw, 2rem);
+  font-size: 0.875rem;
+  overflow-wrap: anywhere;
+}
+#kc-page-title {
+  font-size: 1.5rem;
+  font-weight: 600;
+  letter-spacing: -0.025em;
+}
+.kcFormHeaderClass {
+  margin-bottom: 1.25rem;
+}
+.kcFormGroupClass,
+.kcFormSocialAccountSectionClass,
+#kc-info {
+  margin-top: 1rem;
+}
+.kcFormCardClass a:not(.kcFormSocialAccountListButtonClass) {
+  color: var(--primary);
+  text-decoration: underline;
+}
+.kcFormCardClass label {
+  display: inline-block;
+  margin-bottom: 0.25rem;
+  font-weight: 500;
+}
+.kcInputClass:not([type="checkbox"], [type="radio"]),
+.kcTextareaClass,
+.kcSelectClass {
+  width: 100%;
+  min-width: 0;
+  padding: 0.5rem 0.65rem;
+  border: 1px solid var(--input);
+  border-radius: var(--radius-md);
+  background: var(--background);
+  color: var(--foreground);
+}
+.kcInputGroup {
+  display: flex;
+  align-items: stretch;
+  gap: 0.35rem;
+}
+.kcFormPasswordVisibilityButtonClass {
+  padding: 0.35rem;
+  color: var(--primary);
+  font-size: 0.75rem;
+}
+.kcFormPasswordVisibilityButtonClass::after {
+  content: attr(aria-label);
+}
+.kcButtonBlockClass,
+.kcFormSocialAccountListButtonClass {
+  width: 100%;
+  min-height: 2.5rem;
+}
+.kcFormSocialAccountListClass {
+  display: grid;
+  gap: 0.5rem;
+}
+.kcFormSocialAccountSectionClass h2 {
+  margin-block: 0.75rem;
+}
+.kcAlertClass,
+.kcInputErrorMessageClass {
+  display: block;
+  margin-block: 0.5rem;
+}
+.kcInputErrorMessageClass,
+.alert-error,
+.required {
+  color: var(--destructive);
+}
+#kc-locale {
+  position: relative;
+  text-align: right;
+}
+#kc-current-locale-link {
+  padding: 0.25rem 0.5rem;
+}
+#language-switch1 {
+  display: none;
+  position: absolute;
+  right: 0;
+  z-index: 1;
+  padding: 0.5rem;
+  border: 1px solid var(--border);
+  background: var(--popover);
+}
+#kc-current-locale-link[aria-expanded="true"] + ul {
+  display: block;
+}
+.kcFormCardClass :focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: 2px;
+}

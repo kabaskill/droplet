@@ -29,7 +29,10 @@ services:
       timeout: 5s
       retries: 20
   keycloak:
-    image: quay.io/keycloak/keycloak:26.2
+    image: localhost/droplet-keycloak:v2
+    build:
+      context: .
+      dockerfile: infrastructure/keycloak.Dockerfile
     command: ["start-dev", "--import-realm"]
     environment:
       KC_BOOTSTRAP_ADMIN_USERNAME: local-admin
