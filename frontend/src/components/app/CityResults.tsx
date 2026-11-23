@@ -1,11 +1,23 @@
 import { useEffect, useState } from "react"
-import { useQuery } from "@tanstack/react-query"
+import { queryOptions, useQuery } from "@tanstack/react-query"
 import { useI18n } from "@/i18n/use-i18n"
 import {
   discoveryRequest,
   type Location,
   type Discovery,
 } from "@/services/discovery-api"
+export function citySearchOptions(query: string) {
+  return queryOptions({
+    queryKey: ["city-search", query],
+    queryFn: ({ signal }) =>
+      discoveryRequest<{ places: Location[] }>(
+        `/search?q=${encodeURIComponent(query)}`,
+        signal
+      ),
+    staleTime: 86400000,
+  })
+}
+
 export function CityResults({
   search,
   select,
@@ -24,14 +36,8 @@ export function CityResults({
     return () => clearTimeout(timer)
   }, [search])
   const result = useQuery({
-    queryKey: ["city-search", query],
-    queryFn: ({ signal }) =>
-      discoveryRequest<{ places: Location[] }>(
-        `/search?q=${encodeURIComponent(query)}`,
-        signal
-      ),
+    ...citySearchOptions(query.trim()),
     enabled: query.trim().length >= 2,
-    staleTime: 86400000,
   })
   return (
     <section aria-label={t("cityResults")} aria-live="polite">

@@ -1,6 +1,6 @@
 import { useI18n } from "@/i18n/use-i18n"
 import { DisplayPreferences } from "@/i18n/DisplayPreferences"
-import { useEffect, useState } from "react"
+import { useEffect, useRef, useState } from "react"
 import { Link, useNavigate, useRouterState } from "@tanstack/react-router"
 import {
   useMutation,
@@ -11,7 +11,7 @@ import {
 import { useAuthStore } from "@/features/auth/auth-store"
 import { openKeycloakAccount } from "@/features/auth/keycloak"
 import { DiscoveryMap } from "@/components/app/DiscoveryMap"
-import { CityResults } from "@/components/app/CityResults"
+import { CityResults, citySearchOptions } from "@/components/app/CityResults"
 import {
   waterRequest,
   WATER_VIEW_VERSION,
@@ -50,6 +50,13 @@ function CityWorkspace() {
   const auth = useAuthStore()
   const client = useQueryClient()
   const [search, setSearch] = useState("")
+  const searchIntent = useRef(0)
+  useEffect(
+    () => () => {
+      searchIntent.current++
+    },
+    [path]
+  )
   const refreshing = useIsFetching({ queryKey: ["city-discovery"] }) > 0
   const places = useQuery({
     queryKey: ["water-places", auth.user?.subject, WATER_VIEW_VERSION],
@@ -92,13 +99,26 @@ function CityWorkspace() {
     },
   })
   const select = (id: string) => {
+    searchIntent.current++
     setOpenMobile(false)
     void navigate({
       to: path === "/places" ? "/places" : "/",
       search: { place: id },
     })
   }
+  const submitSearch = async () => {
+    const query = search.trim()
+    if (query.length < 2) return
+    const intent = ++searchIntent.current
+    // Share the dropdown's cached or in-flight request, even during debounce.
+    const result = await client
+      .fetchQuery(citySearchOptions(query))
+      .catch(() => null)
+    const first = result?.places[0]
+    if (first && intent === searchIntent.current) select(first.id)
+  }
   const clear = () => {
+    searchIntent.current++
     void navigate({
       to: path === "/places" ? "/places" : "/",
       search: { place: "" },
@@ -109,7 +129,11 @@ function CityWorkspace() {
       <AppSidebar
         path={path}
         search={search}
-        onSearch={setSearch}
+        onSearch={(value) => {
+          searchIntent.current++
+          setSearch(value)
+        }}
+        onSubmitSearch={() => void submitSearch()}
         refreshing={refreshing}
         onRefresh={() => {
           void client.invalidateQueries({ queryKey: ["city-discovery"] })

@@ -43,6 +43,7 @@ export function AppSidebar({
   path,
   search,
   onSearch,
+  onSubmitSearch,
   refreshing,
   onRefresh,
   children,
@@ -50,6 +51,7 @@ export function AppSidebar({
   path: string
   search: string
   onSearch: (value: string) => void
+  onSubmitSearch: () => void
   refreshing: boolean
   onRefresh: () => void
   children: ReactNode
@@ -139,15 +141,23 @@ export function AppSidebar({
               </SidebarMenuItem>
             </SidebarMenu>
             <CollapsibleContent className="flex min-h-0 flex-col group-data-[collapsible=icon]:hidden">
-              <div className="px-1 pt-2 pb-3">
+              <form
+                role="search"
+                className="px-1 pt-2 pb-3"
+                onSubmit={(event) => {
+                  event.preventDefault()
+                  onSubmitSearch()
+                }}
+              >
                 <SidebarInput
                   type="search"
+                  enterKeyHint="search"
                   aria-label={t("searchPlaces")}
                   placeholder={t("searchPlaceholder")}
                   value={search}
                   onChange={(event) => onSearch(event.target.value)}
                 />
-              </div>
+              </form>
               <div className="min-h-0 overflow-y-auto overscroll-contain">
                 {children}
               </div>
