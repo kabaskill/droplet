@@ -108,7 +108,8 @@ def verify(engine):
             )
             result = client.get("/api/water/places", headers=headers)
             assert any(
-                r["regionId"] == munich["id"] and r["isDefault"] for r in result.json()
+                r["regionId"] == munich["id"] and r["isDefault"] and r["name"] == munich["name"]
+                and r["district"] == munich["district"] for r in result.json()
             )
             assert "no-store" in result.headers["Cache-Control"]
             token.return_value = {"subject": "checkpoint5-test-b"}

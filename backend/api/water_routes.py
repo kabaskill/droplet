@@ -22,11 +22,18 @@ class SavedLocation(BaseModel):
     isDefault: bool
 
 
+class SavedLocationSummary(SavedLocation):
+    name: str | None = None
+    municipality: str | None = None
+    district: str | None = None
+    state: str | None = None
+
+
 class Removal(BaseModel):
     status: str
 
 
-@water_router.get("/places", response_model=list[SavedLocation])
+@water_router.get("/places", response_model=list[SavedLocationSummary], response_model_exclude_none=True)
 def places(user: CurrentUser):
     with session_scope() as session:
         return list_places(session, user["subject"])

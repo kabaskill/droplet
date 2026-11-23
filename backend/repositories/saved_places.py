@@ -6,6 +6,14 @@ from backend.models.water import SavedPlace
 
 
 def list_places(session, subject):
+    if session.get_bind().dialect.name == "postgresql":
+        return session.execute(text("""
+            SELECT s.region_id AS "regionId", s.is_default AS "isDefault",
+                   p.name, p.municipality, p.district, p.state
+            FROM saved_places s LEFT JOIN discovery_locations p ON p.id = s.region_id
+            WHERE s.user_subject = :subject
+            ORDER BY p.name, p.district, s.region_id
+        """), {"subject": subject}).mappings().all()
     rows = session.scalars(select(SavedPlace).where(SavedPlace.user_subject == subject))
     return [{"regionId": row.region_id, "isDefault": row.is_default} for row in rows]
 

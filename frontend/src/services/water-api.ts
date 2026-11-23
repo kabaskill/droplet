@@ -8,7 +8,14 @@ export type Evidence = {
   revised: boolean
   revisionId: string
 }
-export type SavedPlace = { regionId: string; isDefault: boolean }
+export type SavedPlace = {
+  regionId: string
+  isDefault: boolean
+  name?: string
+  municipality?: string
+  district?: string
+  state?: string
+}
 
 export class WaterApiError extends Error {
   readonly status: number
