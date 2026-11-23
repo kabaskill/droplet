@@ -1,5 +1,5 @@
 import { useI18n } from "@/i18n/use-i18n"
-import { LanguagePicker } from "@/i18n/LanguagePicker"
+import { DisplayPreferences } from "@/i18n/DisplayPreferences"
 import { Navigate } from "@tanstack/react-router"
 import {
   DropletIcon,
@@ -23,7 +23,7 @@ export function LoginPage() {
   }
 
   return (
-    <main className="flex min-h-svh bg-[linear-gradient(180deg,oklch(0.985_0.002_197.1),oklch(0.953_0.01_165.6))] p-4 text-foreground dark:bg-background">
+    <main className="flex min-h-svh bg-[linear-gradient(180deg,oklch(0.985_0.002_197.1),oklch(0.953_0.01_165.6))] p-4 text-foreground dark:bg-background dark:bg-none">
       <section className="mx-auto flex w-full max-w-md flex-col justify-center gap-6">
         <div className="flex items-center gap-3">
           <span className="flex size-10 items-center justify-center rounded-md bg-primary text-primary-foreground shadow-sm">
@@ -34,7 +34,7 @@ export function LoginPage() {
           </div>
         </div>
 
-        <LanguagePicker />
+        <DisplayPreferences />
         <div className="rounded-md border bg-card p-5 shadow-sm">
           <div className="mb-5 flex items-start gap-3">
             <span className="mt-0.5 flex size-8 items-center justify-center rounded-md bg-accent text-primary">

@@ -76,6 +76,8 @@ export const en = {
     "MW is the historical mean; MNW and MHW are mean low/high-water references over the published reference period. These are not safety or navigation limits.",
   gaugeLocation: "{station} · {river}",
 
+  switchToDark: "Switch to dark theme",
+  switchToLight: "Switch to light theme",
   language: "Language",
   unavailable: "Unavailable",
   retry: "Retry",
@@ -286,6 +288,8 @@ export const de: Record<MessageKey, string> = {
     "MW ist der historische Mittelwert; MNW und MHW sind mittlere Niedrig- bzw. Hochwasserstände des veröffentlichten Bezugszeitraums. Sie sind keine Sicherheits- oder Schifffahrtsgrenzen.",
   gaugeLocation: "{station} · {river}",
 
+  switchToDark: "Dunkles Design aktivieren",
+  switchToLight: "Helles Design aktivieren",
   language: "Sprache",
   unavailable: "Nicht verfügbar",
   retry: "Erneut versuchen",

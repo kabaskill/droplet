@@ -11,8 +11,8 @@ type ThemeProviderProps = {
 }
 
 type ThemeProviderState = {
-  theme: Theme
-  setTheme: (theme: Theme) => void
+  resolvedTheme: ResolvedTheme
+  toggleTheme: () => void
 }
 
 const COLOR_SCHEME_QUERY = "(prefers-color-scheme: dark)"
@@ -36,6 +36,18 @@ function getSystemTheme(): ResolvedTheme {
   }
 
   return "light"
+}
+
+function subscribeToSystemTheme(notify: () => void) {
+  const query = window.matchMedia(COLOR_SCHEME_QUERY)
+  query.addEventListener("change", notify)
+  return () => query.removeEventListener("change", notify)
+}
+
+export function useTheme() {
+  const context = React.useContext(ThemeProviderContext)
+  if (!context) throw new Error("useTheme requires ThemeProvider")
+  return context
 }
 
 function disableTransitionsTemporarily() {
@@ -78,65 +90,47 @@ function isEditableTarget(target: EventTarget | null) {
 
 export function ThemeProvider({
   children,
-  defaultTheme = "light",
+  defaultTheme = "system",
   storageKey = "theme",
   disableTransitionOnChange = true,
   ...props
 }: ThemeProviderProps) {
   const [theme, setThemeState] = React.useState<Theme>(() => {
-    const storedTheme = localStorage.getItem(storageKey)
-    if (isTheme(storedTheme)) {
-      return storedTheme
+    try {
+      const stored = localStorage.getItem(storageKey)
+      return isTheme(stored) ? stored : defaultTheme
+    } catch {
+      return defaultTheme
     }
-
-    return defaultTheme
   })
 
-  const setTheme = (nextTheme: Theme) => {
-    localStorage.setItem(storageKey, nextTheme)
-    setThemeState(nextTheme)
-  }
+  const systemTheme = React.useSyncExternalStore(
+    subscribeToSystemTheme,
+    getSystemTheme
+  )
+  const resolvedTheme = theme === "system" ? systemTheme : theme
 
-  const themeRef = React.useRef(theme)
-
-  React.useEffect(() => {
-    themeRef.current = theme
-  }, [theme])
-
-  React.useEffect(() => {
-    const applyTheme = (nextTheme: Theme) => {
-      const root = document.documentElement
-      const resolvedTheme =
-        nextTheme === "system" ? getSystemTheme() : nextTheme
-      const restoreTransitions = disableTransitionOnChange
-        ? disableTransitionsTemporarily()
-        : null
-
-      root.classList.remove("light", "dark")
-      root.classList.add(resolvedTheme)
-
-      if (restoreTransitions) {
-        restoreTransitions()
-      }
+  const toggleTheme = React.useCallback(() => {
+    const target = resolvedTheme === "dark" ? "light" : "dark"
+    const next = target === systemTheme ? "system" : target
+    setThemeState(next)
+    try {
+      if (next === "system") localStorage.removeItem(storageKey)
+      else localStorage.setItem(storageKey, next)
+    } catch {
+      // Restricted storage still permits a theme change for this session.
     }
+  }, [resolvedTheme, systemTheme, storageKey])
 
-    applyTheme(theme)
-
-    if (theme !== "system") {
-      return undefined
-    }
-
-    const mediaQuery = window.matchMedia(COLOR_SCHEME_QUERY)
-    const handleChange = () => {
-      applyTheme("system")
-    }
-
-    mediaQuery.addEventListener("change", handleChange)
-
-    return () => {
-      mediaQuery.removeEventListener("change", handleChange)
-    }
-  }, [disableTransitionOnChange, theme])
+  React.useLayoutEffect(() => {
+    const root = document.documentElement
+    const restore = disableTransitionOnChange
+      ? disableTransitionsTemporarily()
+      : null
+    root.classList.remove("light", "dark")
+    root.classList.add(resolvedTheme)
+    restore?.()
+  }, [disableTransitionOnChange, resolvedTheme])
 
   React.useEffect(() => {
     const handleKeyDown = (event: KeyboardEvent) => {
@@ -156,18 +150,7 @@ export function ThemeProvider({
         return
       }
 
-      const currentTheme = themeRef.current
-      const nextTheme =
-        currentTheme === "dark"
-          ? "light"
-          : currentTheme === "light"
-            ? "dark"
-            : getSystemTheme() === "dark"
-              ? "light"
-              : "dark"
-
-      setThemeState(nextTheme)
-      localStorage.setItem(storageKey, nextTheme)
+      toggleTheme()
     }
 
     window.addEventListener("keydown", handleKeyDown)
@@ -175,7 +158,7 @@ export function ThemeProvider({
     return () => {
       window.removeEventListener("keydown", handleKeyDown)
     }
-  }, [storageKey])
+  }, [toggleTheme])
 
   React.useEffect(() => {
     const handleStorageChange = (event: StorageEvent) => {
@@ -203,8 +186,8 @@ export function ThemeProvider({
   }, [defaultTheme, storageKey])
 
   const value: ThemeProviderState = {
-    theme,
-    setTheme,
+    resolvedTheme,
+    toggleTheme,
   }
 
   return (

@@ -9,12 +9,12 @@ import { ThemeProvider } from "@/components/theme-provider.tsx"
 
 createRoot(document.getElementById("root")!).render(
   <StrictMode>
-    <AppErrorBoundary>
-      <ThemeProvider>
+    <ThemeProvider>
+      <AppErrorBoundary>
         <AppProviders>
           <App />
         </AppProviders>
-      </ThemeProvider>
-    </AppErrorBoundary>
+      </AppErrorBoundary>
+    </ThemeProvider>
   </StrictMode>
 )

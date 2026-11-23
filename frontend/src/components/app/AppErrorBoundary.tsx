@@ -3,14 +3,14 @@ import { Component, type ErrorInfo, type ReactNode } from "react"
 import { ProductIcon } from "@/components/app/ProductIcon"
 import { Button } from "@/components/ui/button"
 import { useI18n } from "@/i18n/use-i18n"
-import { LanguagePicker } from "@/i18n/LanguagePicker"
+import { DisplayPreferences } from "@/i18n/DisplayPreferences"
 
 export function ErrorScreen() {
   const { t } = useI18n()
   return (
     <main className="flex min-h-svh bg-muted/40 p-4 text-foreground">
       <section className="m-auto w-full max-w-md rounded-md border bg-card p-5 shadow-sm">
-        <LanguagePicker />
+        <DisplayPreferences />
         <div className="my-4 flex items-start gap-3" role="alert">
           <ProductIcon icon={Alert01Icon} />
           <div className="min-w-0">
