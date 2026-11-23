@@ -8,11 +8,8 @@ from typing import Any, Mapping
 from uuid import UUID
 
 import requests
-from requests.adapters import HTTPAdapter
-from urllib3.util.retry import Retry
 
 from backend.services import environmental_sources as sources
-from backend.services.water_catalog import TARGETS, configured_station
 
 LOGGER = logging.getLogger(__name__)
 MAX_STATION_DISTANCE_KM = 50
@@ -45,40 +42,6 @@ def observation_time(value: Any, now: datetime) -> datetime:
     if parsed > now + timedelta(minutes=5):
         raise ValueError("Observation timestamp is in the future")
     return parsed
-
-
-def select_station(stations: list, target: sources.RegionSourceTarget) -> dict:
-    candidates = []
-    wanted = sources._normalize_name(target.station)
-    for station in stations:
-        if not isinstance(station, dict) or not sources._station_water_matches(
-            station, target
-        ):
-            continue
-        try:
-            lat = finite_number(station.get("latitude"))
-            lon = finite_number(station.get("longitude"))
-            if not -90 <= lat <= 90 or not -180 <= lon <= 180:
-                continue
-            sources._find_water_level_series(station)
-        except SOURCE_ERRORS:
-            continue
-        distance = sources._distance_km(target.latitude, target.longitude, lat, lon)
-        if distance > MAX_STATION_DISTANCE_KM:
-            continue
-        names = [
-            sources._normalize_name(station.get(key))
-            for key in ("shortname", "longname")
-        ]
-        rank = (
-            0 if wanted in names else 1 if any(wanted in name for name in names) else 2
-        )
-        candidates.append((rank, distance, str(station.get("uuid", "")), station))
-    if not candidates:
-        raise sources.SourceFetchError(
-            "No water gauge within 50 km on the configured river"
-        )
-    return min(candidates, key=lambda item: item[:3])[3]
 
 
 def parse_water_station(
@@ -200,129 +163,3 @@ def parse_rainfall_product(
     if any(value is None for value in values):
         raise ValueError("Incomplete 24-hour rainfall window")
     return end - timedelta(hours=24), end, round(sum(values), 2)
-
-
-def fetch_measured_observations(
-    targets=None, timeout: float = 8, now: datetime | None = None, families=("water", "rainfall")
-) -> dict:
-    targets = TARGETS if targets is None else targets
-    now = now or datetime.now(UTC)
-    if not set(families) <= {"water", "rainfall"}:
-        raise ValueError("Unknown source family")
-    result: dict = {"water": [], "rainfall": [], "gauges": [], "discharge": [], "failures": {}}
-    with requests.Session() as http:
-        retry = Retry(total=2, backoff_factor=0.5, status_forcelist=(429, 502, 503, 504),
-                      allowed_methods={"GET"}, respect_retry_after_header=False)
-        http.mount("https://", HTTPAdapter(max_retries=retry))
-        stations = []
-        if "water" in families:
-            try:
-                stations = sources._get_json(
-                    http,
-                    sources.PEGELONLINE_URL,
-                    {
-                        "includeTimeseries": "true",
-                        "includeCurrentMeasurement": "true",
-                        "includeCharacteristicValues": "true",
-                        "prettyprint": "false",
-                    },
-                    timeout,
-                )
-                if not isinstance(stations, list):
-                    raise ValueError("Unexpected gauge payload")
-            except SOURCE_ERRORS as error:
-                LOGGER.warning("Measured water source unavailable: %s", error)
-                stations = []
-        rain_products: dict[str, tuple] = {}
-        if "rainfall" in families:
-            sources._DWD_STATION_CACHE.pop(sources.DWD_SOURCE_KIND_PRECIPITATION, None)
-        for region_id, target in targets.items():
-            failures = []
-            if "water" in families:
-                try:
-                    result["water"].append(
-                        parse_water_station(
-                            region_id, configured_station(stations, region_id, target), now
-                        )
-                    )
-                except SOURCE_ERRORS as error:
-                    LOGGER.warning(
-                        "Measured water unavailable for %s: %s", region_id, error
-                    )
-                    failures.append("water")
-                from backend.services.weather_expansion import nearby_gauges, parse_discharge
-                options = nearby_gauges(stations, region_id, target, now)
-                # The saved/default gauge remains available even if not among the nearest four.
-                primary = next((r for r in result["water"] if r["region_id"] == region_id), None)
-                if primary and primary["station_id"] not in {option[1] for option in options}:
-                    original = next(s for s in stations if s.get("uuid") == primary["station_id"])
-                    options.append((0, primary["station_id"], primary, original))
-                for _, _, row, original in options:
-                    result["gauges"].append(row)
-                    try:
-                        result["discharge"].append(parse_discharge(region_id, original, now))
-                    except SOURCE_ERRORS:
-                        pass  # Q is optional and must not remove a valid W measurement.
-            if "rainfall" not in families:
-                if failures:
-                    result["failures"][region_id] = failures
-                continue
-            try:
-                candidates = sources._nearest_dwd_stations(
-                    http, sources.DWD_SOURCE_KIND_PRECIPITATION, target, timeout
-                )
-                rain = None
-                for station in candidates:
-                    if (
-                        sources._distance_km(
-                            target.latitude,
-                            target.longitude,
-                            station.latitude,
-                            station.longitude,
-                        )
-                        > MAX_STATION_DISTANCE_KM
-                    ):
-                        continue
-                    url = sources.DWD_PRECIPITATION_PRODUCT_URL.format(
-                        station_id=station.station_id
-                    )
-                    try:
-                        if station.station_id not in rain_products:
-                            raw_text = sources._fetch_dwd_product_text(
-                                http, url, "produkt_rr_stunde_", timeout
-                            )
-                            start, end, total = parse_rainfall_product(raw_text, station.station_id, now)
-                            original = [row for row in sources._read_dwd_rows(raw_text)
-                                        if row.get("STATIONS_ID", "").lstrip("0") == station.station_id.lstrip("0")
-                                        and (stamp := sources._parse_dwd_timestamp(row.get("MESS_DATUM"))) is not None
-                                        and start < stamp <= end]
-                            rain_products[station.station_id] = (start, end, total, original)
-                        start, end, total, original = rain_products[station.station_id]
-                        rain = dict(
-                            _evidence={"quality": "provisional", "flags": {"QN_8": sorted({row.get("QN_8", "") for row in original})},
-                                       "original": {"rows": original, "timezone": "UTC", "unit": "mm"}, "basis": "source_record"},
-                            region_id=region_id,
-                            station_id=station.station_id,
-                            station_name=station.name,
-                            latitude=station.latitude,
-                            longitude=station.longitude,
-                            total_mm=total,
-                            window_start=start,
-                            window_end=end,
-                            received_at=now,
-                            source_url=url,
-                        )
-                        break
-                    except SOURCE_ERRORS:
-                        continue
-                if rain is None:
-                    raise ValueError("No complete rainfall product within 50 km")
-                result["rainfall"].append(rain)
-            except SOURCE_ERRORS as error:
-                LOGGER.warning(
-                    "Measured rainfall unavailable for %s: %s", region_id, error
-                )
-                failures.append("rainfall")
-            if failures:
-                result["failures"][region_id] = failures
-    return result

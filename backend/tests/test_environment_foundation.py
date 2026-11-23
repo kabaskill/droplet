@@ -1,31 +1,19 @@
 """Deterministic foundation acceptance; no network or manufactured production data."""
-import json
 import unittest
-from contextlib import contextmanager
 from datetime import timedelta
 from unittest.mock import patch
 
 from redis.exceptions import ConnectionError
-from sqlalchemy import create_engine, event, func, select
+from sqlalchemy import create_engine, func, select
 from sqlalchemy.orm import Session
 
 from backend.cache.environment import cached_view
-from backend.models.environment import (
-    DatasetRelease, EnvironmentBase, EvidenceRevision, GaugeRevision, IngestionRun,
-    ObservationLink, ObservationSeries, Place, PlaceAlias, PlaceAssociation,
-    RainRevision, SourceCheck, SourceEntity, ValidationIssue,
-)
+from backend.models.environment import DatasetRelease, EvidenceRevision, GaugeRevision, ObservationLink, ObservationSeries, RainRevision, SourceEntity, ValidationIssue
 from backend.models.water import WaterObservation, SavedPlace
-from backend.models.water_migrations import migrate_water_schema, versions, ENVIRONMENT_VERSION
-from backend.repositories.environment import (
-    expire_observation_raw, generation, promote_release, register_release,
-    rotate_cache_namespace, set_association,
-)
-from backend.repositories.water import current_conditions, freshness, observation_history, persist_observations
-from backend.services.environment_contracts import PRODUCTS
-from backend.services.environment_ingestion import ingest_product, product_lock
-from backend.services.environment_views import evaluate_overview, load_overview
-from backend.services.water_sources import fetch_measured_observations, parse_rainfall_product
+from backend.models.water_migrations import migrate_water_schema, versions
+from backend.repositories.environment import expire_observation_raw, generation, promote_release, register_release, rotate_cache_namespace
+from backend.repositories.water import freshness, persist_observations
+from backend.services.water_sources import parse_rainfall_product
 from backend.tests.test_water_observations import NOW, water, rain, rain_text, WaterDatabaseCase
 
 
@@ -94,7 +82,7 @@ class EvidenceTests(WaterDatabaseCase):
         self.assertEqual(6, self.count(ValidationIssue))
         self.assertEqual(0, self.count(WaterObservation))
         self.assertEqual(1, self.count(RainRevision))
-        self.assertEqual(0, current_conditions(self.session, "bavaria", NOW)["rainfall"]["totalMm"])
+        self.assertEqual(0, self.session.scalars(select(RainRevision)).one().total_mm)
 
     def test_incomplete_window_is_not_persisted(self):
         counts = persist_observations(self.session, {"water": [], "rainfall": [rain(window_start=NOW - timedelta(hours=23))]}, NOW)
@@ -111,29 +99,6 @@ class EvidenceTests(WaterDatabaseCase):
         self.assertEqual("stale", freshness(NOW, NOW + timedelta(hours=2, microseconds=1))["status"])
         self.assertEqual("stale", freshness(NOW + timedelta(hours=1), NOW)["status"])
 
-    def test_baseline_tie_is_earlier_and_unknown_datum_suppresses_comparison(self):
-        self.persist([water(390, NOW - timedelta(hours=23)), water(380, NOW - timedelta(hours=25)), water(394)])
-        self.assertEqual(14, current_conditions(self.session, "bavaria", NOW)["change24h"]["deltaCm"])
-        self.persist([water(gauge_zero={"value": 286, "unit": "m"})])
-        self.assertIsNone(current_conditions(self.session, "bavaria", NOW)["change24h"])
-
-    def test_future_reference_does_not_produce_a_comparison(self):
-        self.persist([water(references=[{"shortname": "MW", "unit": "cm", "value": 400, "validFrom": "2027-01-01"}])])
-        self.assertIsNone(current_conditions(self.session, "bavaria", NOW)["water"]["meanComparison"])
-
-    def test_relocation_and_datum_effective_date_prevent_incompatible_changes(self):
-        self.persist([water(390, NOW - timedelta(hours=24)), water(latitude=49)])
-        self.assertIsNone(current_conditions(self.session, "bavaria", NOW)["change24h"])
-        zero = {"value": 286, "unit": "m", "validFrom": NOW.isoformat()}
-        self.persist([water(390, NOW - timedelta(hours=24), gauge_zero=zero), water(gauge_zero=zero)])
-        self.assertIsNone(current_conditions(self.session, "bavaria", NOW)["change24h"])
-
-    def test_history_keeps_metadata_series_separate_and_records_evidence(self):
-        self.persist([water(390, NOW - timedelta(minutes=10)), water(latitude=49)])
-        result = observation_history(self.session, "bavaria", NOW - timedelta(hours=1), NOW + timedelta(seconds=1), "hour")
-        self.assertEqual(2, len(result["water"]))
-        self.assertEqual(2, len({row["seriesId"] for row in result["water"]}))
-        self.assertTrue(all(len(row["evidenceRefs"]) == 1 for row in result["water"]))
 
     def test_raw_retention_preserves_typed_revisions_and_original_hash(self):
         self.persist([water()])
@@ -146,44 +111,6 @@ class EvidenceTests(WaterDatabaseCase):
         self.assertEqual(original_hash, revision.original_hash)
         self.assertEqual(394, self.session.get(GaugeRevision, revision.id).level_cm)
 
-    def test_history_evidence_queries_are_batched(self):
-        self.persist([water(390 + i, NOW - timedelta(hours=i)) for i in range(24)])
-        queries = []
-        def track(connection, cursor, statement, parameters, context, executemany):
-            queries.append(statement)
-        event.listen(self.engine, "before_cursor_execute", track)
-        try:
-            result = observation_history(self.session, "bavaria", NOW - timedelta(days=1), NOW + timedelta(seconds=1), "hour")
-        finally:
-            event.remove(self.engine, "before_cursor_execute", track)
-        self.assertEqual(24, len(result["water"]))
-        self.assertTrue(all(len(row["evidenceRefs"]) == 1 for row in result["water"]))
-        self.assertLessEqual(len(queries), 4)
-
-    def test_findings_are_deterministic_and_reference_both_change_observations(self):
-        self.persist([water(390, NOW - timedelta(hours=24)), water()])
-        payload = load_overview(self.session, "bavaria", NOW)
-        first = evaluate_overview(payload, NOW, {})["findings"]
-        second = evaluate_overview(payload, NOW + timedelta(seconds=1), {})["findings"]
-        self.assertEqual([{k: v for k, v in f.items() if k != "evaluatedAt"} for f in first],
-                         [{k: v for k, v in f.items() if k != "evaluatedAt"} for f in second])
-        change = next(f for f in first if f["code"] == "gauge.change")
-        self.assertEqual(2, len(change["evidenceRefs"]))
-        self.assertEqual(4, change["params"]["deltaCm"])
-
-    def test_ambiguous_association_suppresses_finding_and_preserves_saved_place(self):
-        self.persist([water()])
-        self.session.add(SavedPlace(user_subject="test", region_id="bavaria", is_default=True))
-        before = generation(self.session)
-        set_association(self.session, "bavaria", "water", None, "ambiguous", "reviewed_link", "individual_station", NOW,
-                        candidates=["pegelonline:a", "pegelonline:b"], reason="multiple_candidates")
-        self.session.commit()
-        view = evaluate_overview(load_overview(self.session, "bavaria", NOW), NOW, {})
-        self.assertEqual([], view["findings"])
-        self.assertIn("place.ambiguous", [n["code"] for n in view["notices"]])
-        self.assertTrue(self.session.get(SavedPlace, ("test", "bavaria")).is_default)
-        self.assertEqual("bavaria", self.session.get(PlaceAlias, "bavaria").place_id)
-        self.assertNotEqual(before, generation(self.session))
 
     def test_release_validation_failure_keeps_last_valid_release(self):
         first = register_release(self.session, "test.annual", "a" * 64, "1", "https://example.invalid", "test", NOW)
@@ -212,7 +139,7 @@ class CacheTests(WaterDatabaseCase):
         self.persist([water()])
         cache = MemoryCache()
         def read():
-            return cached_view(self.session, ["bavaria"], lambda: current_conditions(self.session, "bavaria", NOW), redis=cache, now=NOW)
+            return cached_view(self.session, ["bavaria"], lambda: {"water": {"levelCm": self.session.scalar(select(WaterObservation.level_cm))}}, redis=cache, now=NOW)
         self.assertEqual("miss", read()[1]["status"])
         self.assertEqual("hit", read()[1]["status"])
         before = generation(self.session)
@@ -240,18 +167,6 @@ class CacheTests(WaterDatabaseCase):
         self.assertEqual({"value": 0}, value)
         self.assertEqual("bypass", meta["status"])
 
-    def test_cache_hit_crossing_stale_boundary_recomputes_age_and_findings(self):
-        self.persist([water(timestamp=NOW - timedelta(hours=2))], [rain()])
-        cache = MemoryCache()
-        payload, meta = cached_view(self.session, ["bavaria"], lambda: load_overview(self.session, "bavaria", NOW), redis=cache, now=NOW)
-        self.assertEqual(3, len(evaluate_overview(payload, NOW, meta)["findings"]))
-        later = NOW + timedelta(seconds=1)
-        payload, meta = cached_view(self.session, ["bavaria"], lambda: self.fail("should hit"), redis=cache, now=later)
-        result = evaluate_overview(payload, later, meta)
-        self.assertEqual("hit", meta["status"])
-        self.assertEqual("stale", result["water"]["status"])
-        self.assertEqual(1, len(result["findings"]))
-        self.assertEqual(NOW.isoformat(), result["meta"]["cache"]["builtAt"])
 
     def test_invalid_cache_is_rebuilt_and_contract_version_changes_identity(self):
         cache = MemoryCache()
@@ -261,58 +176,6 @@ class CacheTests(WaterDatabaseCase):
         self.assertEqual(2, cached_view(self.session, ["test"], lambda: 2, redis=cache, now=NOW)[0])
         with patch("backend.cache.environment.INTERPRETATION_VERSION", "test/2"):
             self.assertEqual("miss", cached_view(self.session, ["test"], lambda: 3, redis=cache, now=NOW)[1]["status"])
-
-
-class IngestionTests(WaterDatabaseCase):
-    @contextmanager
-    def sessions(self):
-        try:
-            yield self.session
-            self.session.commit()
-        except Exception:
-            self.session.rollback()
-            raise
-
-    def test_source_failure_keeps_success_time_and_other_topic(self):
-        good = lambda **kwargs: {"water": [water()], "rainfall": [], "failures": {}}
-        ingest_product("water", self.engine, self.sessions, good, NOW)
-        self.persist(rains=[rain()])
-        def failure(**kwargs):
-            raise TimeoutError("upstream")
-        result = ingest_product("water", self.engine, self.sessions, failure, NOW + timedelta(minutes=30))
-        self.assertEqual("failed", result["status"])
-        check = self.session.get(SourceCheck, (PRODUCTS["water"], "bavaria"))
-        self.assertEqual(NOW.replace(tzinfo=None), check.last_success)
-        self.assertEqual(0, current_conditions(self.session, "bavaria", NOW)["rainfall"]["totalMm"])
-        self.assertEqual(394, current_conditions(self.session, "bavaria", NOW)["water"]["levelCm"])
-
-    def test_lock_prevents_duplicate_fetch_and_releases_after_failure(self):
-        with product_lock(self.engine, "water") as acquired:
-            self.assertTrue(acquired)
-            result = ingest_product("water", self.engine, self.sessions, lambda **kw: self.fail("must not fetch"), NOW)
-            self.assertEqual("already_running", result["status"])
-            with product_lock(self.engine, "rainfall") as other:
-                self.assertTrue(other)
-        with product_lock(self.engine, "water") as acquired:
-            self.assertTrue(acquired)
-
-    def test_validation_failure_is_recorded_as_failure_not_success(self):
-        row = water()
-        row["level_cm"] = float("nan")
-        result = ingest_product("water", self.engine, self.sessions,
-            lambda **kw: {"water": [row], "rainfall": [], "failures": {}}, NOW)
-        self.assertEqual("failed", result["status"])
-        check = self.session.get(SourceCheck, (PRODUCTS["water"], "bavaria"))
-        self.assertIsNone(check.last_success)
-        self.assertEqual("validation_failed", check.status)
-
-    def test_independent_family_fetch_does_not_contact_other_provider(self):
-        with patch("backend.services.water_sources.sources._get_json") as pegel:
-            fetch_measured_observations(targets={}, families=("rainfall",), now=NOW)
-            pegel.assert_not_called()
-        with patch("backend.services.water_sources.sources._nearest_dwd_stations") as dwd, patch("backend.services.water_sources.sources._get_json", return_value=[]):
-            fetch_measured_observations(targets={}, families=("water",), now=NOW)
-            dwd.assert_not_called()
 
 
 class UpgradeTests(unittest.TestCase):

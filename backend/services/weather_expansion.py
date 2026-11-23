@@ -1,26 +1,9 @@
 """Bounded, observed PEGELONLINE Q and DWD TT_TU adapters. No model fallback."""
 from datetime import timedelta
 
-import requests
-from requests.adapters import HTTPAdapter
-from urllib3.util.retry import Retry
 
 from backend.services import environmental_sources as sources
-from backend.services.water_catalog import TARGETS
-from backend.services.water_sources import SOURCE_ERRORS, finite_number, observation_time, parse_water_station, select_station
-
-
-def nearby_gauges(stations, region_id, target, now):
-    candidates = []
-    for station in stations:
-        try:
-            select_station([station], target)  # UUID, same river, coordinates and <=50 km
-            row = parse_water_station(region_id, station, now)
-            distance = sources._distance_km(target.latitude, target.longitude, row['latitude'], row['longitude'])
-            candidates.append((distance, row['station_id'], row, station))
-        except SOURCE_ERRORS:
-            continue
-    return sorted(candidates, key=lambda item: item[:2])[:4]
+from backend.services.water_sources import finite_number, observation_time, parse_water_station
 
 
 def parse_discharge(region_id, station, now):
@@ -76,34 +59,3 @@ def parse_temperature(raw_text, station, region_id, now):
     if not rows:
         raise ValueError('temperature_unavailable')
     return rows
-
-
-def fetch_temperature(*, families=('temperature',), now, targets=None, timeout=8):
-    targets = TARGETS if targets is None else targets
-    batch = {'water': [], 'rainfall': [], 'temperature': [], 'failures': {}}
-    with requests.Session() as http:
-        http.mount('https://', HTTPAdapter(max_retries=Retry(total=2, backoff_factor=.5,
-            status_forcelist=(429, 502, 503, 504), allowed_methods={'GET'}, respect_retry_after_header=False)))
-        # Refresh catalogue daily with this job, rather than retaining process-lifetime metadata.
-        sources._DWD_STATION_CACHE.pop(sources.DWD_SOURCE_KIND_TEMPERATURE, None)
-        products = {}
-        for region_id, target in targets.items():
-            try:
-                selected = None
-                for station in sources._nearest_dwd_stations(http, sources.DWD_SOURCE_KIND_TEMPERATURE, target, timeout, limit=4):
-                    if sources._distance_km(target.latitude, target.longitude, station.latitude, station.longitude) > 50:
-                        continue
-                    try:
-                        if station.station_id not in products:
-                            products[station.station_id] = sources._fetch_dwd_product_text(http,
-                                sources.DWD_TEMPERATURE_PRODUCT_URL.format(station_id=station.station_id), 'produkt_tu_stunde_', timeout)
-                        selected = parse_temperature(products[station.station_id], station, region_id, now)
-                        break
-                    except SOURCE_ERRORS:
-                        continue
-                if not selected:
-                    raise ValueError('temperature_unavailable')
-                batch['temperature'].extend(selected)
-            except SOURCE_ERRORS:
-                batch['failures'][region_id] = ['temperature']
-    return batch

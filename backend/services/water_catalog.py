@@ -23,12 +23,3 @@ GAUGE_IDS = {
 TARGETS = dict(REGION_SOURCE_TARGETS)
 TARGETS["berlin"] = replace(TARGETS["berlin"], station="BERLIN-MÜHLENDAMM UP", water="SOW")
 TARGETS["schleswig-holstein"] = replace(TARGETS["schleswig-holstein"], station="KIEL-HOLTENAU", water="OSTSEE")
-
-
-def configured_station(stations, region_id, target):
-    from backend.services.water_sources import select_station
-    station_id = GAUGE_IDS.get(region_id)
-    candidates = [station for station in stations if station.get("uuid") == station_id]
-    if not candidates:
-        raise ValueError("No verified gauge available for this place")
-    return select_station(candidates, target)
