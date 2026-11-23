@@ -22,6 +22,7 @@ DDL = [
         id text PRIMARY KEY, name text NOT NULL, source text NOT NULL, river text,
         geom geometry(Point,4326) NOT NULL, products jsonb NOT NULL,
         checked_at timestamptz NOT NULL, active boolean NOT NULL DEFAULT true)""",
+    "ALTER TABLE discovery_stations ADD COLUMN IF NOT EXISTS metadata jsonb NOT NULL DEFAULT '{}'::jsonb",
     "CREATE TABLE IF NOT EXISTS discovery_weather_checks (id text PRIMARY KEY, attempted_at timestamptz NOT NULL, status text NOT NULL)",
     "CREATE INDEX IF NOT EXISTS discovery_stations_distance ON discovery_stations USING gist((geom::geography))",
 ]

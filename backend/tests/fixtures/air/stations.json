@@ -1,0 +1,83 @@
+{
+  "request": {
+    "use": "airquality",
+    "recent": false,
+    "index": "id",
+    "lang": "en"
+  },
+  "indices": [
+    "station id",
+    "station code",
+    "station name",
+    "station city",
+    "station synonym",
+    "station active from",
+    "station active to",
+    "station longitude",
+    "station latitude",
+    "network id",
+    "station setting id",
+    "station type id",
+    "network code",
+    "network name",
+    "station setting name",
+    "station setting short name",
+    "station type name",
+    "station street",
+    "station street nr",
+    "station zip code"
+  ],
+  "data": {
+    "21": [
+      "21",
+      "DEBB021",
+      "Potsdam-Zentrum",
+      "Potsdam",
+      "PDBA",
+      "2009-04-15",
+      null,
+      "13.0602",
+      "52.4014",
+      "4",
+      "1",
+      "1",
+      "BB",
+      "Brandenburg",
+      "urban area",
+      "urban",
+      "background",
+      "Am Bassinplatz",
+      "",
+      "14467"
+    ],
+    "866": [
+      "866",
+      "DEMV017",
+      "Göhlen",
+      "Göhlen",
+      "",
+      "2023-06-14",
+      null,
+      "11.3733",
+      "53.3074",
+      "8",
+      "3",
+      "1",
+      "MV",
+      "Mecklenburg-West Pomerania",
+      "rural area",
+      "rural",
+      "background",
+      "Hauptstraße",
+      "1a",
+      "19288"
+    ]
+  },
+  "count": 493,
+  "meta": {
+    "source": "Source: Umweltbundesamt (German Federal Environment Agency), https://www.umweltbundesamt.de/daten/luft/luftdaten. All times are indicated in the time zone valid at the measurement time (CET or CEST).",
+    "cachedAt": "2026-11-08T21:03:11+01:00",
+    "uri": "/api/air-data/v4/stations/json?use=airquality",
+    "lang": "en"
+  }
+}

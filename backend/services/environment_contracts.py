@@ -5,11 +5,12 @@ import math
 from datetime import UTC, datetime, timedelta
 
 API_VERSION = "environment/1"
-VIEW_VERSION = "water-weather/3"
+VIEW_VERSION = "city-air/4"
 INTERPRETATION_VERSION = "measured-findings/2"
 NORMALIZATION_VERSION = "measured/2"
-PRODUCTS = {"water": "pegelonline.w", "rainfall": "dwd.hourly_precipitation", "temperature": "dwd.hourly_temperature"}
+PRODUCTS = {"water": "pegelonline.w", "rainfall": "dwd.hourly_precipitation", "temperature": "dwd.hourly_temperature", "air": "uba.airquality.v4"}
 POLICIES = {
+    "air": {"freshnessHours": 3, "checkSeconds": 3600, "retentionDays": 395},
     "water": {"freshnessHours": 2, "checkSeconds": 1800, "retentionDays": 395},
     "rainfall": {"freshnessHours": 36, "checkSeconds": 86400, "retentionDays": 395},
     "temperature": {"freshnessHours": 36, "checkSeconds": 86400, "retentionDays": 395},

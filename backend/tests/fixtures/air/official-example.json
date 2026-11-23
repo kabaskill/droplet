@@ -1,0 +1,13 @@
+{
+  "fixtureNotice": "Documentation example, not a live observation. UBA API v4 OpenAPI airquality/json example, retrieved 2026-11-08. Never import into the running application.",
+  "source": "https://luftdaten.umweltbundesamt.de/modules/custom/w21_uba_air_data_api_v4/assets/uba_api_v4.yml",
+  "data": {
+    "866": {
+      "2025-09-01 08:00:00": [
+        "2025-09-01 09:00:00", 1, 0,
+        [3, 46, 0, "0.767"], [5, 7, 0, "0.350"],
+        [1, 20, 0, "1.000"], [9, 3, 0, "0.6"]
+      ]
+    }
+  }
+}
