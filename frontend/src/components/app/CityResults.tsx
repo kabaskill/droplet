@@ -73,10 +73,10 @@ export function CityResults({
             key={place.id}
             data-place-row=""
             data-selected={place.id === selected}
-            className="flex items-center gap-1 rounded-md border-l-[3px] border-transparent pr-1 data-[selected=true]:border-l-primary data-[selected=true]:bg-sidebar-accent"
+            className="flex items-center gap-1 rounded-md border-l-[3px] border-transparent pr-1 focus-within:bg-sidebar-accent hover:bg-sidebar-accent data-[selected=true]:border-l-primary data-[selected=true]:bg-sidebar-accent"
           >
             <button
-              className="min-w-0 flex-1 rounded-md px-2 py-3 text-left hover:bg-accent focus-visible:outline-ring"
+              className="min-w-0 flex-1 rounded-md px-2 py-3 text-left focus-visible:outline-ring"
               aria-pressed={place.id === selected}
               onClick={() => select(place.id)}
             >

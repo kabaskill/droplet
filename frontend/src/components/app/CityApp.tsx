@@ -158,7 +158,20 @@ function CityWorkspace() {
           auth.status === "loading" ||
           (auth.status === "authenticated" && !places.data)
         }
-        change={(action) => {
+        change={async (action) => {
+          // An implicit selection follows the saved default. Capture the current
+          // city (or the empty map) before an edit can change that default.
+          if (path === "/" && selection === undefined) {
+            await navigate({
+              to: "/",
+              search: (old: Record<string, unknown>) => ({
+                ...old,
+                place: selected ?? "",
+              }),
+              replace: true,
+              resetScroll: false,
+            })
+          }
           if (auth.status !== "authenticated") {
             requestLogin({
               savePlace: {
@@ -167,22 +180,6 @@ function CityWorkspace() {
               },
             })
             return
-          }
-          // Keep the current overview open when clearing an implicit default.
-          if (
-            path === "/" &&
-            !selection &&
-            cityId === place.id &&
-            (action === "remove" || action === "unpin")
-          ) {
-            void navigate({
-              to: "/",
-              search: (old: Record<string, unknown>) => ({
-                ...old,
-                place: place.id,
-              }),
-              replace: true,
-            })
           }
           save.mutate({
             id: place.id,
