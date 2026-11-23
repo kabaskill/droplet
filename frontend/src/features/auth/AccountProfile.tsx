@@ -19,7 +19,27 @@ const autocomplete = {
   email: "email",
 }
 
-export function AccountProfile({ subject }: { subject: string }) {
+export function AccountProfile({
+  subject,
+  securityUrl,
+}: {
+  subject: string
+  securityUrl: string
+}) {
+  const { t } = useI18n()
+  return (
+    <>
+      <ProfileForm subject={subject} />
+      <Button asChild variant="outline" className="mt-5" size="lg">
+        <a href={securityUrl} target="_blank" rel="noopener noreferrer">
+          {t("securitySettings")}
+        </a>
+      </Button>
+    </>
+  )
+}
+
+function ProfileForm({ subject }: { subject: string }) {
   const { t } = useI18n()
   const client = useQueryClient()
   const [draft, setDraft] = useState<ProfileValues>({})

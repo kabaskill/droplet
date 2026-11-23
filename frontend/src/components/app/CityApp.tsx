@@ -302,6 +302,7 @@ function Account({
               <AccountProfile
                 key={auth.user.subject}
                 subject={auth.user.subject}
+                securityUrl={accountSecurityUrl(auth.config)}
               />
             ) : (
               <>
@@ -310,19 +311,8 @@ function Account({
               </>
             )}
             <div className="mt-6 flex flex-wrap items-center gap-3 border-t pt-4">
-              {auth.mode === "keycloak" && (
-                <Button asChild variant="outline" size="lg">
-                  <a
-                    href={accountSecurityUrl(auth.config)}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                  >
-                    {t("securitySettings")}
-                  </a>
-                </Button>
-              )}
               <Button
-                variant="ghost"
+                variant="destructive"
                 size="lg"
                 onClick={() => void auth.logout()}
               >
