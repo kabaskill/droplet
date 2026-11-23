@@ -1,0 +1,150 @@
+"""Opt-in PostGIS contracts and transactional writes on a disposable test database."""
+
+import os
+import unittest
+from contextlib import contextmanager
+from datetime import UTC, datetime, timedelta
+from unittest.mock import patch
+from uuid import uuid4
+
+from fastapi.testclient import TestClient
+from sqlalchemy import create_engine, text
+from sqlalchemy.orm import Session
+
+from backend.api.app import create_app
+from backend.platform.adapters import Batch, Sample, Station
+from backend.platform.storage import record_window, store_catalog, store_samples
+from backend.platform.sync import run_source
+
+DATABASE = os.getenv("DROPLET_TEST_DATABASE_URL")
+DAY = datetime(2026, 10, 16, tzinfo=UTC)
+HOUR = timedelta(hours=1)
+
+
+@unittest.skipUnless(DATABASE, "Set DROPLET_TEST_DATABASE_URL for PostGIS integration tests")
+class PlatformPostGISTests(unittest.TestCase):
+    def setUp(self):
+        engine = create_engine(DATABASE)
+        if not engine.url.database.endswith(("_test", "_empty", "_upgrade", "_restore")):
+            raise ValueError("Use an isolated Droplet test database")
+        self.engine = engine
+        self.addCleanup(engine.dispose)
+        connection = engine.connect()
+        self.addCleanup(connection.close)
+        transaction = connection.begin()
+        self.addCleanup(transaction.rollback)
+
+        @contextmanager
+        def sessions():
+            with Session(connection, join_transaction_mode="create_savepoint") as session:
+                yield session
+                session.commit()
+
+        self.sessions = sessions
+        self.enterContext(patch("backend.api.platform_routes.session_scope", sessions))
+        self.client = self.enterContext(TestClient(create_app()))
+        provider_id = "fixture-" + uuid4().hex
+        self.station = "dwd:" + provider_id
+        self.dataset = "dwd.hourly_precipitation"
+        with sessions() as session:
+            store_catalog(session, "dwd", [
+                Station(provider_id, "Station fixture", 52.52, 13.405, {self.dataset: ("precipitation",)})
+            ], DAY)
+
+    def sample(self, end, value, quality="provisional"):
+        return Sample("precipitation", end - HOUR, end, value, "hourly", quality, "https://example.test/data")
+
+    def test_idempotency_revision_and_complete_rainfall_totals(self):
+        points = [self.sample(DAY + i * HOUR, 0) for i in range(1, 25)]
+        with self.sessions() as session:
+            store_samples(session, self.station, self.dataset, points)
+            store_samples(session, self.station, self.dataset, points)
+            store_samples(session, self.station, self.dataset, [self.sample(DAY + HOUR, 4, "validated")])
+            store_samples(session, self.station, self.dataset, [self.sample(DAY + HOUR, 8, "provisional")])
+            record_window(session, self.station, self.dataset, DAY, DAY + 24 * HOUR, "observed", 24)
+            self.assertEqual(1, session.scalar(text("""
+                SELECT count(*) FROM observation_revisions r JOIN observations o ON o.id=r.observation_id
+                WHERE o.station_id=:station
+            """), {"station": self.station}))
+
+        params = dict(station=self.station, metric="precipitation", resolution="hourly",
+                      start=DAY.isoformat(), end=(DAY + 24 * HOUR).isoformat())
+        response = self.client.get("/api/v1/trends", params=params)
+        self.assertEqual(200, response.status_code, response.text)
+        self.assertEqual(4, response.json()["buckets"][0]["total"])
+        self.assertEqual(24, response.json()["buckets"][0]["samples"])
+        response = self.client.get("/api/v1/trends", params=params | {"end": (DAY + 23 * HOUR).isoformat()})
+        self.assertIsNone(response.json()["buckets"][0]["total"])
+        response = self.client.get("/api/v1/coverage", params=params)
+        self.assertEqual(24, response.json()["series"][0]["observations"])
+        self.assertEqual("observed", response.json()["windows"][0]["status"])
+
+        first = self.client.get("/api/v1/observations", params=params | {"limit": 1}).json()
+        self.assertEqual(0, first["items"][0]["value"])
+        second = self.client.get("/api/v1/observations", params=params | {
+            "limit": 1, "cursor": first["next_cursor"]
+        }).json()
+        self.assertNotEqual(first["items"][0]["id"], second["items"][0]["id"])
+
+        stations = self.client.get("/api/v1/stations", params={
+            "latitude": 52.52, "longitude": 13.405, "radius_km": 0.001,
+            "source": "dwd", "metric": "precipitation",
+        }).json()["items"]
+        self.assertIn(self.station, {item["id"] for item in stations})
+
+    def test_failed_window_does_not_commit_a_checkpoint(self):
+        with self.sessions() as session:
+            record_window(session, self.station, self.dataset, DAY, DAY + HOUR, "failed",
+                          detail="provider timeout", backfill=True)
+            checkpoint = session.execute(text("""
+                SELECT succeeded_at,attempts FROM synchronization_windows WHERE station_id=:station
+            """), {"station": self.station}).one()
+            self.assertEqual((None, 1), checkpoint)
+            store_samples(session, self.station, self.dataset, [self.sample(DAY + HOUR, 0)])
+            record_window(session, self.station, self.dataset, DAY, DAY + HOUR, "observed", 1,
+                          backfill=True)
+        with self.sessions() as session:
+            checkpoint = session.execute(text("""
+                SELECT succeeded_at,attempts FROM synchronization_windows WHERE station_id=:station
+            """), {"station": self.station}).one()
+            self.assertIsNotNone(checkpoint.succeeded_at)
+            self.assertEqual(2, checkpoint.attempts)
+
+    def test_resuming_backfill_skips_committed_stations(self):
+        dataset = "dwd.hourly_temperature"
+        prefix = uuid4().hex
+        attempts = []
+
+        class Provider:
+            id = "dwd"
+            grouped = False
+            batch_size = timedelta(days=400)
+            lookback = timedelta(days=3650)
+            overlap = timedelta(days=7)
+            publication_delay = timedelta(0)
+            failing = True
+
+            def stations(self, _client, _now):
+                return [Station(prefix + name, name, 52.5, 13.4, {dataset: ("temperature",)})
+                        for name in ("first", "second")]
+
+            def fetch(self, _client, _dataset, stations, _start, end):
+                station, = stations
+                attempts.append(station.name)
+                if self.failing and station.name == "second":
+                    raise ValueError("simulated station failure")
+                return Batch({station.provider_id: [
+                    Sample("temperature", end, end, 0, "hourly", "provisional", "https://example.test")
+                ]})
+
+        with patch.dict("backend.platform.sync.ADAPTERS", {"dwd": Provider}), patch(
+            "backend.platform.sync.session_scope", self.sessions
+        ), patch("backend.models.database.engine", self.engine):
+            first = run_source("dwd", years=1, until=DAY)
+            self.assertEqual(("partial", 1, 1), (first["status"], first["rows"], first["failed"]))
+            Provider.failing = False
+            second = run_source("dwd", years=1, until=DAY)
+            self.assertEqual(("succeeded", 1), (second["status"], second["rows"]))
+            third = run_source("dwd", years=1, until=DAY)
+            self.assertEqual({"source": "dwd", "status": "succeeded"}, third)
+        self.assertEqual(["first", "second", "second"], attempts)

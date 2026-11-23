@@ -3,33 +3,20 @@ from collections.abc import Generator
 from contextlib import contextmanager
 
 from sqlalchemy import create_engine
-from sqlalchemy.orm import DeclarativeBase, Session, scoped_session, sessionmaker
+from sqlalchemy.orm import DeclarativeBase, Session, sessionmaker
 
 
 class Base(DeclarativeBase):
     pass
 
 
+DATABASE_URL = os.getenv("DATABASE_URL", "sqlite:////tmp/droplet.db")
 engine = create_engine(
-    os.getenv("DATABASE_URL", "sqlite:////tmp/droplet.db"),
+    DATABASE_URL,
     pool_pre_ping=True,
+    connect_args={"options": "-c timezone=UTC"} if DATABASE_URL.startswith("postgresql") else {},
 )
-SessionLocal = scoped_session(
-    sessionmaker(autocommit=False, autoflush=False, bind=engine)
-)
-
-
-def init_database() -> None:
-    from backend.models import entities
-
-    _ = entities
-    Base.metadata.create_all(bind=engine)
-
-    from backend.models.water_migrations import migrate_water_schema
-
-    migrate_water_schema(engine)
-    from backend.models.geography import migrate_geography
-    migrate_geography(engine)
+SessionLocal = sessionmaker(autoflush=False, bind=engine)
 
 
 @contextmanager

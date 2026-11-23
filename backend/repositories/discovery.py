@@ -3,15 +3,8 @@
 from datetime import UTC, datetime
 from sqlalchemy import text
 from backend.services.place_import import normalize
-from backend.repositories.water import iso, freshness
-from backend.repositories.environment import revision_metadata
-from backend.repositories.weather_expansion import latest_points
-from backend.models.environment import (
-    GaugeRevision,
-    RainRevision,
-    TemperatureRevision,
-    DischargeRevision,
-)
+from backend.repositories.water import freshness
+from backend.platform.discovery import readings_for_stations
 
 LOCATION_FIELDS = 'id,name,aliases,municipality,district,state,ags,population,ST_X(geom) AS longitude,ST_Y(geom) AS latitude,release_id AS "releaseId",active'
 
@@ -49,42 +42,6 @@ def location(session, place_id):
     return dict(r) if r else None
 
 
-def observed_readings(session):
-    result = {}
-    for kind, model, product in [
-        ("water", GaugeRevision, "pegelonline.w"),
-        ("rainfall", RainRevision, "dwd.hourly_precipitation"),
-        ("temperature", TemperatureRevision, "dwd.hourly_temperature"),
-        ("discharge", DischargeRevision, "pegelonline.q"),
-    ]:
-        for point, revision, series in latest_points(session, model, product):
-            stamp = point.window_end if kind == "rainfall" else point.observed_at
-            value = getattr(
-                point,
-                {
-                    "water": "level_cm",
-                    "rainfall": "total_mm",
-                    "temperature": "temperature_c",
-                    "discharge": "discharge_m3_s",
-                }[kind],
-            )
-            result.setdefault(series.entity_id, {})[kind] = dict(
-                value=value,
-                observedAt=iso(stamp),
-                windowStart=iso(point.window_start) if kind == "rainfall" else None,
-                unit={
-                    "water": "cm",
-                    "discharge": "m³/s",
-                    "rainfall": "mm",
-                    "temperature": "°C",
-                }[kind],
-                sourceUrl=revision.source_url,
-                evidence=revision_metadata(revision),
-                condition=point.condition if kind == "water" else None,
-            )
-    return result
-
-
 def evaluate_stations(stations, now=None):
     now = now or datetime.now(UTC)
     for station in stations:
@@ -93,28 +50,30 @@ def evaluate_stations(stations, now=None):
                 freshness(
                     datetime.fromisoformat(reading["observedAt"]),
                     now,
-                    2 if kind in ("water", "discharge") else 36,
+                    2 if kind in ("water", "discharge") else 3 if kind == "air" else 36,
                 )
             )
+            for pollutant in reading.get("pollutants", {}).values():
+                pollutant.update(freshness(datetime.fromisoformat(pollutant["observedAt"]), now, 3))
     return stations
 
 
-def station_rows(session, place_id=None):
+def station_rows(session, place_id=None, station_id=None):
     if place_id:
-        sql = """SELECT s.id,s.name,s.source,s.river,s.products,ST_X(s.geom) AS longitude,ST_Y(s.geom) AS latitude,
+        sql = """SELECT s.id,s.name,s.source,s.river,s.products,s.metadata,ST_X(s.geom) AS longitude,ST_Y(s.geom) AS latitude,
             ST_Distance(s.geom::geography,p.geom::geography)/1000 AS "distanceKm",
             CASE WHEN a.geom IS NULL THEN NULL ELSE ST_Covers(a.geom,s.geom) END AS "inArea"
             FROM discovery_stations s CROSS JOIN discovery_locations p LEFT JOIN discovery_areas a ON a.id=p.ags
             WHERE p.id=:id AND s.active AND ST_DWithin(s.geom::geography,p.geom::geography,150000)
             ORDER BY s.geom::geography <-> p.geom::geography,s.id LIMIT 2500"""
     else:
-        sql = """SELECT id,name,source,river,products,ST_X(geom) AS longitude,ST_Y(geom) AS latitude,
+        sql = """SELECT id,name,source,river,products,metadata,ST_X(geom) AS longitude,ST_Y(geom) AS latitude,
             NULL AS "distanceKm",NULL AS "inArea" FROM discovery_stations WHERE active ORDER BY id LIMIT 2500"""
-    readings = observed_readings(session)
-    return [
-        dict(r, readings=readings.get(r["id"], {}))
-        for r in session.execute(text(sql), {"id": place_id}).mappings()
-    ]
+    if station_id and not place_id:
+        sql = sql.replace("WHERE active ORDER BY", "WHERE active AND id=:station_id ORDER BY")
+    records = session.execute(text(sql), {"id": place_id, "station_id": station_id}).mappings().all()
+    readings = readings_for_stations(session, [record["id"] for record in records])
+    return [dict(record, readings=readings.get(record["id"], {})) for record in records]
 
 
 def rank_stations(stations, topic):
@@ -152,6 +111,8 @@ def rank_stations(stations, topic):
                 else 1
             ),
             0 if s["inArea"] else 1,
+            0 if topic != "air" or s["distanceKm"] <= 50 else 1,
+            0 if topic != "air" or s.get("metadata", {}).get("stationType") == "background" else 1,
             s["distanceKm"],
             s["id"],
         )
@@ -161,6 +122,23 @@ def rank_stations(stations, topic):
         "radiusKm": radius,
         "stations": relevant[:30],
         "highlightedId": next((s["id"] for s in relevant if usable(s)), None),
-        "matchingVersion": "nearby/1",
+        "matchingVersion": "nearby/2",
         "representative": False,
     }
+
+
+
+def summarize_topics(stations, topics):
+    """Expose nearby readings by topic, preserving the station behind each reading."""
+    by_id, summaries = {}, {}
+    for topic in topics:
+        ranked = rank_stations(stations, topic)
+        candidates = ranked["stations"]
+        for station in candidates:
+            by_id.setdefault(station["id"], station)
+        summaries[topic] = {
+            "radiusKm": ranked["radiusKm"],
+            "stationIds": [station["id"] for station in candidates],
+            "primaryId": next((station["id"] for station in candidates if topic in station["readings"]), None),
+        }
+    return {"stations": list(by_id.values()), "topics": summaries, "representative": False}

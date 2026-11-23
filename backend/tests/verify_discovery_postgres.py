@@ -8,7 +8,7 @@ import tempfile
 from pathlib import Path
 from contextlib import contextmanager
 from unittest.mock import patch
-from flask import Flask
+from fastapi.testclient import TestClient
 from sqlalchemy import create_engine, text
 from sqlalchemy.orm import Session
 from backend.models.geography import migrate_geography
@@ -81,10 +81,7 @@ def verify(engine):
         )
 
     # Exercise the real protected saved-place routes with isolated mocked identities.
-    from backend.api.water_routes import water_bp
-
-    app = Flask(__name__)
-    app.register_blueprint(water_bp, url_prefix="/api/water")
+    from backend.api.app import create_app
     connection = engine.connect()
     transaction = connection.begin()
 
@@ -98,10 +95,10 @@ def verify(engine):
         with patch("backend.api.water_routes.session_scope", test_session), patch.dict(
             os.environ, {"AUTH_MODE": "keycloak"}
         ), patch(
-            "backend.auth.decorators.validate_access_token",
+            "backend.auth.dependencies.validate_access_token",
             return_value={"subject": "checkpoint5-test-a"},
         ) as token:
-            client = app.test_client()
+            client = TestClient(create_app())
             path = "/api/water/places/" + munich["id"]
             headers = {"Authorization": "Bearer test"}
             assert client.put(path, json={"isDefault": True}).status_code == 401
@@ -111,11 +108,11 @@ def verify(engine):
             )
             result = client.get("/api/water/places", headers=headers)
             assert any(
-                r["regionId"] == munich["id"] and r["isDefault"] for r in result.json
+                r["regionId"] == munich["id"] and r["isDefault"] for r in result.json()
             )
             assert "no-store" in result.headers["Cache-Control"]
             token.return_value = {"subject": "checkpoint5-test-b"}
-            assert client.get("/api/water/places", headers=headers).json == []
+            assert client.get("/api/water/places", headers=headers).json() == []
             assert (
                 client.put(
                     "/api/water/places/invalid", json={}, headers=headers

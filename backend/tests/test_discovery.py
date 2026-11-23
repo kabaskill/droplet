@@ -2,7 +2,7 @@
 
 import unittest
 from datetime import UTC, datetime
-from backend.repositories.discovery import evaluate_stations, rank_stations
+from backend.repositories.discovery import evaluate_stations, rank_stations, summarize_topics
 from backend.services.place_import import normalize
 
 
@@ -85,21 +85,35 @@ class DiscoveryTests(unittest.TestCase):
         )
 
 
+    def test_overview_keeps_each_measurement_tied_to_a_station(self):
+        gauge = station("gauge", 8, current=False, value=0)
+        gauge["products"].append("discharge")
+        gauge["readings"]["discharge"] = {"value": 12, "status": "stale"}
+        air = {"id": "air", "distanceKm": 4, "inArea": False, "river": None,
+               "products": ["air"], "readings": {"air": {"value": 1, "status": "current"}}}
+        overview = summarize_topics([gauge, air], ("water", "discharge", "air", "temperature"))
+        self.assertFalse(overview["representative"])
+        self.assertEqual(["gauge", "air"], [row["id"] for row in overview["stations"]])
+        self.assertEqual(0, overview["stations"][0]["readings"]["water"]["value"])
+        self.assertEqual("gauge", overview["topics"]["water"]["primaryId"])
+        self.assertEqual("gauge", overview["topics"]["discharge"]["primaryId"])
+        self.assertEqual("air", overview["topics"]["air"]["primaryId"])
+        self.assertIsNone(overview["topics"]["temperature"]["primaryId"])
+
+
 class DiscoveryDeliveryTests(unittest.TestCase):
     def test_tiles_missing_and_range_delivery(self):
         import os
         import tempfile
         from pathlib import Path
         from unittest.mock import patch
-        from flask import Flask
-        from backend.api.discovery_routes import bp
+        from fastapi.testclient import TestClient
+        from backend.api.app import create_app
 
-        app = Flask(__name__)
-        app.register_blueprint(bp, url_prefix="/api/discovery")
+        client = TestClient(create_app())
         with tempfile.TemporaryDirectory() as directory:
             path = Path(directory) / "test.pmtiles"
             with patch.dict(os.environ, {"GERMANY_PMTILES_PATH": str(path)}):
-                client = app.test_client()
                 self.assertEqual(
                     client.get("/api/discovery/basemap.pmtiles").status_code, 503
                 )
@@ -108,7 +122,7 @@ class DiscoveryDeliveryTests(unittest.TestCase):
                     "/api/discovery/basemap.pmtiles", headers={"Range": "bytes=0-6"}
                 )
                 self.assertEqual(response.status_code, 206)
-                self.assertEqual(response.data, b"PMTiles")
+                self.assertEqual(response.content, b"PMTiles")
                 response.close()
 
     def test_broker_failure_does_not_fail_discovery(self):

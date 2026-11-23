@@ -1,119 +1,91 @@
-from pathlib import Path
+import json
 import os
-from flask import Blueprint, jsonify, request, send_file
+from pathlib import Path
+from fastapi import APIRouter
+from fastapi.responses import FileResponse
+from backend.api.errors import fail
+from backend.platform.discovery import air_history as read_air_history, air_source_status
 from sqlalchemy import text
 from backend.models.database import session_scope
-from backend.cache.environment import cached_view
 from backend.repositories.discovery import (
     search_places,
     location,
     station_rows,
     evaluate_stations,
     rank_stations,
+    summarize_topics,
 )
 
-bp = Blueprint("discovery", __name__)
-TOPICS = {"water", "discharge", "rainfall", "temperature"}
+discovery_router = APIRouter(prefix="/api/discovery", tags=["Place discovery"])
+TOPICS = ("water", "discharge", "rainfall", "temperature", "air")
 
 
-@bp.get("/search")
-def search():
-    query = request.args.get("q", "")
+@discovery_router.get("/search")
+def search(q: str = ""):
+    query = q
     if len(query) > 100:
-        return jsonify(code="invalid_query"), 400
+        fail(400, "invalid_query")
     with session_scope() as session:
-        data, cache = cached_view(
-            session,
-            ["metadata", "search", query],
-            lambda: search_places(session, query),
-        )
-    return jsonify(places=data, meta={"cache": cache})
+        data = search_places(session, query)
+    return dict(places=data, meta={"cache": "bypass"})
 
 
-@bp.get("/locations/<place_id>")
-def place(place_id):
-    topic = request.args.get("topic", "water")
-    if topic not in TOPICS:
-        return jsonify(code="invalid_topic"), 400
+@discovery_router.get("/locations/{place_id}")
+def place(place_id: str, topic: str = "water", metadata: str = ""):
+    if topic != "all" and topic not in TOPICS:
+        fail(400, "invalid_topic")
     with session_scope() as session:
         p = location(session, place_id)
         if not p:
-            return jsonify(code="unknown_place"), 404
-        if request.args.get("metadata") == "1":
-            return jsonify(place=p)
-        from backend.services.discovery_ingestion import enqueue_weather
-
-        enqueue_weather(session, place_id)
-        rows, cache = cached_view(
-            session, ["nearby", place_id], lambda: station_rows(session, place_id)
-        )
-        area, _ = cached_view(
-            session,
-            ["metadata", "boundary", p["ags"]],
-            lambda: session.scalar(
-                text(
-                    "SELECT ST_AsGeoJSON(ST_SimplifyPreserveTopology(a.geom,0.0002)) FROM discovery_areas a WHERE a.id=:ags"
-                ),
-                {"ags": p["ags"]},
-            ),
-        )
-    import json
-
-    return jsonify(
+            fail(404, "unknown_place")
+        if metadata == "1":
+            return dict(place=p)
+        stations = evaluate_stations(station_rows(session, place_id))
+        source_status = air_source_status(session) if topic in {"air", "all"} else None
+        area = session.scalar(text("""
+            SELECT ST_AsGeoJSON(ST_SimplifyPreserveTopology(geom,0.0002))
+            FROM discovery_areas WHERE id=:ags
+        """), {"ags": p["ags"]})
+    data = summarize_topics(stations, TOPICS) if topic == "all" else rank_stations(stations, topic)
+    return dict(
         place=p,
         boundary=json.loads(area) if area else None,
-        **rank_stations(evaluate_stations(rows), topic),
-        meta={"cache": cache}
+        **data,
+        meta={"cache": "bypass", "source": source_status}
     )
 
 
-@bp.get("/stations")
-def stations():
-    topic = request.args.get("topic", "water")
-    if topic not in TOPICS:
-        return jsonify(code="invalid_topic"), 400
-    with session_scope() as session:
-        rows, cache = cached_view(
-            session, ["station-map"], lambda: station_rows(session)
-        )
-    return jsonify(
-        stations=[s for s in evaluate_stations(rows) if topic in s["products"]],
-        meta={"cache": cache},
-    )
-
-
-@bp.get("/stations/<station_id>")
-def station(station_id):
+@discovery_router.get("/stations/{station_id}")
+def station(station_id: str):
     with session_scope() as session:
         if not session.scalar(
             text("SELECT 1 FROM discovery_stations WHERE id=:id AND active"),
             {"id": station_id},
         ):
-            return jsonify(code="unknown_station"), 404
-        from backend.services.discovery_ingestion import enqueue_station
-
-        enqueue_station(station_id)
-        rows, cache = cached_view(
-            session, ["station-map"], lambda: station_rows(session)
-        )
+            fail(404, "unknown_station")
+        rows = station_rows(session, station_id=station_id)
     row = next((s for s in evaluate_stations(rows) if s["id"] == station_id), None)
-    return jsonify(station=row, meta={"cache": cache})
+    return dict(station=row, meta={"cache": "bypass"})
 
 
-@bp.get("/basemap.pmtiles")
+@discovery_router.get("/stations/{station_id}/air-history")
+def air_history(station_id: str):
+    if not station_id.startswith("uba:"):
+        fail(404, "unknown_station")
+    with session_scope() as session:
+        if not session.scalar(text("SELECT 1 FROM discovery_stations WHERE id=:id AND source='uba'"), {"id": station_id}):
+            fail(404, "unknown_station")
+        rows = read_air_history(session, station_id)
+    return dict(points=rows, meta={"cache": "bypass"})
+
+
+@discovery_router.get("/basemap.pmtiles")
 def basemap():
     path = Path(
         os.getenv("GERMANY_PMTILES_PATH", ".local-data/checkpoint-5/germany.pmtiles")
     ).resolve()
     if not path.is_file():
-        return jsonify(code="basemap_unavailable"), 503
-    return send_file(
-        path, conditional=True, mimetype="application/vnd.pmtiles", max_age=86400
+        fail(503, "basemap_unavailable")
+    return FileResponse(
+        path, media_type="application/vnd.pmtiles", headers={"Cache-Control": "public, max-age=86400"}
     )
-
-
-@bp.after_request
-def headers(response):
-    if not request.path.endswith(".pmtiles"):
-        response.headers["Cache-Control"] = "no-store"
-    return response
