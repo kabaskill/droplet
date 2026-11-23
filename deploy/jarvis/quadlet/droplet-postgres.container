@@ -4,7 +4,7 @@ Requires=projects-network.service
 After=projects-network.service
 
 [Container]
-Image=docker.io/library/postgres:16-alpine
+Image=docker.io/postgis/postgis:16-3.5-alpine
 ContainerName=droplet-postgres
 Pull=never
 Network=projects.network

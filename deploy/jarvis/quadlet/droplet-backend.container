@@ -1,5 +1,5 @@
 [Unit]
-Description=Droplet Flask API
+Description=Droplet FastAPI
 Requires=projects-network.service droplet-postgres.service droplet-redis.service
 After=projects-network.service droplet-postgres.service droplet-redis.service
 
@@ -9,10 +9,17 @@ ContainerName=droplet-backend
 Pull=never
 Network=projects.network
 EnvironmentFile=%h/services/config/droplet/backend.env
+Volume=%h/services/data/droplet/maps:/app/maps:ro,Z
+Environment=GERMANY_PMTILES_PATH=/app/maps/germany.pmtiles
 NoNewPrivileges=true
 ReadOnly=true
 Tmpfs=/tmp:rw,nodev,nosuid,size=64m
 LogDriver=journald
+HealthCmd=python -c "import urllib.request; urllib.request.urlopen('http://127.0.0.1:5000/readyz', timeout=5)"
+HealthInterval=30s
+HealthRetries=3
+HealthStartPeriod=20s
+HealthTimeout=10s
 
 [Service]
 Restart=on-failure
