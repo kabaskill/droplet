@@ -1,8 +1,12 @@
+export const socialProviders = ["google", "github"] as const
+export type SocialProvider = (typeof socialProviders)[number]
+
 export type AuthMode = "demo" | "keycloak"
 
 export type AuthConfig = {
   authMode: AuthMode
   clientId: string
+  providers: SocialProvider[]
   realm: string
   url: string
 }
@@ -12,6 +16,7 @@ const apiBaseUrl = import.meta.env.VITE_API_BASE_URL ?? "/api"
 export const fallbackAuthConfig: AuthConfig = {
   authMode: normalizeAuthMode(import.meta.env.VITE_AUTH_MODE),
   clientId: import.meta.env.VITE_KEYCLOAK_CLIENT_ID ?? "droplet-frontend",
+  providers: [],
   realm: import.meta.env.VITE_KEYCLOAK_REALM ?? "droplet",
   url: import.meta.env.VITE_KEYCLOAK_URL ?? "http://localhost:8080",
 }
@@ -40,6 +45,10 @@ function normalizeAuthConfig(payload: unknown): AuthConfig {
   return {
     authMode: normalizeAuthMode(config.authMode),
     clientId: stringValue(config.clientId, fallbackAuthConfig.clientId),
+    providers: socialProviders.filter(
+      (provider) =>
+        Array.isArray(config.providers) && config.providers.includes(provider)
+    ),
     realm: stringValue(config.realm, fallbackAuthConfig.realm),
     url: stringValue(config.url, fallbackAuthConfig.url),
   }

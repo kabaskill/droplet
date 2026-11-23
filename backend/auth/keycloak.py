@@ -19,9 +19,11 @@ def auth_mode() -> str:
     return mode
 
 
-def auth_config() -> dict[str, str]:
+def auth_config() -> dict[str, str | list[str]]:
+    enabled = {alias.strip() for alias in os.getenv("KEYCLOAK_SOCIAL_PROVIDERS", "").split(",")}
     return {
         "authMode": auth_mode(),
+        "providers": [name for name in ("google", "github") if name in enabled],
         "clientId": os.getenv("KEYCLOAK_CLIENT_ID", "droplet-frontend"),
         "realm": os.getenv("KEYCLOAK_REALM", "droplet"),
         "url": public_keycloak_url(),
