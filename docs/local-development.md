@@ -49,3 +49,5 @@ Source response excerpts are normalized and checked before publication. Source U
 Set `DROPLET_TEST_DATABASE_URL` to an isolated PostGIS database with Alembic at head to include transactional integration tests. For a migration rehearsal restore a representative PostgreSQL dump into a separate local database and apply Alembic there. Compare saved places and source evidence counts against the baseline. The runbook describes rollback and preservation of new writes.
 
 The November 20, 2026 rehearsal restored the measured-data backup with 2,578 observations, 45,858 localities and an existing saved place. It exercised a resumed backfill, isolated Keycloak accounts and the station details on desktop and mobile. A one-year rainfall trend for DWD station 03379 had a median response time of 48 ms across 20 sequential local requests after sample ingestion. This measurement covers the rehearsal database and one station.
+
+See [Droplet sign-in](sign-in.md) to rebuild the login theme or enable Google and GitHub locally.

@@ -22,3 +22,7 @@ This is an operator procedure for a separately authorized deployment. Rehearse w
 1. Stop the new scheduler, worker and writers. Take a fresh backup of the PostGIS database and back up any new account data before switching. Record the saved-place differences and any new measurement coverage.
 2. Restore the old image tags, service definitions and gateway routing. Use the frozen original volume for a direct rollback, or restore the pre-cutover backup into a clean PostgreSQL 16 volume if needed. Verify old API behavior and account access before reopening writes.
 3. Keep the new database backup for recovery of saved-place changes and normalized observations written after cutover. Reconcile those separately before a later migration. Legacy tables are retained by design. A destructive Alembic downgrade is unnecessary.
+
+## Keycloak login theme and providers
+
+Build or load the image tagged `localhost/droplet-keycloak:v2` before starting the Keycloak Quadlet. Select the Droplet login theme on the existing realm and configure each registered provider using [Droplet sign-in](../../docs/sign-in.md).
