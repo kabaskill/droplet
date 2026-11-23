@@ -6,8 +6,7 @@ import {
   placeContext,
   type Location,
 } from "@/services/discovery-api"
-import { PinIcon, StarIcon } from "@hugeicons/core-free-icons"
-import { ProductIcon } from "./ProductIcon"
+import type { RenderPlaceActions } from "./PlaceActions"
 import type { SavedPlace } from "@/services/water-api"
 
 export function citySearchOptions(query: string) {
@@ -27,10 +26,12 @@ export function CityResults({
   select,
   saved,
   selected,
+  renderActions,
 }: {
   search: string
   select: (id: string) => void
   saved: SavedPlace[]
+  renderActions: RenderPlaceActions
   selected: string | null
 }) {
   const { t } = useI18n()
@@ -45,14 +46,15 @@ export function CityResults({
   })
   const searching = search.trim().length >= 2
   const waiting = searching && query.trim() !== search.trim()
-  const byId = new Map(saved.map((place) => [place.regionId, place]))
   const rows = searching
     ? waiting
       ? []
       : (result.data?.places ?? [])
-    : saved
-        .filter((place) => place.name && place.regionId.startsWith("bkg:"))
-        .map((place) => ({ ...place, id: place.regionId }))
+    : saved.flatMap((place) =>
+        place.name && place.regionId.startsWith("bkg:")
+          ? [{ ...place, id: place.regionId, name: place.name }]
+          : []
+      )
   return (
     <section aria-label={t("cityResults")} aria-live="polite">
       {searching && <h3 className="p-2.5 text-xs">{t("cityResults")}</h3>}
@@ -65,52 +67,29 @@ export function CityResults({
           rows.length === 0 && <p>{t("noMatches")}</p>
         ))}
       {rows.map((place) => {
-        const favorite = byId.get(place.id)
         const context = placeContext(place)
         return (
-          <button
-            className="flex w-full items-center gap-2 rounded-md border-l-[3px] border-transparent px-2.5 py-3 text-left hover:bg-accent aria-pressed:border-l-primary aria-pressed:bg-sidebar-accent"
+          <div
             key={place.id}
-            aria-pressed={place.id === selected}
-            onClick={() => select(place.id)}
+            data-selected={place.id === selected}
+            className="flex items-center gap-1 rounded-md border-l-[3px] border-transparent pr-1 data-[selected=true]:border-l-primary data-[selected=true]:bg-sidebar-accent"
           >
-            <span className="min-w-0 flex-1">
+            <button
+              className="min-w-0 flex-1 rounded-md px-2 py-3 text-left hover:bg-accent focus-visible:outline-ring"
+              aria-pressed={place.id === selected}
+              onClick={() => select(place.id)}
+            >
               <strong className="block">{place.name}</strong>
               {context && (
                 <span className="block text-xs text-muted-foreground">
                   {context}
                 </span>
               )}
-            </span>
-            {favorite && (
-              <span
-                role="img"
-                aria-label={t("savedMarker")}
-                title={t("savedMarker")}
-                className="text-primary"
-              >
-                <ProductIcon icon={StarIcon} size={16} />
-              </span>
-            )}
-            {favorite?.isDefault && (
-              <span
-                role="img"
-                aria-label={t("defaultPlace")}
-                title={t("defaultPlace")}
-                className="text-primary"
-              >
-                <ProductIcon icon={PinIcon} size={16} />
-              </span>
-            )}
-          </button>
+            </button>
+            {renderActions(place, "sidebar")}
+          </div>
         )
       })}
-      {rows.length > 0 && (
-        <p className="text-[10px] leading-[1.6] [&_a]:underline">
-          © <a href="https://www.bkg.bund.de">BKG</a> 2026 · GN250 ·{" "}
-          <a href="https://www.govdata.de/dl-de/by-2-0">dl-de/by-2-0</a>
-        </p>
-      )}
     </section>
   )
 }

@@ -21,6 +21,7 @@ import {
   WATER_VIEW_VERSION,
   type SavedPlace,
 } from "@/services/water-api"
+import { PlaceActions, type RenderPlaceActions } from "./PlaceActions"
 import { SavedPlaces } from "./SavedPlaces"
 import { AppSidebar } from "@/components/app/AppSidebar"
 import {
@@ -142,6 +143,52 @@ function CityWorkspace() {
       search: { place: "" },
     })
   }
+  const savedById = new Map(saved.map((place) => [place.regionId, place]))
+  const renderActions: RenderPlaceActions = (place, surface) => {
+    const favorite = savedById.get(place.id)
+    return (
+      <PlaceActions
+        key={place.id}
+        name={place.name}
+        surface={surface}
+        saved={!!favorite}
+        pinned={!!favorite?.isDefault}
+        busy={
+          save.isPending ||
+          auth.status === "loading" ||
+          (auth.status === "authenticated" && !places.data)
+        }
+        change={(action) => {
+          if (auth.status !== "authenticated") {
+            requestLogin({ savePlace: place.id })
+            return
+          }
+          // Keep the current overview open when clearing an implicit default.
+          if (
+            path === "/" &&
+            !selection &&
+            cityId === place.id &&
+            (action === "remove" || action === "unpin")
+          ) {
+            void navigate({
+              to: "/",
+              search: (old: Record<string, unknown>) => ({
+                ...old,
+                place: place.id,
+              }),
+              replace: true,
+            })
+          }
+          save.mutate({
+            id: place.id,
+            remove: action === "remove",
+            isDefault:
+              action === "pin" ? true : action === "unpin" ? false : undefined,
+          })
+        }}
+      />
+    )
+  }
   return (
     <>
       <SignInDialog dialog={dialog} intent={loginIntent} />
@@ -170,12 +217,8 @@ function CityWorkspace() {
           select={select}
           selected={cityId}
           saved={saved}
+          renderActions={renderActions}
         />
-        {search.trim().length < 2 && (
-          <p className="p-3 text-xs text-muted-foreground">
-            {t("citySearchHint")}
-          </p>
-        )}
       </AppSidebar>
       <SidebarInset className="h-full min-h-0 min-w-0 overflow-hidden">
         <div className="flex h-12 shrink-0 items-center gap-2.5 border-b px-3 text-sm md:hidden">
@@ -229,22 +272,7 @@ function CityWorkspace() {
             <DiscoveryMap
               selected={cityId}
               close={clear}
-              isSaved={saved.some((p) => p.regionId === cityId)}
-              isDefault={saved.some(
-                (p) => p.regionId === cityId && p.isDefault
-              )}
-              makeDefault={() => {
-                if (cityId) save.mutate({ id: cityId, isDefault: true })
-              }}
-              save={() => {
-                if (auth.status !== "authenticated")
-                  requestLogin({ savePlace: cityId ?? undefined })
-                else if (cityId)
-                  save.mutate({
-                    id: cityId,
-                    remove: saved.some((p) => p.regionId === cityId),
-                  })
-              }}
+              renderActions={renderActions}
             />
           </div>
         )}

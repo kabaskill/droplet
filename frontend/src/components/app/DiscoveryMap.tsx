@@ -6,19 +6,15 @@ import { useQuery } from "@tanstack/react-query"
 import { useI18n } from "@/i18n/use-i18n"
 import { discoveryRequest, type Discovery } from "@/services/discovery-api"
 
+import type { RenderPlaceActions } from "./PlaceActions"
+
 export function DiscoveryMap({
   selected,
-  save,
-  isSaved,
-  isDefault,
-  makeDefault,
+  renderActions,
   close,
 }: {
   selected: string | null
-  save: () => void
-  isSaved: boolean
-  isDefault: boolean
-  makeDefault: () => void
+  renderActions: RenderPlaceActions
   close: () => void
 }) {
   const { t } = useI18n()
@@ -119,10 +115,7 @@ export function DiscoveryMap({
           setManual(null)
           close()
         }}
-        save={save}
-        isSaved={isSaved}
-        isDefault={isDefault}
-        makeDefault={makeDefault}
+        actions={city.data && renderActions(city.data.place, "overview")}
       />
     </div>
   )

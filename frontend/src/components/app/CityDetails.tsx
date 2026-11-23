@@ -1,5 +1,5 @@
 import { Button } from "@/components/ui/button"
-import { useEffect, useRef } from "react"
+import { useEffect, useRef, type ReactNode } from "react"
 import { useI18n } from "@/i18n/use-i18n"
 import type { UseQueryResult } from "@tanstack/react-query"
 import type { Discovery, NearbyStation } from "@/services/discovery-api"
@@ -12,10 +12,7 @@ export function CityDetails({
   select,
   dismiss,
   close,
-  save,
-  isSaved,
-  isDefault,
-  makeDefault,
+  actions,
 }: {
   selected: string | null
   city: UseQueryResult<Discovery, Error>
@@ -23,10 +20,7 @@ export function CityDetails({
   select: (id: string) => void
   dismiss: () => void
   close: () => void
-  save: () => void
-  isSaved: boolean
-  isDefault: boolean
-  makeDefault: () => void
+  actions: ReactNode
 }) {
   const { t } = useI18n()
   const detailRef = useRef<HTMLElement>(null)
@@ -52,17 +46,9 @@ export function CityDetails({
     >
       <header className="border-b border-border bg-card px-4 py-3.5 sm:px-5 sm:py-4">
         <div className="flex items-start justify-between gap-3">
-          <div>
-            <p className="mb-1 text-xs font-medium text-muted-foreground">
-              {t("cityOverview")}
-            </p>
-            <h2 className="text-2xl leading-tight font-semibold tracking-tight text-foreground md:text-3xl">
-              {place?.name ?? t("loadingPlaces")}
-            </h2>
-            {admin && (
-              <p className="mt-0.5 text-xs text-muted-foreground">{admin}</p>
-            )}
-          </div>
+          <p className="text-xs font-medium text-muted-foreground">
+            {t("cityOverview")}
+          </p>
           <Button
             variant="ghost"
             size="icon"
@@ -73,22 +59,14 @@ export function CityDetails({
             ×
           </Button>
         </div>
-        {place && (
-          <div className="mt-2 flex flex-wrap items-center gap-2">
-            <Button variant="outline" size="sm" onClick={save}>
-              {t(isSaved ? "savedPlace" : "savePlace")}
-            </Button>
-            {isSaved && (
-              <Button
-                variant="ghost"
-                size="sm"
-                disabled={isDefault}
-                onClick={makeDefault}
-              >
-                {t(isDefault ? "defaultPlace" : "makeDefault")}
-              </Button>
-            )}
-          </div>
+        <div className="flex items-center justify-between gap-2">
+          <h2 className="min-w-0 flex-1 text-2xl leading-tight font-semibold tracking-tight break-words text-foreground md:text-3xl">
+            {place?.name ?? t("loadingPlaces")}
+          </h2>
+          {actions}
+        </div>
+        {admin && (
+          <p className="mt-0.5 text-xs text-muted-foreground">{admin}</p>
         )}
       </header>
       <div className="space-y-4 p-4 sm:p-5">

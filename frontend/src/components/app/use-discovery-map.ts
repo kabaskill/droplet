@@ -37,6 +37,10 @@ export function useDiscoveryMap({
     try {
       m = new maplibregl.Map({
         container: container.current,
+        attributionControl: {
+          customAttribution:
+            '© <a href="https://www.bkg.bund.de">BKG</a> 2026 · GN250 · <a href="https://www.govdata.de/dl-de/by-2-0">dl-de/by-2-0</a>',
+        },
         center: [10.4, 51.1],
         zoom: 5.4,
         locale:

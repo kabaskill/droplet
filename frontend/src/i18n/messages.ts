@@ -110,8 +110,6 @@ export const en = {
   coverageAndSources: "About these measurements & sources",
   currentShort: "Current",
   closeStationDetails: "Close station details",
-  citySearchHint:
-    "Search for a city, town or village to explore nearby measurements.",
   legacyPlaces:
     "State-based places are no longer supported. Choose and save a city instead; no city has been assigned automatically.",
   stationSummary:
@@ -207,7 +205,14 @@ export const en = {
   mainNavigation: "Main navigation",
   places: "Places",
   savedPlaces: "Saved places",
-  savedMarker: "Saved place",
+  cancel: "Cancel",
+  saveNamed: "Save {place}",
+  unpinNamed: "Unpin {place} as your default place",
+  unpin: "Unpin",
+  unpinDescription: "{place} will stay in your saved places.",
+  removePinnedDescription:
+    "{place} will be removed from your saved places and cleared as your default.",
+  removeSavedDescription: "You can save {place} again from its overview.",
   removeSaved: "Remove",
   removeSavedNamed: "Remove {place} from saved places",
   setDefaultNamed: "Make {place} the default place",
@@ -234,8 +239,6 @@ export const en = {
   placeObservations: "{place} observations",
   closeDetails: "Close place details",
   waterUnavailable: "Water observations unavailable",
-  savedPlace: "★ Saved place",
-  savePlace: "☆ Save place",
   defaultPlace: "Default place",
   makeDefault: "Make default",
   aboutMeasurements: "About these measurements",
@@ -459,8 +462,6 @@ export const de: Record<MessageKey, string> = {
   coverageAndSources: "Über diese Messungen & Quellen",
   currentShort: "Aktuell",
   closeStationDetails: "Stationsdetails schließen",
-  citySearchHint:
-    "Suche eine Stadt oder ein Dorf, um Messungen in der Nähe zu sehen.",
   legacyPlaces:
     "Bundesländer werden nicht mehr als Orte unterstützt. Wähle und speichere stattdessen einen Ort; es wurde kein Ort automatisch zugewiesen.",
   stationSummary:
@@ -557,7 +558,15 @@ export const de: Record<MessageKey, string> = {
   mainNavigation: "Hauptnavigation",
   places: "Orte",
   savedPlaces: "Gespeicherte Orte",
-  savedMarker: "Gespeicherter Ort",
+  cancel: "Abbrechen",
+  saveNamed: "{place} speichern",
+  unpinNamed: "{place} als Standardort aufheben",
+  unpin: "Standardort aufheben",
+  unpinDescription: "{place} bleibt in deinen gespeicherten Orten.",
+  removePinnedDescription:
+    "{place} wird aus deinen gespeicherten Orten entfernt und als Standardort aufgehoben.",
+  removeSavedDescription:
+    "Du kannst {place} über die Ortsübersicht erneut speichern.",
   removeSaved: "Entfernen",
   removeSavedNamed: "{place} aus gespeicherten Orten entfernen",
   setDefaultNamed: "{place} als Standardort festlegen",
@@ -586,8 +595,6 @@ export const de: Record<MessageKey, string> = {
   placeObservations: "Messwerte für {place}",
   closeDetails: "Ortsdetails schließen",
   waterUnavailable: "Wasserstandsmessungen nicht verfügbar",
-  savedPlace: "★ Gespeicherter Ort",
-  savePlace: "☆ Ort speichern",
   defaultPlace: "Standardort",
   makeDefault: "Als Standard festlegen",
   aboutMeasurements: "Über diese Messungen",
