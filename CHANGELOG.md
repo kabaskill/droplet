@@ -2,6 +2,18 @@
 
 ## Unreleased
 
+### City measurements and local verification · November 2026
+
+- City searches show five station-attributed readings together. Enter selects the first match for the current query. Each reading opens a full-width detail view with history, source information and coverage gaps.
+- The map, sidebar, charts and form controls follow the active theme. The button beside the language selector and the D shortcut share the same preference.
+- FastAPI serves city and station data from PostgreSQL/PostGIS. Celery workers ingest PEGELONLINE, DWD and UBA on independent schedules and resume from stored checkpoints. The frontend uses Vite+ and a generated client for the public API.
+- On November 22, the restarted local scheduler dispatched all three overdue syncs. All succeeded and advanced stored timestamps. The one-year national backfill requests also succeeded. PEGELONLINE supplied its available 31-day interval. Station chart samples for Darmstadt, Hamburg and Munich matched the database.
+- Fixed UBA’s fixed-CET end-of-day timestamp (`24:00:00`). Reprocessing the local year recovered 487,543 midnight pollutant readings. Darmstadt’s May 24 nitrogen-dioxide series now has all 24 hours, including the final value of 10 µg/m³. On November 17 the nationwide midnight response supplied none of the four tracked pollutants, so that gap remains.
+
+### Earlier local checkpoints
+
+- Replaced `water.css` with Tailwind utilities. Bounded city/state details to the viewport with independent scrolling and overscroll containment, including the mobile map/details layout.
+
 - Completed local checkpoint 5: MapLibre with an 887 MB local Germany PMTiles extract, BKG search across 45,858 localities, PostGIS municipality boundaries and deterministic nearby station selection. Added individual gauge/discharge/rainfall/temperature layers, bilingual station details, mobile/list alternatives, manual station acquisition and saved/default city support. Nearby gauges do not represent whole-city water conditions.
 - Preserved the original PostgreSQL volume while restoring existing evidence/accounts into a new PostGIS volume. Verified 99 backend tests, 8 localization tests, lint/types/build, production map worker/tiles, EN/DE desktop/mobile flows, real source imports and isolated PostgreSQL restore/account-isolation checks. Documented sources, attribution, storage, preparation, cache rules and recovery. Stopped before checkpoint 6a; no push or deployment.
 
