@@ -1,4 +1,5 @@
-# Local infrastructure for host-run frontend/backend. Always use an explicit project name.
+# Infrastructure for the host-run development services.
+name: droplet-checkpoint-local
 services:
   postgres:
     image: docker.io/postgis/postgis:16-3.5-alpine
@@ -39,7 +40,6 @@ services:
       - keycloak_data:/opt/keycloak/data
       - ./infrastructure/keycloak:/opt/keycloak/data/import:ro,Z
 volumes:
-  postgres_data:
   postgres_geo_data:
   redis_data:
   keycloak_data:
