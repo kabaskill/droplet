@@ -137,36 +137,19 @@ export async function logoutFromKeycloak() {
   await activeClient()?.logout()
 }
 
-export async function openKeycloakAccount(config: AuthConfig) {
+export function accountSecurityUrl(config: AuthConfig) {
   const client = getClient(config)
-  const accountUrl = createAccountUrl(client)
-
-  if (!client.authenticated) return false
-  try {
-    await client.updateToken(30)
-  } catch {
-    return false
-  }
-
-  openExternalAccountPage(accountUrl)
-  return true
-}
-
-function createAccountUrl(client: Keycloak) {
   const accountUrl = new URL(
     client.createAccountUrl({
       redirectUri: window.location.href,
     })
   )
 
+  accountUrl.pathname += "/account-security/signing-in"
   accountUrl.searchParams.set("scope", "openid profile email")
   accountUrl.searchParams.set("kc_locale", useLocaleStore.getState().locale)
 
   return accountUrl.toString()
-}
-
-function openExternalAccountPage(accountUrl: string) {
-  window.open(accountUrl, "_blank", "noopener,noreferrer")
 }
 
 export async function refreshKeycloakToken() {

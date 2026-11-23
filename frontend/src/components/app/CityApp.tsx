@@ -11,7 +11,9 @@ import {
 import { useAuthStore } from "@/features/auth/auth-store"
 import type { LoginIntent } from "@/features/auth/types"
 import { SignInDialog } from "@/features/auth/SignInOptions"
-import { openKeycloakAccount } from "@/features/auth/keycloak"
+import { AccountProfile } from "@/features/auth/AccountProfile"
+import { accountSecurityUrl } from "@/features/auth/keycloak"
+import { Button } from "@/components/ui/button"
 import { DiscoveryMap } from "@/components/app/DiscoveryMap"
 import { CityResults, citySearchOptions } from "@/components/app/CityResults"
 import {
@@ -290,34 +292,36 @@ function Account({ requestLogin }: { requestLogin: () => void }) {
       {auth.status === "authenticated" ? (
         <>
           <div className="my-[30px] rounded-xl border border-border bg-card p-[25px] [&_h2]:mb-3 [&_h2]:text-lg">
-            <h2>{t("yourAccount")}</h2>
-            <p>{auth.user?.email ?? auth.user?.name}</p>
-            <div className="flex flex-wrap items-baseline gap-3">
+            {auth.mode === "keycloak" && auth.user ? (
+              <AccountProfile
+                key={auth.user.subject}
+                subject={auth.user.subject}
+              />
+            ) : (
+              <>
+                <h2>{t("yourAccount")}</h2>
+                <p>{auth.user?.email ?? auth.user?.name}</p>
+              </>
+            )}
+            <div className="mt-6 flex flex-wrap items-center gap-3 border-t pt-4">
               {auth.mode === "keycloak" && (
-                <button
-                  className="mt-[15px] inline-block rounded-[7px] bg-primary px-[17px] py-3 text-xs text-primary-foreground"
-                  onClick={() =>
-                    void openKeycloakAccount(auth.config)
-                      .then((opened) => {
-                        if (!opened) {
-                          auth.rejectSession("sessionExpired")
-                          requestLogin()
-                        }
-                      })
-                      .catch(() =>
-                        useAuthStore.setState({ error: "accountFailed" })
-                      )
-                  }
-                >
-                  {t("manageProfile")}
-                </button>
+                <Button asChild variant="outline" size="lg">
+                  <a
+                    href={accountSecurityUrl(auth.config)}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                  >
+                    {t("securitySettings")}
+                  </a>
+                </Button>
               )}
-              <button
-                className="mt-[15px] rounded-md border border-border bg-card px-[11px] py-[7px] text-[11px]"
+              <Button
+                variant="ghost"
+                size="lg"
                 onClick={() => void auth.logout()}
               >
                 {t("signOut")}
-              </button>
+              </Button>
             </div>
           </div>
           <Link

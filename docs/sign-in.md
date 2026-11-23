@@ -2,6 +2,10 @@
 
 Droplet uses the `droplet` Keycloak realm and the public `droplet-frontend` client. The map and readings are public. A protected action opens a dialog. Continuing with a Droplet account opens the themed login page, where a user can also register or recover their password. Choosing a social provider starts its Keycloak broker flow directly.
 
+## Edit a profile
+
+Open **Account** in Droplet to edit your name and email. Droplet reads the fields and their edit permissions from Keycloak and submits changes using your own session. The realm controls whether you can change your username. **Password and security** opens Keycloak’s credential settings in a separate tab.
+
 ## Register Google and GitHub
 
 Register separate development and production applications. Use a Google **Web application** OAuth client and a GitHub **OAuth App**. In the Keycloak admin console, select the **droplet** realm, open **Identity providers**, and choose **Google** or **GitHub**. Keep the aliases exactly as shown below. Copy the **Redirect URI** from the provider screen into the provider registration.
