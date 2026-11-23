@@ -1,36 +1,33 @@
 import os
 
 from celery import Celery
-
-refresh_interval_minutes = int(os.getenv("WATER_REFRESH_INTERVAL_MINUTES", "30"))
+from celery.schedules import crontab
 
 celery_app = Celery(
     "droplet",
     backend=os.getenv("CELERY_RESULT_BACKEND", os.getenv("REDIS_URL", "redis://localhost:6379/1")),
     broker=os.getenv("CELERY_BROKER_URL", os.getenv("REDIS_URL", "redis://localhost:6379/0")),
-    include=["backend.tasks.water"],
+    include=["backend.tasks.sources"],
 )
-celery_app.conf.broker_connection_retry_on_startup = True
-celery_app.conf.broker_connection_timeout = 1
-celery_app.conf.broker_transport_options = {
-    "socket_connect_timeout": 1,
-    "socket_timeout": 1,
-}
-celery_app.conf.task_publish_retry = False
-celery_app.conf.task_track_started = True
-celery_app.conf.beat_schedule = {
-    "refresh-water-observations": {
-        "task": "droplet.refresh_gauge_observations",
-        "schedule": refresh_interval_minutes * 60,
-    },
-    "refresh-rainfall-observations": {
-        "task": "droplet.refresh_rainfall_observations",
-        "schedule": int(os.getenv("RAINFALL_REFRESH_INTERVAL_SECONDS", "86400")),
-    },
-    "refresh-temperature-observations": {
-        "task": "droplet.refresh_temperature_observations",
-        "schedule": int(os.getenv("TEMPERATURE_REFRESH_INTERVAL_SECONDS", "86400")),
-    },
-}
 
-celery_app.conf.beat_schedule['refresh-discovery-catalog'] = {"task":"droplet.refresh_discovery_catalog","schedule":1800}
+
+def provider_schedule(source):
+    minute, hour, weekday = os.getenv(f"DROPLET_{source.upper()}_SCHEDULE", "0 3 *").split()
+    return crontab(minute=minute, hour=hour, day_of_week=weekday)
+
+
+celery_app.conf.update(
+    timezone="Europe/Berlin",
+    enable_utc=True,
+    broker_connection_retry_on_startup=True,
+    task_acks_late=True,
+    task_reject_on_worker_lost=True,
+    broker_transport_options={"visibility_timeout": 86400},
+    task_track_started=True,
+    beat_schedule={
+        f"sync-{source}": {
+            "task": "droplet.sync_source", "schedule": provider_schedule(source), "args": (source,)
+        }
+        for source in ("pegelonline", "dwd", "uba")
+    },
+)
