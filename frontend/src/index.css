@@ -153,3 +153,11 @@
 .dark .maplibregl-ctrl-attrib-button {
   filter: invert(1);
 }
+
+/* Keep inactive actions discoverable by keyboard and always visible on touchscreens. */
+@media (hover: hover) and (pointer: fine) {
+  [data-place-row]:not(:hover):not(:focus-within) [data-available-action] {
+    opacity: 0;
+    pointer-events: none;
+  }
+}

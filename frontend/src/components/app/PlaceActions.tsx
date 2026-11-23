@@ -40,6 +40,7 @@ function ActionButton({
       className={
         confirmation ? "bg-primary/10 text-primary" : "text-muted-foreground"
       }
+      data-available-action={confirmation ? undefined : ""}
       aria-label={label}
       disabled={disabled}
       onClick={confirmation ? undefined : onClick}
@@ -102,7 +103,6 @@ export function PlaceActions({
   change: (action: PlaceAction) => void
 }) {
   const { t } = useI18n()
-  if (surface === "sidebar" && !saved) return null
   return (
     <div className="flex shrink-0 items-center gap-1">
       <ActionButton
@@ -122,7 +122,7 @@ export function PlaceActions({
         }
         onClick={() => change(saved ? "remove" : "save")}
       />
-      {saved && (pinned || surface === "overview") && (
+      {(saved || surface === "sidebar") && (
         <ActionButton
           icon={PinIcon}
           label={t(pinned ? "unpinNamed" : "setDefaultNamed", { place: name })}

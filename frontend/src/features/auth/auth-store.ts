@@ -13,13 +13,18 @@ import {
   type AuthMode,
   type SocialProvider,
 } from "@/features/auth/auth-config"
-import type { AuthStatus, AuthUser, LoginIntent } from "@/features/auth/types"
+import type {
+  AuthStatus,
+  AuthUser,
+  LoginIntent,
+  PlaceSaveIntent,
+} from "@/features/auth/types"
 
 type AuthState = {
   config: AuthConfig
   error: MessageKey | null
   initialize: () => Promise<void>
-  pendingSave: string | null
+  pendingSave: PlaceSaveIntent | null
   login: (provider?: SocialProvider, intent?: LoginIntent) => Promise<void>
   logout: () => Promise<void>
   mode: AuthMode

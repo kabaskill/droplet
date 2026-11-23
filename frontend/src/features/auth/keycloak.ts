@@ -2,14 +2,18 @@ import { useLocaleStore } from "@/i18n/locale-store"
 import Keycloak from "keycloak-js"
 
 import type { AuthConfig, SocialProvider } from "@/features/auth/auth-config"
-import type { AuthUser, LoginIntent } from "@/features/auth/types"
+import type {
+  AuthUser,
+  LoginIntent,
+  PlaceSaveIntent,
+} from "@/features/auth/types"
 
 let keycloak: Keycloak | null = null
 let initialization: Promise<KeycloakSession> | null = null
 let clientKey: string | null = null
 
 type KeycloakSession = {
-  pendingSave: string | null
+  pendingSave: PlaceSaveIntent | null
   token: string | null
   user: AuthUser | null
 }
@@ -57,7 +61,7 @@ async function initializeClientSession(
   // Keycloak validates the callback state and PKCE before this intent can run.
   const params = new URLSearchParams(window.location.hash.slice(1))
   const callbackState = params.get("state")
-  let pendingSave: string | null = null
+  let pendingSave: PlaceSaveIntent | null = null
   try {
     const intent = JSON.parse(
       sessionStorage.getItem("droplet-save-after-login") ?? "null"
@@ -68,7 +72,10 @@ async function initializeClientSession(
       intent?.state === callbackState &&
       typeof intent.place === "string"
     )
-      pendingSave = intent.place
+      pendingSave = {
+        id: intent.place,
+        isDefault: intent.isDefault === true ? true : undefined,
+      }
   } catch {
     /* Sign-in also works with restricted storage. */
   }
@@ -120,7 +127,8 @@ export async function loginWithKeycloak(
       sessionStorage.setItem(
         "droplet-save-after-login",
         JSON.stringify({
-          place: intent.savePlace,
+          place: intent.savePlace.id,
+          isDefault: intent.savePlace.isDefault,
           state: new URL(url).searchParams.get("state"),
         })
       )
@@ -128,7 +136,7 @@ export async function loginWithKeycloak(
       sessionStorage.removeItem("droplet-save-after-login")
     }
   } catch {
-    /* The selected city remains in the return URL. */
+    /* Sign-in can proceed without retaining the place action. */
   }
   window.location.assign(url)
 }

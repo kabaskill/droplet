@@ -6,7 +6,9 @@ export type AuthUser = {
   subject: string
 }
 
+export type PlaceSaveIntent = { id: string; isDefault?: boolean }
+
 export type LoginIntent = {
-  savePlace?: string
+  savePlace?: PlaceSaveIntent
   destination?: "/account"
 }

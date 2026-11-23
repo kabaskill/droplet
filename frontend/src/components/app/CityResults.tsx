@@ -71,6 +71,7 @@ export function CityResults({
         return (
           <div
             key={place.id}
+            data-place-row=""
             data-selected={place.id === selected}
             className="flex items-center gap-1 rounded-md border-l-[3px] border-transparent pr-1 data-[selected=true]:border-l-primary data-[selected=true]:bg-sidebar-accent"
           >

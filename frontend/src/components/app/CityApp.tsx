@@ -115,8 +115,8 @@ function CityWorkspace() {
     const pending = useAuthStore.getState().pendingSave
     if (auth.status !== "authenticated" || !pending) return
     useAuthStore.setState({ pendingSave: null })
-    if (pending === cityId) mutatePlace({ id: pending })
-  }, [auth.status, auth.pendingSave, cityId, mutatePlace])
+    mutatePlace(pending)
+  }, [auth.status, auth.pendingSave, mutatePlace])
   const select = (id: string) => {
     searchIntent.current++
     setOpenMobile(false)
@@ -160,7 +160,12 @@ function CityWorkspace() {
         }
         change={(action) => {
           if (auth.status !== "authenticated") {
-            requestLogin({ savePlace: place.id })
+            requestLogin({
+              savePlace: {
+                id: place.id,
+                isDefault: action === "pin" ? true : undefined,
+              },
+            })
             return
           }
           // Keep the current overview open when clearing an implicit default.
