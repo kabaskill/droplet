@@ -27,20 +27,6 @@ export function AccountProfile({
   securityUrl: string
 }) {
   const { t } = useI18n()
-  return (
-    <>
-      <ProfileForm subject={subject} />
-      <Button asChild variant="outline" className="mt-5" size="lg">
-        <a href={securityUrl} target="_blank" rel="noopener noreferrer">
-          {t("securitySettings")}
-        </a>
-      </Button>
-    </>
-  )
-}
-
-function ProfileForm({ subject }: { subject: string }) {
-  const { t } = useI18n()
   const client = useQueryClient()
   const [draft, setDraft] = useState<ProfileValues>({})
   const queryKey = ["account-profile", subject]
@@ -74,16 +60,28 @@ function ProfileForm({ subject }: { subject: string }) {
     },
   })
   const details = profile.data
+  const securityLink = (
+    <Button asChild variant="outline" className="mt-5" size="lg">
+      <a href={securityUrl} target="_blank" rel="noopener noreferrer">
+        {t("securitySettings")}
+      </a>
+    </Button>
+  )
   if (!details) {
-    return profile.isError ? (
-      <div role="alert">
-        {t("accountFailed")}{" "}
-        <Button variant="link" onClick={() => void profile.refetch()}>
-          {t("retry")}
-        </Button>
-      </div>
-    ) : (
-      <p role="status">{t("profileLoading")}</p>
+    return (
+      <>
+        {profile.isError ? (
+          <div role="alert">
+            {t("accountFailed")}{" "}
+            <Button variant="link" onClick={() => void profile.refetch()}>
+              {t("retry")}
+            </Button>
+          </div>
+        ) : (
+          <p role="status">{t("profileLoading")}</p>
+        )}
+        {securityLink}
+      </>
     )
   }
 
@@ -138,6 +136,7 @@ function ProfileForm({ subject }: { subject: string }) {
           )
         })}
       </fieldset>
+      {securityLink}
       <div className="mt-5 flex flex-wrap items-center gap-3">
         <Button
           type="submit"
