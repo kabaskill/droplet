@@ -36,6 +36,30 @@ class AirQualityTests(WaterDatabaseCase):
         self.assertEqual(11, source_time("2026-07-01 12:00:00").hour)
         self.assertEqual(1, source_time("2026-10-25 02:00:00").hour)
 
+    def test_midnight_hour_from_darmstadt(self):
+        start = "2026-05-24 23:00:00"
+        end = "2026-05-24 24:00:00"
+        payload = {"data": {"629": {start: [end, 1, 1, [5, 10, 1]]}}}
+        rows, rejected = parse_observations(
+            payload, {"629": {"id": "629"}}, datetime(2026, 5, 25, tzinfo=UTC)
+        )
+        self.assertEqual([], rejected)
+        row, = rows
+        self.assertEqual(datetime(2026, 5, 24, 22, tzinfo=UTC), row["start"])
+        self.assertEqual(datetime(2026, 5, 24, 23, tzinfo=UTC), row["end"])
+        self.assertEqual(("NO2", 10), (row["pollutant"], row["value"]))
+
+    def test_end_of_day_is_equivalent_to_next_midnight(self):
+        for end, following in [
+            ("2024-02-29 24:00:00", "2024-03-01 00:00:00"),
+            ("2026-12-31 24:00:00", "2027-01-01 00:00:00"),
+        ]:
+            with self.subTest(end=end):
+                self.assertEqual(source_time(following), source_time(end))
+        for invalid in ["2026-05-24 24:01:00", "2026-05-24 24:00:01", "2026-02-30 24:00:00"]:
+            with self.subTest(invalid=invalid), self.assertRaises(ValueError):
+                source_time(invalid)
+
     def test_zero_survives_and_invalid_component_does_not_erase_others(self):
         payload = copy.deepcopy(SAMPLE)
         values = payload["data"]["866"]["2025-09-01 08:00:00"]

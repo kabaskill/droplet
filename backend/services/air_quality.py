@@ -14,6 +14,10 @@ ATTRIBUTION = "Umweltbundesamt mit Daten der Messnetze der Länder und des Bunde
 
 def source_time(value):
     # UBA JSON uses MEZ year-round, unlike the CSV export.
+    if isinstance(value, str) and value.endswith(" 24:00:00"):
+        # UBA labels the last hour's end with the date of the observation.
+        midnight = datetime.strptime(value, "%Y-%m-%d 24:00:00").replace(tzinfo=CET)
+        return midnight.astimezone(UTC) + timedelta(days=1)
     return datetime.strptime(value, "%Y-%m-%d %H:%M:%S").replace(tzinfo=CET).astimezone(UTC)
 
 
