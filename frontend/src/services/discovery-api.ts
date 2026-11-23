@@ -1,5 +1,6 @@
+import type { Geometry } from "geojson"
 import type { Evidence } from "./water-api"
-export type Topic = "water" | "discharge" | "rainfall" | "temperature"
+export type Topic = "water" | "discharge" | "rainfall" | "temperature" | "air"
 export type Location = {
   id: string
   name: string
@@ -19,6 +20,19 @@ export type Reading = {
   sourceUrl: string
   evidence: Evidence
   condition: string | null
+  incomplete?: boolean
+  pollutants?: Record<
+    string,
+    {
+      value: number
+      unit: string
+      observedAt: string
+      windowStart: string
+      quality: string
+      status: string
+      index: number
+    }
+  >
 }
 export type NearbyStation = {
   id: string
@@ -31,15 +45,26 @@ export type NearbyStation = {
   inArea: boolean | null
   relation?: string
   hydrology?: string
+  metadata?: { setting?: string; stationType?: string }
   products: Topic[]
   readings: Partial<Record<Topic, Reading>>
 }
 export type Discovery = {
   place: Location
-  boundary: GeoJSON.Geometry | null
+  boundary: Geometry | null
   stations: NearbyStation[]
-  highlightedId: string | null
-  radiusKm: number
+  topics: Record<
+    Topic,
+    { radiusKm: number; stationIds: string[]; primaryId: string | null }
+  >
+  representative: false
+  meta?: {
+    source?: {
+      status: string
+      lastAttempt: string | null
+      lastSuccess: string | null
+    } | null
+  }
 }
 export async function discoveryRequest<T>(
   path: string,

@@ -4,9 +4,8 @@ import {
   createRootRoute,
   createRoute,
   createRouter,
-  Navigate,
 } from "@tanstack/react-router"
-import { WaterApp } from "@/components/app/WaterApp"
+import { CityApp } from "@/components/app/CityApp"
 import { LoginPage } from "@/features/auth/LoginPage"
 import { RootLayout } from "@/routes/RootLayout"
 const rootRoute = createRootRoute({
@@ -19,19 +18,12 @@ const routeTree = rootRoute.addChildren([
     createRoute({
       getParentRoute: () => rootRoute,
       path,
-      component: WaterApp,
+      component: CityApp,
       validateSearch: (
         search: Record<string, unknown>
       ): { place?: string } => ({
         place: typeof search.place === "string" ? search.place : undefined,
       }),
-    })
-  ),
-  ...(["/trends", "/health", "/ai"] as const).map((path) =>
-    createRoute({
-      getParentRoute: () => rootRoute,
-      path,
-      component: () => <Navigate to="/" />,
     })
   ),
   createRoute({

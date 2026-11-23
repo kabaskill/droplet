@@ -1,0 +1,328 @@
+import { useTheme } from "@/components/theme-provider"
+import { useEffect, useRef, useState } from "react"
+import { useI18n } from "@/i18n/use-i18n"
+import type { Discovery, NearbyStation } from "@/services/discovery-api"
+import * as maplibregl from "maplibre-gl"
+import workerUrl from "maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url"
+import type { GeoJSONSource } from "maplibre-gl"
+import { Protocol } from "pmtiles"
+import { GERMANY_BOUNDS, stationBasemap } from "./map-style"
+import "maplibre-gl/dist/maplibre-gl.css"
+maplibregl.setWorkerUrl(workerUrl)
+const protocol = new Protocol()
+maplibregl.addProtocol("pmtiles", protocol.tile)
+export function useDiscoveryMap({
+  selected,
+  city,
+  stations,
+  activeId,
+  selectRef,
+}: {
+  selected: string | null
+  city: { data?: Discovery }
+  stations: NearbyStation[]
+  activeId?: string | null
+  selectRef: React.RefObject<(id: string) => void>
+}) {
+  const { locale } = useI18n()
+  const { resolvedTheme } = useTheme()
+  const [mapError, setMapError] = useState(false)
+  const [ready, setReady] = useState(false)
+  const container = useRef<HTMLDivElement>(null)
+  const map = useRef<maplibregl.Map | null>(null)
+  const lastFlown = useRef<string | null>(null)
+  useEffect(() => {
+    if (!container.current) return
+    let m: maplibregl.Map
+    try {
+      m = new maplibregl.Map({
+        container: container.current,
+        center: [10.4, 51.1],
+        zoom: 5.4,
+        locale:
+          locale === "de"
+            ? {
+                "Map.Title": "Karte",
+                "NavigationControl.ZoomIn": "Vergrößern",
+                "NavigationControl.ZoomOut": "Verkleinern",
+                "NavigationControl.ResetBearing": "Nach Norden ausrichten",
+                "AttributionControl.ToggleAttribution":
+                  "Quellenangaben umschalten",
+              }
+            : undefined,
+        maxZoom: 16,
+        minZoom: 5,
+        maxBounds: GERMANY_BOUNDS,
+        renderWorldCopies: false,
+        dragRotate: false,
+        pitchWithRotate: false,
+        touchPitch: false,
+        maxPitch: 0,
+        style: {
+          version: 8,
+          glyphs:
+            "https://protomaps.github.io/basemaps-assets/fonts/{fontstack}/{range}.pbf",
+          sprite:
+            "https://protomaps.github.io/basemaps-assets/sprites/v4/light",
+          sources: {
+            basemap: {
+              type: "vector",
+              url: `pmtiles://${location.origin}/api/discovery/basemap.pmtiles`,
+              attribution:
+                '© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> · <a href="https://protomaps.com">Protomaps</a>',
+            },
+          },
+          layers: stationBasemap(
+            locale,
+            document.documentElement.classList.contains("dark")
+          ),
+        },
+      })
+    } catch {
+      // Report initialization failure after the effect has completed.
+      queueMicrotask(() => setMapError(true))
+      return
+    }
+    m.touchZoomRotate.disableRotation()
+    map.current = m
+    m.addControl(
+      new maplibregl.NavigationControl({ showCompass: false }),
+      "bottom-left"
+    )
+    m.on("error", () => setMapError(true))
+    m.on("load", () => {
+      m.fitBounds(GERMANY_BOUNDS, { padding: 65, duration: 0 })
+      m.addSource("stations", {
+        type: "geojson",
+        data: { type: "FeatureCollection", features: [] },
+        cluster: true,
+        clusterRadius: 35,
+        clusterMaxZoom: 8,
+      })
+      m.addSource("location", {
+        type: "geojson",
+        data: { type: "FeatureCollection", features: [] },
+      })
+      m.addLayer({
+        id: "location-point",
+        type: "circle",
+        source: "location",
+        paint: {
+          "circle-color": "#183a34",
+          "circle-radius": 6,
+          "circle-stroke-width": 3,
+          "circle-stroke-color": "white",
+        },
+      })
+      m.addSource("area", {
+        type: "geojson",
+        data: { type: "FeatureCollection", features: [] },
+      })
+      m.addLayer({
+        id: "area-line",
+        type: "line",
+        source: "area",
+        paint: {
+          "line-color": "#426b86",
+          "line-width": 2,
+          "line-dasharray": [3, 2],
+        },
+      })
+      m.addLayer({
+        id: "station-clusters",
+        type: "circle",
+        source: "stations",
+        filter: ["has", "point_count"],
+        paint: {
+          "circle-color": "#426b86",
+          "circle-radius": 16,
+          "circle-stroke-color": "white",
+          "circle-stroke-width": 2,
+        },
+      })
+      m.addLayer({
+        id: "station-count",
+        type: "symbol",
+        source: "stations",
+        filter: ["has", "point_count"],
+        layout: {
+          "text-field": ["get", "point_count_abbreviated"],
+          "text-font": ["Noto Sans Regular"],
+          "text-size": 12,
+        },
+        paint: { "text-color": "white" },
+      })
+      m.addLayer({
+        id: "station-points",
+        type: "circle",
+        source: "stations",
+        filter: ["!", ["has", "point_count"]],
+        paint: {
+          "circle-color": ["get", "color"],
+          "circle-radius": ["case", ["get", "selected"], 12, 8],
+          "circle-stroke-width": 2,
+          "circle-stroke-color": "white",
+        },
+      })
+      m.addLayer({
+        id: "station-labels",
+        type: "symbol",
+        source: "stations",
+        minzoom: 7,
+        filter: ["!", ["has", "point_count"]],
+        layout: {
+          "text-field": ["get", "label"],
+          "text-font": ["Noto Sans Regular"],
+          "text-size": 12,
+          "text-offset": [0, 1.6],
+          "text-anchor": "top",
+        },
+        paint: {
+          "text-color": "#183a34",
+          "text-halo-color": "white",
+          "text-halo-width": 3,
+        },
+      })
+      m.on("click", "station-points", (e) => {
+        const id = e.features?.[0]?.properties?.id
+        if (id) selectRef.current(id)
+      })
+      m.on("click", "station-clusters", async (e) => {
+        const f = e.features?.[0]
+        if (!f || f.geometry.type !== "Point") return
+        const zoom = await (
+          m.getSource("stations") as GeoJSONSource
+        ).getClusterExpansionZoom(f.properties.cluster_id)
+        m.easeTo({ center: f.geometry.coordinates as [number, number], zoom })
+      })
+      for (const id of ["station-points", "station-clusters"]) {
+        m.on("mouseenter", id, () => {
+          m.getCanvas().style.cursor = "pointer"
+        })
+        m.on("mouseleave", id, () => {
+          m.getCanvas().style.cursor = ""
+        })
+      }
+      setReady(true)
+    })
+    return () => {
+      setReady(false)
+      lastFlown.current = null
+      m.remove()
+      map.current = null
+    }
+  }, [locale, selectRef])
+  useEffect(() => {
+    const instance = map.current
+    if (!ready || !instance?.getLayer("station-labels")) return
+    const dark = resolvedTheme === "dark"
+    // Restyle the existing map so the camera, pins and selected station survive.
+    for (const layer of stationBasemap(locale, dark)) {
+      if (!("paint" in layer)) continue
+      for (const [property, value] of Object.entries(layer.paint ?? {})) {
+        const paintKey = property as Parameters<
+          typeof instance.setPaintProperty
+        >[1]
+        instance.setPaintProperty(layer.id, paintKey, value)
+      }
+    }
+    instance.setPaintProperty(
+      "station-labels",
+      "text-color",
+      dark ? "#e3f1eb" : "#183a34"
+    )
+    instance.setPaintProperty(
+      "station-labels",
+      "text-halo-color",
+      dark ? "#182625" : "#ffffff"
+    )
+    instance.setPaintProperty(
+      "area-line",
+      "line-color",
+      dark ? "#8bb6d4" : "#426b86"
+    )
+  }, [ready, locale, resolvedTheme])
+  useEffect(() => {
+    if (!ready || !map.current?.getSource("stations")) return
+    ;(map.current.getSource("stations") as GeoJSONSource).setData({
+      type: "FeatureCollection",
+      features: stations.map((station) => ({
+        type: "Feature",
+        geometry: {
+          type: "Point",
+          coordinates: [station.longitude, station.latitude],
+        },
+        properties: {
+          id: station.id,
+          selected: station.id === activeId,
+          label: station.name,
+          color:
+            station.source === "pegelonline"
+              ? "#196b91"
+              : station.source === "uba"
+                ? "#79649e"
+                : "#16806d",
+        },
+      })),
+    })
+    ;(map.current.getSource("location") as GeoJSONSource).setData({
+      type: "FeatureCollection",
+      features: city.data
+        ? [
+            {
+              type: "Feature",
+              geometry: {
+                type: "Point",
+                coordinates: [
+                  city.data.place.longitude,
+                  city.data.place.latitude,
+                ],
+              },
+              properties: {},
+            },
+          ]
+        : [],
+    })
+    ;(map.current.getSource("area") as GeoJSONSource).setData({
+      type: "FeatureCollection",
+      features: city.data?.boundary
+        ? [{ type: "Feature", geometry: city.data.boundary, properties: {} }]
+        : [],
+    })
+  }, [ready, stations, city.data, activeId])
+  const lat = city.data?.place.latitude
+  const lon = city.data?.place.longitude
+  useEffect(() => {
+    if (!map.current?.getSource("stations")) return
+    if (ready && !selected) {
+      lastFlown.current = null
+      map.current?.fitBounds(GERMANY_BOUNDS, { padding: 65, duration: 700 })
+      return
+    }
+    const destination = `${selected}:${lat}:${lon}`
+    if (
+      ready &&
+      lat !== undefined &&
+      lon !== undefined &&
+      lastFlown.current !== destination
+    ) {
+      lastFlown.current = destination
+      const bounds = new maplibregl.LngLatBounds([lon, lat], [lon, lat])
+      for (const station of stations)
+        bounds.extend([station.longitude, station.latitude])
+      map.current?.fitBounds(bounds, {
+        padding: { top: 80, bottom: 45, left: 45, right: 45 },
+        maxZoom: 10,
+        duration: 1000,
+        essential: false,
+      })
+    }
+  }, [ready, lat, lon, selected, stations])
+  useEffect(() => {
+    if (!container.current) return
+    const observer = new ResizeObserver(() => map.current?.resize())
+    observer.observe(container.current)
+    return () => observer.disconnect()
+  }, [])
+  return { container, map, mapError }
+}

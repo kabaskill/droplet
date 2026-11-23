@@ -1,5 +1,5 @@
 import { useI18n } from "@/i18n/use-i18n"
-import { LanguagePicker } from "@/i18n/LanguagePicker"
+import { DisplayPreferences } from "@/i18n/DisplayPreferences"
 import { useState, type ReactNode } from "react"
 import { Link } from "@tanstack/react-router"
 import {
@@ -39,7 +39,7 @@ const navigation = [
   { to: "/account", label: "account", icon: UserShieldIcon },
 ] as const
 
-export function WaterSidebar({
+export function AppSidebar({
   path,
   search,
   onSearch,
@@ -58,8 +58,11 @@ export function WaterSidebar({
   const [placesOpen, setPlacesOpen] = useState(true)
   const { setOpen, setOpenMobile, state } = useSidebar()
   return (
-    <Sidebar collapsible="icon" className="water-sidebar">
-      <SidebarHeader>
+    <Sidebar
+      collapsible="icon"
+      className="[&_[data-slot=sidebar-inner]]:bg-sidebar"
+    >
+      <SidebarHeader className="bg-sidebar">
         <div className="flex items-center gap-2 px-2 py-1 group-data-[collapsible=icon]:justify-center">
           <Link
             to="/"
@@ -74,7 +77,7 @@ export function WaterSidebar({
           <SidebarTrigger className="ml-auto group-data-[collapsible=icon]:ml-0" />
         </div>
       </SidebarHeader>
-      <SidebarContent>
+      <SidebarContent className="overflow-hidden bg-sidebar">
         <SidebarGroup>
           <SidebarGroupLabel>{t("navigation")}</SidebarGroupLabel>
           <nav aria-label={t("mainNavigation")}>
@@ -82,6 +85,7 @@ export function WaterSidebar({
               {navigation.map(({ to, label, icon }) => (
                 <SidebarMenuItem key={to}>
                   <SidebarMenuButton
+                    className="h-auto min-h-8 whitespace-normal [&>span:last-child]:overflow-visible [&>span:last-child]:whitespace-normal"
                     asChild
                     isActive={path === to}
                     tooltip={t(label)}
@@ -101,16 +105,17 @@ export function WaterSidebar({
           </nav>
         </SidebarGroup>
         <SidebarSeparator />
-        <SidebarGroup className="min-h-0 flex-1">
+        <SidebarGroup className="min-h-0 flex-1 overflow-hidden">
           <Collapsible
             open={placesOpen}
             onOpenChange={setPlacesOpen}
-            className="flex min-h-0 flex-col"
+            className="flex max-h-full min-h-0 flex-col"
           >
             <SidebarMenu>
               <SidebarMenuItem>
                 <CollapsibleTrigger asChild>
                   <SidebarMenuButton
+                    className="h-auto min-h-8 whitespace-normal [&>span:last-child]:overflow-visible [&>span:last-child]:whitespace-normal"
                     tooltip={t("places")}
                     onClick={(event) => {
                       if (state === "collapsed") {
@@ -143,17 +148,20 @@ export function WaterSidebar({
                   onChange={(event) => onSearch(event.target.value)}
                 />
               </div>
-              <div className="place-list">{children}</div>
+              <div className="min-h-0 overflow-y-auto overscroll-contain">
+                {children}
+              </div>
             </CollapsibleContent>
           </Collapsible>
         </SidebarGroup>
       </SidebarContent>
-      <SidebarFooter>
+      <SidebarFooter className="bg-sidebar">
         <div className="group-data-[collapsible=icon]:hidden">
-          <LanguagePicker />
+          <DisplayPreferences />
         </div>
         <SidebarSeparator />
         <SidebarMenuButton
+          className="h-auto min-h-8 whitespace-normal [&>span:last-child]:overflow-visible [&>span:last-child]:whitespace-normal"
           disabled={refreshing}
           onClick={onRefresh}
           tooltip={t("refreshObservations")}
