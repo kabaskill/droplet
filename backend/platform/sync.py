@@ -92,7 +92,10 @@ def plan(source, adapter, stations, pending, checkpoints, start, end, available,
 def run_source(source, *, years=None, until=None):
     adapter = ADAPTERS[source]()
     now = datetime.now(UTC)
-    end = min(until or now, now - adapter.publication_delay).astimezone(UTC).replace(minute=0, second=0, microsecond=0)
+    # An incremental check can accept already-published records in the latest
+    # completed hour. Overlapping windows collect later publications and revisions.
+    cutoff = now - adapter.publication_delay if years else now
+    end = min(until or now, cutoff).astimezone(UTC).replace(minute=0, second=0, microsecond=0)
     span = timedelta(days=365 * years) if years else adapter.overlap
     backfill = years is not None
     mode = "backfill" if backfill else "sync"

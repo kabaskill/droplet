@@ -11,8 +11,11 @@ celery_app = Celery(
 )
 
 
+DEFAULT_SCHEDULES = {"pegelonline": "15 * *", "uba": "35 * *", "dwd": "45 3,15 *"}
+
+
 def provider_schedule(source):
-    minute, hour, weekday = os.getenv(f"DROPLET_{source.upper()}_SCHEDULE", "0 3 *").split()
+    minute, hour, weekday = os.getenv(f"DROPLET_{source.upper()}_SCHEDULE", DEFAULT_SCHEDULES[source]).split()
     return crontab(minute=minute, hour=hour, day_of_week=weekday)
 
 
