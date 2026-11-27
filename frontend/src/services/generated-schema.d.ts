@@ -174,6 +174,7 @@ export interface components {
             availability: "missing" | "withdrawn" | "future" | "stale" | "current";
             current: components["schemas"]["AssessmentReading"] | null;
             change: components["schemas"]["AssessmentChange"] | null;
+            week_change: components["schemas"]["AssessmentChange"] | null;
             seasonal: components["schemas"]["SeasonalComparison"] | null;
             record: components["schemas"]["AvailableRecord"] | null;
             /**

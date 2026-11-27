@@ -11,7 +11,7 @@ from math import ceil
 from backend.platform.queries import rows
 from backend.repositories.discovery import CURRENT_HOURS
 
-VERSION = "station-assessments/1"
+VERSION = "station-assessments/2"
 TOPICS = {"water_level": "water", "discharge": "discharge", "precipitation": "rainfall",
           "temperature": "temperature", "pm25": "air", "pm10": "air", "no2": "air", "o3": "air"}
 
@@ -44,7 +44,7 @@ def quantile(values, fraction):
 
 def assess(current, history, now):
     result = dict(interpretation_version=VERSION, evaluated_at=now, valid_until=now + timedelta(minutes=10),
-                  availability="missing", current=None, change=None, seasonal=None, record=None,
+                  availability="missing", current=None, change=None, week_change=None, seasonal=None, record=None,
                   history_status="insufficient", reference_years=0, official_condition=None)
     if current is None:
         return result
@@ -66,14 +66,15 @@ def assess(current, history, now):
         result["official_condition"] = current["metadata"]["condition"]
     usable = [p for p in history if p["value"] is not None and p["quality"] != "withdrawn"
               and p["end_at"] < current["end_at"] and compatible(current, p)]
-    target = current["end_at"] - timedelta(hours=24)
-    candidates = [p for p in usable if abs(p["end_at"] - target) <= timedelta(hours=1)]
-    if candidates:
-        before = min(candidates, key=lambda p: (abs(p["end_at"] - target), p["end_at"]))
-        delta = current["value"] - before["value"]
-        result["change"] = dict(direction="rising" if delta > 0 else "falling" if delta < 0 else "unchanged",
-                                delta=delta, elapsed_hours=(current["end_at"] - before["end_at"]).total_seconds() / 3600,
-                                evidence=[evidence(before), evidence(current)])
+    for field, hours in (("change", 24), ("week_change", 168)):
+        target = current["end_at"] - timedelta(hours=hours)
+        candidates = [p for p in usable if abs(p["end_at"] - target) <= timedelta(hours=1)]
+        if candidates:
+            before = min(candidates, key=lambda p: (abs(p["end_at"] - target), p["end_at"]))
+            delta = current["value"] - before["value"]
+            result[field] = dict(direction="rising" if delta > 0 else "falling" if delta < 0 else "unchanged",
+                                 delta=delta, elapsed_hours=(current["end_at"] - before["end_at"]).total_seconds() / 3600,
+                                 evidence=[evidence(before), evidence(current)])
     # Normalize again here so this pure function enforces equal daily weight,
     # even when called without the SQL projection (e.g. replaying evidence).
     daily = {}
@@ -139,9 +140,11 @@ def read_assessment(session, station, metric, resolution, now=None):
     recent = rows(session, """
         SELECT o.* FROM observations o
         WHERE station_id=:station AND metric_id=:metric AND resolution=:resolution
-          AND end_at BETWEEN :target-interval '1 hour' AND :target+interval '1 hour'
+          AND (end_at BETWEEN :target-interval '1 hour' AND :target+interval '1 hour'
+               OR end_at BETWEEN :week-interval '1 hour' AND :week+interval '1 hour')
         ORDER BY end_at,id DESC
-    """, station=station, metric=metric, resolution=resolution, target=current["end_at"]-timedelta(hours=24))
+    """, station=station, metric=metric, resolution=resolution, target=current["end_at"]-timedelta(hours=24),
+                  week=current["end_at"]-timedelta(hours=168))
     points = rows(session, """
         SELECT DISTINCT ON ((end_at AT TIME ZONE 'UTC')::date) o.*
         FROM observations o

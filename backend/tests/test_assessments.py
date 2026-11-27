@@ -95,3 +95,13 @@ class AssessmentTests(unittest.TestCase):
         self.assertEqual("low", result["official_condition"])
         self.assertIsNone(result["seasonal"])
         self.assertIsNone(assess(current, [], NOW+timedelta(hours=3))["official_condition"])
+
+    def test_weekly_change_is_independent_of_daily_change(self):
+        previous = point(NOW-timedelta(hours=168.5), 20)
+        result = assess(point(value=10), [previous], NOW)
+        self.assertIsNone(result["change"])
+        self.assertEqual(-10, result["week_change"]["delta"])
+        self.assertEqual(168.5, result["week_change"]["elapsed_hours"])
+        self.assertIsNone(assess(point(), [previous], NOW+timedelta(hours=37))["week_change"])
+        moved = previous | {"metadata": {"stationLocation": {"latitude": 1}}}
+        self.assertIsNone(assess(point(), [moved], NOW)["week_change"])

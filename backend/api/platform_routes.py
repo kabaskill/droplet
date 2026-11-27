@@ -195,6 +195,7 @@ class Assessment(BaseModel):
     availability: Literal["missing", "withdrawn", "future", "stale", "current"]
     current: AssessmentReading | None
     change: AssessmentChange | None
+    week_change: AssessmentChange | None
     seasonal: SeasonalComparison | None
     record: AvailableRecord | None
     history_status: Literal["sufficient", "insufficient"]

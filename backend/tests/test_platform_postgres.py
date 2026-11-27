@@ -123,13 +123,14 @@ class PlatformPostGISTests(unittest.TestCase):
         end = datetime.now(UTC).replace(minute=0, second=0, microsecond=0)
         before = end - 24 * HOUR
         with self.sessions() as session:
-            store_samples(session, self.station, self.dataset, [self.sample(before, 2), self.sample(end, 0)])
+            store_samples(session, self.station, self.dataset, [self.sample(before, 2), self.sample(end-168*HOUR, 4), self.sample(end, 0)])
         params = dict(station=self.station, metric="precipitation", resolution="hourly")
         response = self.client.get("/api/v1/assessments", params=params)
         self.assertEqual(200, response.status_code, response.text)
         result = response.json()
         self.assertEqual("current", result["availability"])
         self.assertEqual(-2, result["change"]["delta"])
+        self.assertEqual(-4, result["week_change"]["delta"])
         self.assertEqual("insufficient", result["history_status"])
         self.assertIsNone(result["seasonal"])
         with self.sessions() as session:
