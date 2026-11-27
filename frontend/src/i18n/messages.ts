@@ -1,4 +1,5 @@
 export const en = {
+  aboutMeasurement: "About this reading",
   assessmentRangeLegend:
     "Shaded band: typical range. Thin line: median. Thick line: current reading.",
   trendsOfficialAir: "Official air-quality category",
@@ -13,7 +14,7 @@ export const en = {
     "This measurement describes conditions at this station, rather than the whole city.",
   trendsNoStation:
     "No station with readings is available for this topic near the selected place.",
-  trendsView: "View trends and comparisons",
+  trendsView: "View trends",
   trendsDailyTotals: "Daily rainfall totals",
   trendsDailyRange: "Daily minimum and maximum",
   trendsChartHelp:
@@ -29,8 +30,7 @@ export const en = {
   assessmentWaterHigh: "The source reports a high water level",
   assessmentLoading: "Assessing station conditions…",
   assessmentError: "The assessment could not be loaded.",
-  assessmentStale:
-    "Current conditions cannot be assessed from outdated readings.",
+  assessmentStale: "Outdated reading.",
   assessmentMissing: "No usable current reading for an assessment.",
   assessmentLowest: "Lowest comparable reading in the available record",
   assessmentHighest: "Highest comparable reading in the available record",
@@ -430,6 +430,7 @@ export const en = {
 
 export type MessageKey = keyof typeof en
 export const de: Record<MessageKey, string> = {
+  aboutMeasurement: "Über diesen Messwert",
   assessmentRangeLegend:
     "Fläche: üblicher Bereich. Dünne Linie: Median. Dicke Linie: aktueller Messwert.",
   trendsOfficialAir: "Offizielle Luftqualitätskategorie",
@@ -444,7 +445,7 @@ export const de: Record<MessageKey, string> = {
     "Dieser Messwert beschreibt die Bedingungen an dieser Station, nicht im gesamten Ort.",
   trendsNoStation:
     "Für dieses Thema ist keine Station mit Messwerten in der Nähe des gewählten Orts verfügbar.",
-  trendsView: "Verlauf und Vergleiche ansehen",
+  trendsView: "Verlauf ansehen",
   trendsDailyTotals: "Tägliche Niederschlagssummen",
   trendsDailyRange: "Tägliches Minimum und Maximum",
   trendsChartHelp:
@@ -460,8 +461,7 @@ export const de: Record<MessageKey, string> = {
   assessmentWaterHigh: "Die Quelle meldet einen hohen Wasserstand",
   assessmentLoading: "Stationsdaten werden eingeordnet…",
   assessmentError: "Die Einordnung konnte nicht geladen werden.",
-  assessmentStale:
-    "Mit veralteten Messwerten lässt sich der aktuelle Zustand nicht einordnen.",
+  assessmentStale: "Veralteter Messwert.",
   assessmentMissing: "Kein nutzbarer aktueller Messwert für eine Einordnung.",
   assessmentLowest: "Niedrigster vergleichbarer Wert im verfügbaren Zeitraum",
   assessmentHighest: "Höchster vergleichbarer Wert im verfügbaren Zeitraum",

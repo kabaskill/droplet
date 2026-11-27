@@ -59,32 +59,29 @@ export function CityDetails({
       className="relative min-h-0 w-full flex-1 overflow-y-auto overscroll-contain border-t border-border bg-background text-sm md:h-full md:w-[min(50%,32rem)] md:flex-none md:border-t-0 md:border-l"
       aria-label={t("cityOverview")}
     >
-      <header className="border-b border-border bg-card px-4 py-3.5 sm:px-5 sm:py-4">
-        <div className="flex items-start justify-between gap-3">
-          <p className="text-xs font-medium text-muted-foreground">
-            {t("cityOverview")}
-          </p>
-          <Button
-            variant="ghost"
-            size="icon"
-            className="size-7 shrink-0"
-            aria-label={t("closeDetails")}
-            onClick={close}
-          >
-            ×
-          </Button>
-        </div>
-        <div className="flex items-center justify-between gap-2">
-          <h2 className="min-w-0 flex-1 text-2xl leading-tight font-semibold tracking-tight break-words text-foreground md:text-3xl">
+      <header className="border-b border-border px-5 py-5 sm:px-6 sm:py-6">
+        <div className="flex items-center justify-between gap-3">
+          <h2 className="min-w-0 flex-1 text-2xl leading-tight font-semibold tracking-tight break-words sm:text-3xl">
             {place?.name ?? t("loadingPlaces")}
           </h2>
-          {actions}
+          <div className="flex shrink-0 items-center gap-1">
+            {actions}
+            <Button
+              variant="ghost"
+              size="icon"
+              className="size-8"
+              aria-label={t("closeDetails")}
+              onClick={close}
+            >
+              ×
+            </Button>
+          </div>
         </div>
         {admin && (
           <p className="mt-0.5 text-xs text-muted-foreground">{admin}</p>
         )}
       </header>
-      <div className="space-y-4 p-4 sm:p-5">
+      <div className="space-y-6 px-5 py-5 sm:px-6">
         {city.isPending ? (
           <p role="status">{t("loadingPlaces")}</p>
         ) : city.isError && !city.data ? (
@@ -127,7 +124,7 @@ export function CityDetails({
             ref={detailRef}
             tabIndex={-1}
             aria-label={t("stationDetails")}
-            className="rounded-xl border border-border bg-card p-4 outline-offset-2"
+            className="border-t pt-5 outline-offset-2"
             onKeyDown={(event) => {
               if (event.key === "Escape") dismiss()
             }}
@@ -151,7 +148,11 @@ export function CityDetails({
                 ×
               </Button>
             </div>
-            <SelectedStation key={active.id} station={active} />
+            <SelectedStation
+              key={active.id}
+              station={active}
+              placeId={selected}
+            />
           </section>
         )}
       </div>

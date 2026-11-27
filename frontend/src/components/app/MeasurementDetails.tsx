@@ -64,32 +64,34 @@ function ObservationDetails({ point }: { point: Observation }) {
   const { t, number, time } = useI18n()
   const reference = formatDatum(point.metadata.gaugeZero, number)
   return (
-    <dl className="space-y-2">
-      <div>
-        <dt className="font-semibold">{t("measurementLatest")}</dt>
-        <dd>
-          {point.value == null
-            ? t("measurementWithdrawn")
-            : `${number(point.value)} ${point.unit}`}
-          {" · "}
-          {time(point.end_at)}
-        </dd>
-        {point.start_at !== point.end_at && (
-          <dd>
-            {t("measurementStart")} {time(point.start_at)}
-          </dd>
-        )}
-      </div>
-      <div>
-        <dt className="font-semibold">{t("measurementQuality")}</dt>
-        <dd>{t(qualityLabels[point.quality])}</dd>
-      </div>
-      {reference && (
+    <>
+      <dl className="space-y-2">
         <div>
-          <dt className="font-semibold">{t("measurementDatum")}</dt>
-          <dd>{reference}</dd>
+          <dt className="font-semibold">{t("measurementLatest")}</dt>
+          <dd>
+            {point.value == null
+              ? t("measurementWithdrawn")
+              : `${number(point.value)} ${point.unit}`}
+            {" · "}
+            {time(point.end_at)}
+          </dd>
+          {point.start_at !== point.end_at && (
+            <dd>
+              {t("measurementStart")} {time(point.start_at)}
+            </dd>
+          )}
         </div>
-      )}
+        <div>
+          <dt className="font-semibold">{t("measurementQuality")}</dt>
+          <dd>{t(qualityLabels[point.quality])}</dd>
+        </div>
+        {reference && (
+          <div>
+            <dt className="font-semibold">{t("measurementDatum")}</dt>
+            <dd>{reference}</dd>
+          </div>
+        )}
+      </dl>
       <details>
         <summary className="cursor-pointer font-semibold">
           {t("measurementProvenance")}
@@ -101,7 +103,7 @@ function ObservationDetails({ point }: { point: Observation }) {
           {t("measurementRevision")} {number(point.revision)}
         </p>
         {Object.keys(point.source_flags).length > 0 && (
-          <pre className="mt-2 overflow-auto whitespace-pre-wrap">
+          <pre className="mt-2 break-words whitespace-pre-wrap">
             {JSON.stringify(point.source_flags, null, 2)}
           </pre>
         )}
@@ -109,7 +111,7 @@ function ObservationDetails({ point }: { point: Observation }) {
           {t("measurementSourceRecord")}
         </a>
       </details>
-    </dl>
+    </>
   )
 }
 
@@ -306,13 +308,13 @@ export function MeasurementDetails({
               tabIndex={0}
               role="region"
               aria-label={t("measurementDaily")}
-              className="max-h-80 overflow-auto overscroll-contain rounded-md border p-2 focus-visible:outline-2 focus-visible:outline-ring"
+              className="overflow-x-auto overscroll-auto focus-visible:outline-2 focus-visible:outline-ring"
             >
-              <table className="w-full text-left tabular-nums">
+              <table className="readings-table w-full text-left tabular-nums">
                 <caption className="mb-1 text-left">
                   {t("measurementDaily")} · {history.data.trend.unit}
                 </caption>
-                <thead className="sticky top-0 bg-background">
+                <thead>
                   <tr>
                     <th scope="col">UTC</th>
                     <th scope="col">{t("measurementMin")}</th>

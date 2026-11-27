@@ -24,7 +24,7 @@ The city overview requests `/api/discovery/locations/{place_id}?topic=all`. For 
 
 Current readings rank first. Water topics also consider whether the same river name appears within the municipality. Air matching considers municipality inclusion, proximity and background-station status. The city view preserves the selected station’s own measurement and gauge reference. Numbered map clusters count stations.
 
-Search requires at least two characters. Press Enter to choose the first match for the current text. The five overview rows open into full-width detail views with time ranges, station comparisons, source information and known gaps. Select a map marker to inspect an individual station.
+Search requires at least two characters. Press Enter to choose the first match for the current text. The five overview rows open concise reading details. History, time ranges and known gaps are on the Trends page. Other stations expand in the page without a separate scroll area. Select a map marker to inspect an individual station.
 
 City requests share a public Redis snapshot per place and topic. PostgreSQL supplies the observations and a transactional cache generation. A station catalogue import invalidates city snapshots nationally. A committed observation insert, correction or withdrawal invalidates snapshots within the 150 km station search radius. Entries expire after at most ten minutes, or earlier when a candidate could change freshness and affect ranking. Each response recomputes reading ages and includes the latest incremental check for each provider. `meta.cache` reports `hit`, `miss` or `bypass` (Redis unavailable).
 

@@ -19,7 +19,6 @@ import type {
 } from "@/services/discovery-api"
 import { ConditionAssessment } from "./ConditionAssessment"
 import { AirDetails } from "./AirDetails"
-import { MeasurementDetails } from "./MeasurementDetails"
 import { ProductIcon } from "./ProductIcon"
 import {
   airClassKeys,
@@ -37,15 +36,7 @@ const icons = {
   air: Wind,
 }
 
-const accent = {
-  water: "bg-sky-100 text-sky-800 dark:bg-sky-950 dark:text-sky-300",
-  discharge: "bg-cyan-100 text-cyan-800 dark:bg-cyan-950 dark:text-cyan-300",
-  rainfall:
-    "bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300",
-  temperature:
-    "bg-amber-100 text-amber-800 dark:bg-amber-950 dark:text-amber-300",
-  air: "bg-violet-100 text-violet-800 dark:bg-violet-950 dark:text-violet-300",
-}
+const accent = "bg-primary/8 text-primary"
 
 const providers = {
   pegelonline: "PEGELONLINE",
@@ -168,7 +159,7 @@ function TopicDetail({
     <article className="min-w-0">
       <h3 className="flex items-center gap-2 text-lg leading-tight font-semibold text-foreground">
         <span
-          className={`grid size-7 shrink-0 place-items-center rounded-md ${accent[topic]}`}
+          className={`grid size-7 shrink-0 place-items-center rounded-md ${accent}`}
         >
           <ProductIcon icon={icons[topic]} size={16} />
         </span>
@@ -176,13 +167,20 @@ function TopicDetail({
       </h3>
       {reading && primary ? (
         <>
-          <ConditionAssessment stationId={primary.id} topic={topic} />
+          <ConditionAssessment
+            stationId={primary.id}
+            topic={topic}
+            summaryOnly
+          />
           <p className="mt-4 text-4xl font-semibold tracking-tight text-foreground tabular-nums">
             <ReadingValue topic={topic} reading={reading} />
           </p>
-          <p className="mt-2 text-sm leading-relaxed text-muted-foreground">
-            {t(topicExplanationKeys[topic])}
-          </p>
+          <details className="detail-disclosure mt-4">
+            <summary>{t("aboutMeasurement")}</summary>
+            <p className="mt-2 text-sm text-muted-foreground">
+              {t(topicExplanationKeys[topic])}
+            </p>
+          </details>
           <button
             type="button"
             className="mt-2 block text-left text-xs leading-snug font-medium text-primary underline decoration-primary/40 underline-offset-2 hover:decoration-current"
@@ -203,19 +201,12 @@ function TopicDetail({
             {t("trendsView")}
           </Link>
           {topic === "air" && <AirDetails reading={reading} />}
-          <MeasurementDetails
-            initiallyOpen
-            key={primary.id + topic}
-            stationId={primary.id}
-            topic={topic}
-            observedAt={reading.observedAt}
-          />
           {alternatives.length > 0 && (
-            <details className="mt-2 text-xs text-foreground">
+            <details className="detail-disclosure mt-5 border-t pt-4">
               <summary className="cursor-pointer font-medium">
                 {t("otherMeasurements", { count: number(alternatives.length) })}
               </summary>
-              <ul className="mt-1 max-h-52 divide-y divide-border overflow-y-auto">
+              <ul className="mt-1 divide-y divide-border">
                 {alternatives.map((station) => {
                   const value = station.readings[topic]
                   if (!value) return null
@@ -223,19 +214,20 @@ function TopicDetail({
                     <li key={station.id}>
                       <button
                         type="button"
-                        className="w-full py-2 text-left hover:text-primary"
+                        className="grid w-full grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 py-3 text-left hover:text-primary"
                         onClick={() => select(station.id)}
                       >
                         <span className="block font-medium break-words">
                           {station.name}
                         </span>
-                        <span className="block text-muted-foreground">
-                          <StationLocation station={station} />
-                        </span>
+
                         <span className="block font-semibold">
                           <ReadingValue topic={topic} reading={value} />
                         </span>
-                        <ReadingAge reading={value} />
+                        <span className="min-w-0 text-muted-foreground">
+                          <StationLocation station={station} />
+                        </span>
+                        <ReadingAge reading={value} compact />
                       </button>
                     </li>
                   )
@@ -321,9 +313,6 @@ export function CityMeasurements({
 
   return (
     <section aria-label={t("allReadings")}>
-      <p className="mb-4 text-sm leading-relaxed text-muted-foreground">
-        {t("cityOverviewIntro")}
-      </p>
       <Link
         to="/trends"
         search={{ place: overview.place.id }}
@@ -331,7 +320,7 @@ export function CityMeasurements({
       >
         {t("trendsView")}
       </Link>
-      <ul className="divide-y divide-border overflow-hidden rounded-xl border bg-card">
+      <ul className="divide-y divide-border">
         {topics.map((topic) => {
           const id = overview.topics[topic].primaryId
           const station = id ? stations.get(id) : undefined
@@ -343,11 +332,11 @@ export function CityMeasurements({
                 ref={(element) => {
                   rows.current[topic] = element
                 }}
-                className="group flex w-full items-center gap-3 px-3 py-4 text-left hover:bg-accent focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring sm:px-4"
+                className="group flex w-full items-center gap-3 rounded-lg px-2 py-5 text-left hover:bg-accent focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring sm:px-3"
                 onClick={() => setActiveTopic(topic)}
               >
                 <span
-                  className={`grid size-9 shrink-0 place-items-center rounded-lg ${accent[topic]}`}
+                  className={`grid size-9 shrink-0 place-items-center rounded-lg ${accent}`}
                 >
                   <ProductIcon icon={icons[topic]} size={19} />
                 </span>
@@ -505,7 +494,13 @@ export function ReadingSource({
   )
 }
 
-export function SelectedStation({ station }: { station: NearbyStation }) {
+export function SelectedStation({
+  station,
+  placeId,
+}: {
+  station: NearbyStation
+  placeId: string
+}) {
   const { t, time } = useI18n()
   return (
     <>
@@ -530,9 +525,7 @@ export function SelectedStation({ station }: { station: NearbyStation }) {
             return (
               <li key={topic} className="py-3">
                 <h4 className="text-xs font-semibold">{t(topicKeys[topic])}</h4>
-                <p className="mt-1 mb-2 text-xs leading-relaxed text-muted-foreground">
-                  {t(topicExplanationKeys[topic])}
-                </p>
+
                 {reading ? (
                   <>
                     <p className="text-lg font-semibold">
@@ -542,7 +535,11 @@ export function SelectedStation({ station }: { station: NearbyStation }) {
                       {time(reading.observedAt)}
                     </p>
                     <ReadingAge reading={reading} />
-                    <ConditionAssessment stationId={station.id} topic={topic} />
+                    <ConditionAssessment
+                      stationId={station.id}
+                      topic={topic}
+                      summaryOnly
+                    />
                     {topic === "air" && <AirDetails reading={reading} />}
                   </>
                 ) : (
@@ -550,11 +547,13 @@ export function SelectedStation({ station }: { station: NearbyStation }) {
                     {t("unavailable")}
                   </p>
                 )}
-                <MeasurementDetails
-                  stationId={station.id}
-                  topic={topic}
-                  observedAt={reading?.observedAt}
-                />
+                <Link
+                  to="/trends"
+                  search={{ place: placeId, topic, station: station.id }}
+                  className="mt-3 inline-flex min-h-9 items-center text-sm font-medium text-primary hover:underline"
+                >
+                  {t("trendsView")}
+                </Link>
               </li>
             )
           })}

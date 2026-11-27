@@ -19,11 +19,13 @@ export function ConditionAssessment({
   stationId,
   topic,
   compact = false,
+  summaryOnly = false,
   airMetric = "pm25",
   headingLevel = 4,
 }: {
   stationId: string
   topic: Topic
+  summaryOnly?: boolean
   compact?: boolean
   airMetric?: Pollutant
   headingLevel?: 3 | 4
@@ -151,8 +153,17 @@ export function ConditionAssessment({
         )}
       </span>
     )
+  if (summaryOnly)
+    return (
+      <div className="mt-4 border-l-2 border-primary/40 pl-3">
+        <Heading className="text-sm leading-relaxed font-medium">
+          {scope}
+          {headline}
+        </Heading>
+      </div>
+    )
   return (
-    <section className="my-4 space-y-2 rounded-xl border bg-card p-4">
+    <section className="my-5 space-y-3 border-l-2 border-primary/40 pl-4">
       <Heading className="text-base font-semibold">
         {scope}
         {headline}
@@ -182,39 +193,39 @@ export function ConditionAssessment({
           })}
         </p>
       )}
-      {seasonal ? (
-        <>
-          {current?.value != null && (
-            <SeasonalRange
-              comparison={seasonal}
-              value={current.value}
-              unit={current.unit}
-            />
-          )}
-          <p className="text-xs text-muted-foreground">
-            {t("assessmentBaseline", {
-              years: seasonal.years.join(", "),
-              samples: number(seasonal.samples),
-              month: number(seasonal.month),
-            })}
-          </p>
-        </>
-      ) : (
-        <p className="text-sm text-muted-foreground">
-          {t("assessmentHistoryNeeded", {
-            years: number(assessment.reference_years),
-          })}
-        </p>
-      )}
-      {!change && !weekChange && (
-        <p className="text-xs text-muted-foreground">
-          {t("assessmentNoChange")}
-        </p>
-      )}
-      <details className="text-xs text-muted-foreground">
+      <details className="detail-disclosure text-xs text-muted-foreground">
         <summary className="min-h-6 cursor-pointer font-medium">
           {t("assessmentBasis")}
         </summary>
+        {seasonal ? (
+          <>
+            {current?.value != null && (
+              <SeasonalRange
+                comparison={seasonal}
+                value={current.value}
+                unit={current.unit}
+              />
+            )}
+            <p className="detail-disclosure text-xs text-muted-foreground">
+              {t("assessmentBaseline", {
+                years: seasonal.years.join(", "),
+                samples: number(seasonal.samples),
+                month: number(seasonal.month),
+              })}
+            </p>
+          </>
+        ) : (
+          <p className="text-sm text-muted-foreground">
+            {t("assessmentHistoryNeeded", {
+              years: number(assessment.reference_years),
+            })}
+          </p>
+        )}
+        {!change && !weekChange && (
+          <p className="detail-disclosure text-xs text-muted-foreground">
+            {t("assessmentNoChange")}
+          </p>
+        )}
         <p className="mt-2">{t("assessmentMethod")}</p>
         <p className="mt-2">{t("assessmentLocalScope")}</p>
         {current && (

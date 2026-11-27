@@ -63,8 +63,8 @@ export function TrendsPage({
       </main>
     )
   return (
-    <main className="min-h-0 flex-1 overflow-y-auto overscroll-contain p-4 sm:p-8">
-      <div className="mx-auto w-full max-w-5xl space-y-6">
+    <main className="min-h-0 flex-1 overflow-y-auto overscroll-contain p-5 sm:px-10 sm:py-8">
+      <div className="mx-auto w-full max-w-5xl space-y-8">
         <header>
           <Link
             to="/"
@@ -73,14 +73,12 @@ export function TrendsPage({
           >
             {t("trendsBackToMap")}
           </Link>
-          <p className="mt-3 text-sm font-medium text-muted-foreground">
-            {t("trends")}
-          </p>
+
           <div className="flex items-start justify-between gap-3">
             <h1
               ref={heading}
               tabIndex={-1}
-              className="mt-1 text-3xl font-semibold tracking-tight focus-visible:outline-2 focus-visible:outline-ring sm:text-4xl"
+              className="mt-4 text-3xl font-semibold tracking-tight focus-visible:outline-2 focus-visible:outline-ring sm:text-4xl"
             >
               {overview?.place.name ?? t("loadingPlaces")}
             </h1>
@@ -103,14 +101,17 @@ export function TrendsPage({
             </button>
           </p>
         )}
-        <nav aria-label={t("trendsTopics")} className="flex flex-wrap gap-2">
+        <nav
+          aria-label={t("trendsTopics")}
+          className="flex flex-wrap gap-x-5 gap-y-1 border-b"
+        >
           {(Object.keys(topicKeys) as Topic[]).map((item) => (
             <Link
               key={item}
               to="/trends"
               search={{ place: placeId, topic: item }}
               aria-current={topic === item ? "page" : undefined}
-              className={`inline-flex min-h-10 items-center rounded-lg border px-3 py-2 text-sm ${topic === item ? "border-primary bg-primary font-semibold text-primary-foreground" : "bg-card hover:bg-accent"}`}
+              className={`inline-flex min-h-11 items-center border-b-2 px-0.5 py-2 text-sm ${topic === item ? "border-primary font-semibold text-foreground" : "border-transparent text-muted-foreground hover:text-foreground"}`}
             >
               {t(topicKeys[item])}
             </Link>
@@ -122,9 +123,12 @@ export function TrendsPage({
             <div className="flex flex-wrap items-end justify-between gap-4">
               <div>
                 <h2 className="text-xl font-semibold">{t(topicKeys[topic])}</h2>
-                <p className="mt-1 max-w-2xl text-sm text-muted-foreground">
-                  {t(topicExplanationKeys[topic])}
-                </p>
+                <details className="detail-disclosure mt-2">
+                  <summary>{t("aboutMeasurement")}</summary>
+                  <p className="mt-2 max-w-xl text-sm text-muted-foreground">
+                    {t(topicExplanationKeys[topic])}
+                  </p>
+                </details>
               </div>
               {topic === "air" && (
                 <label className="flex flex-col gap-1 text-sm font-medium">
@@ -188,7 +192,7 @@ export function TrendsPage({
                   airMetric={pollutant}
                   headingLevel={3}
                 />
-                <section className="my-6 rounded-xl border bg-card p-4 sm:p-6">
+                <section className="my-6 border-y py-5">
                   <h3 className="text-sm font-medium text-muted-foreground">
                     {t(
                       topic === "air"
@@ -210,9 +214,7 @@ export function TrendsPage({
                     {reading.status !== "current" &&
                       ` · ${t("conditionStale")}`}
                   </p>
-                  <p className="mt-2 text-sm text-muted-foreground">
-                    {t("trendsStationScope")}
-                  </p>
+
                   {topic === "air" && <AirDetails reading={reading} />}
                 </section>
                 <MeasurementDetails

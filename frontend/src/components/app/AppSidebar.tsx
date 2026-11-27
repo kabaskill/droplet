@@ -22,7 +22,6 @@ import {
   SidebarContent,
   SidebarFooter,
   SidebarGroup,
-  SidebarGroupLabel,
   SidebarHeader,
   SidebarInput,
   SidebarMenu,
@@ -88,7 +87,6 @@ export function AppSidebar({
       </SidebarHeader>
       <SidebarContent className="overflow-hidden bg-sidebar">
         <SidebarGroup>
-          <SidebarGroupLabel>{t("navigation")}</SidebarGroupLabel>
           <nav aria-label={t("mainNavigation")}>
             <SidebarMenu>
               {navigation.map(({ to, label, icon }) => (
