@@ -118,6 +118,65 @@ class PlatformPostGISTests(unittest.TestCase):
                 correction.rollback()
             self.assertEqual(inserted, version("near"))
 
+    def test_assessment_uses_current_revision_and_respects_withdrawal(self):
+        from datetime import UTC, datetime
+        end = datetime.now(UTC).replace(minute=0, second=0, microsecond=0)
+        before = end - 24 * HOUR
+        with self.sessions() as session:
+            store_samples(session, self.station, self.dataset, [self.sample(before, 2), self.sample(end, 0)])
+        params = dict(station=self.station, metric="precipitation", resolution="hourly")
+        response = self.client.get("/api/v1/assessments", params=params)
+        self.assertEqual(200, response.status_code, response.text)
+        result = response.json()
+        self.assertEqual("current", result["availability"])
+        self.assertEqual(-2, result["change"]["delta"])
+        self.assertEqual("insufficient", result["history_status"])
+        self.assertIsNone(result["seasonal"])
+        with self.sessions() as session:
+            store_samples(session, self.station, self.dataset, [self.sample(end, 1, "validated")])
+        corrected = self.client.get("/api/v1/assessments", params=params).json()
+        self.assertEqual(-1, corrected["change"]["delta"])
+        self.assertEqual(2, corrected["current"]["revision"])
+        with self.sessions() as session:
+            withdrawal = self.sample(end, None, "withdrawn")
+            withdrawal.flags["archiveQuality"] = "validated"
+            store_samples(session, self.station, self.dataset, [withdrawal])
+        withdrawn = self.client.get("/api/v1/assessments", params=params).json()
+        self.assertEqual("withdrawn", withdrawn["availability"])
+        self.assertIsNone(withdrawn["change"])
+        self.assertEqual(422, self.client.get("/api/v1/assessments", params=params | {"resolution": "instant"}).status_code)
+        self.assertEqual(404, self.client.get("/api/v1/assessments", params=params | {"station": "missing"}).status_code)
+
+    def test_assessment_seasonal_projection_has_one_vote_per_day(self):
+        from calendar import monthrange
+        end = datetime.now(UTC).replace(minute=0, second=0, microsecond=0)
+        history = []
+        for year in range(end.year-5, end.year):
+            for day in range(1, monthrange(year, end.month)[1]+1):
+                stamp = datetime(year, end.month, day, end.hour, tzinfo=UTC)
+                history.extend([self.sample(stamp, 10), self.sample(stamp+HOUR/2, 1000)])
+        with self.sessions() as session:
+            store_samples(session, self.station, self.dataset, history+[self.sample(end, 0)])
+        response = self.client.get("/api/v1/assessments", params=dict(
+            station=self.station, metric="precipitation", resolution="hourly"))
+        self.assertEqual(200, response.status_code, response.text)
+        result = response.json()
+        self.assertEqual("sufficient", result["history_status"])
+        self.assertEqual("below", result["seasonal"]["classification"])
+        self.assertEqual(len(history)//2, result["seasonal"]["samples"])
+        self.assertEqual(10, result["seasonal"]["median"])
+        self.assertIsNone(result["record"])
+
+    def test_assessment_recent_baseline_can_cross_midnight(self):
+        from backend.platform.assessments import read_assessment
+        end = DAY + HOUR/4
+        with self.sessions() as session:
+            store_samples(session, self.station, self.dataset, [
+                self.sample(end-24.5*HOUR, 2), self.sample(end, 0)])
+            result = read_assessment(session, self.station, "precipitation", "hourly", now=end)
+        self.assertEqual(-2, result["change"]["delta"])
+        self.assertEqual(24.5, result["change"]["elapsed_hours"])
+
     def test_failed_window_does_not_commit_a_checkpoint(self):
         with self.sessions() as session:
             record_window(session, self.station, self.dataset, DAY, DAY + HOUR, "failed",

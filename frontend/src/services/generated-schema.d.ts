@@ -123,6 +123,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/assessments": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Assessment */
+        get: operations["getAssessment"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -135,6 +152,129 @@ export interface components {
             error?: string | null;
             /** Issues */
             issues?: components["schemas"]["Issue"][] | null;
+        };
+        /** Assessment */
+        Assessment: {
+            /** Interpretation Version */
+            interpretation_version: string;
+            /**
+             * Evaluated At
+             * Format: date-time
+             */
+            evaluated_at: string;
+            /**
+             * Valid Until
+             * Format: date-time
+             */
+            valid_until: string;
+            /**
+             * Availability
+             * @enum {string}
+             */
+            availability: "missing" | "withdrawn" | "future" | "stale" | "current";
+            current: components["schemas"]["AssessmentReading"] | null;
+            change: components["schemas"]["AssessmentChange"] | null;
+            seasonal: components["schemas"]["SeasonalComparison"] | null;
+            record: components["schemas"]["AvailableRecord"] | null;
+            /**
+             * History Status
+             * @enum {string}
+             */
+            history_status: "sufficient" | "insufficient";
+            /** Reference Years */
+            reference_years: number;
+            /** Official Condition */
+            official_condition: ("low" | "normal" | "high") | null;
+        };
+        /** AssessmentChange */
+        AssessmentChange: {
+            /**
+             * Direction
+             * @enum {string}
+             */
+            direction: "rising" | "falling" | "unchanged";
+            /** Delta */
+            delta: number;
+            /** Elapsed Hours */
+            elapsed_hours: number;
+            /** Evidence */
+            evidence: components["schemas"]["AssessmentEvidence"][];
+        };
+        /** AssessmentEvidence */
+        AssessmentEvidence: {
+            /** Observation Id */
+            observation_id: number;
+            /** Revision */
+            revision: number;
+            /**
+             * Observed At
+             * Format: date-time
+             */
+            observed_at: string;
+            /**
+             * Quality
+             * @enum {string}
+             */
+            quality: "unknown" | "provisional" | "validated" | "withdrawn";
+        };
+        /** AssessmentReading */
+        AssessmentReading: {
+            /** Id */
+            id: number;
+            /** Station Id */
+            station_id: string;
+            /** Metric Id */
+            metric_id: string;
+            /**
+             * Resolution
+             * @enum {string}
+             */
+            resolution: "instant" | "hourly" | "rolling_24h";
+            /**
+             * Start At
+             * Format: date-time
+             */
+            start_at: string;
+            /**
+             * End At
+             * Format: date-time
+             */
+            end_at: string;
+            /** Value */
+            value: number | null;
+            /** Unit */
+            unit: string;
+            /**
+             * Quality
+             * @enum {string}
+             */
+            quality: "unknown" | "provisional" | "validated" | "withdrawn";
+            /** Revision */
+            revision: number;
+            /** Source Url */
+            source_url: string;
+        };
+        /** AvailableRecord */
+        AvailableRecord: {
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "lowest" | "highest";
+            /**
+             * Start
+             * Format: date-time
+             */
+            start: string;
+            /**
+             * End
+             * Format: date-time
+             */
+            end: string;
+            /** Days */
+            days: number;
+            /** Evidence */
+            evidence: components["schemas"]["AssessmentEvidence"][];
         };
         /** Coverage */
         Coverage: {
@@ -245,6 +385,28 @@ export interface components {
              * @enum {string}
              */
             status: "observed" | "no_data";
+        };
+        /** SeasonalComparison */
+        SeasonalComparison: {
+            /**
+             * Classification
+             * @enum {string}
+             */
+            classification: "below" | "typical" | "above";
+            /** Lower */
+            lower: number;
+            /** Median */
+            median: number;
+            /** Upper */
+            upper: number;
+            /** Samples */
+            samples: number;
+            /** Years */
+            years: number[];
+            /** Month */
+            month: number;
+            /** Evidence */
+            evidence: components["schemas"]["AssessmentEvidence"][];
         };
         /** SeriesCoverage */
         SeriesCoverage: {
@@ -736,6 +898,57 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Coverage"];
+                };
+            };
+            /** @description Station or metric not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Invalid query parameters */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Data temporarily unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    getAssessment: {
+        parameters: {
+            query: {
+                station: string;
+                metric: string;
+                resolution: "instant" | "hourly" | "rolling_24h";
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Assessment"];
                 };
             };
             /** @description Station or metric not found */

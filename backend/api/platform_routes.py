@@ -141,6 +141,67 @@ class Coverage(BaseModel):
     next_offset: int | None
 
 
+class AssessmentEvidence(BaseModel):
+    observation_id: int
+    revision: int
+    observed_at: datetime
+    quality: Quality
+
+
+class AssessmentReading(BaseModel):
+    id: int
+    station_id: str
+    metric_id: str
+    resolution: Resolution
+    start_at: datetime
+    end_at: datetime
+    value: float | None
+    unit: str
+    quality: Quality
+    revision: int
+    source_url: str
+
+
+class AssessmentChange(BaseModel):
+    direction: Literal["rising", "falling", "unchanged"]
+    delta: float
+    elapsed_hours: float
+    evidence: list[AssessmentEvidence]
+
+
+class SeasonalComparison(BaseModel):
+    classification: Literal["below", "typical", "above"]
+    lower: float
+    median: float
+    upper: float
+    samples: int
+    years: list[int]
+    month: int
+    evidence: list[AssessmentEvidence]
+
+
+class AvailableRecord(BaseModel):
+    kind: Literal["lowest", "highest"]
+    start: datetime
+    end: datetime
+    days: int
+    evidence: list[AssessmentEvidence]
+
+
+class Assessment(BaseModel):
+    interpretation_version: str
+    evaluated_at: datetime
+    valid_until: datetime
+    availability: Literal["missing", "withdrawn", "future", "stale", "current"]
+    current: AssessmentReading | None
+    change: AssessmentChange | None
+    seasonal: SeasonalComparison | None
+    record: AvailableRecord | None
+    history_status: Literal["sufficient", "insufficient"]
+    reference_years: int
+    official_condition: Literal["low", "normal", "high"] | None
+
+
 Identifier = Annotated[str, Query(min_length=1, max_length=160)]
 Latitude = Annotated[float, Query(ge=-90, le=90)]
 Longitude = Annotated[float, Query(ge=-180, le=180)]
@@ -265,3 +326,18 @@ def coverage(station: Identifier, metric: Identifier | None = None, start: Aware
         series, windows = queries.coverage(session, station, metric, start, end, limit + 1, offset)
     return dict(station_id=station, series=series, windows=windows[:limit], status="observed" if series else "no_data",
                 next_offset=offset + limit if len(windows) > limit and offset + limit <= 10000 else None)
+
+
+@platform_router.get("/assessments", response_model=Assessment, operation_id="getAssessment", responses=NOT_FOUND)
+def assessment(station: Identifier, metric: Identifier, resolution: Resolution):
+    from backend.platform.assessments import TOPICS, read_assessment
+    if metric not in TOPICS:
+        fail(404, "unknown_metric", "Metric was not found")
+    expected = "instant" if metric in {"water_level", "discharge"} else "hourly"
+    if resolution != expected and not (metric == "precipitation" and resolution == "rolling_24h"):
+        fail(422, "unsupported_resolution", "Use the metric's source observation resolution")
+    with session_scope() as session:
+        limit_execution(session)
+        if not queries.station(session, station):
+            fail(404, "unknown_station", "Station was not found")
+        return read_assessment(session, station, metric, resolution)
