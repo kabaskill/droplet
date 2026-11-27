@@ -1,9 +1,11 @@
 import json
 import os
+from datetime import UTC, datetime
 from pathlib import Path
 from fastapi import APIRouter
 from fastapi.responses import FileResponse
 from backend.api.errors import fail
+from backend.cache.environment import cached_view
 from backend.platform.discovery import air_history as read_air_history, air_source_status
 from sqlalchemy import text
 from backend.models.database import session_scope
@@ -14,6 +16,7 @@ from backend.repositories.discovery import (
     evaluate_stations,
     rank_stations,
     summarize_topics,
+    snapshot_expiry,
 )
 
 discovery_router = APIRouter(prefix="/api/discovery", tags=["Place discovery"])
@@ -40,19 +43,37 @@ def place(place_id: str, topic: str = "water", metadata: str = ""):
             fail(404, "unknown_place")
         if metadata == "1":
             return dict(place=p)
-        stations = evaluate_stations(station_rows(session, place_id))
+        now = datetime.now(UTC)
+
+        def build_snapshot():
+            stations = evaluate_stations(station_rows(session, place_id), now)
+            data = summarize_topics(stations, TOPICS) if topic == "all" else rank_stations(stations, topic)
+            area = session.scalar(text("""
+                SELECT ST_AsGeoJSON(ST_SimplifyPreserveTopology(geom,0.0002))
+                FROM discovery_areas WHERE id=:ags
+            """), {"ags": p["ags"]})
+            return dict(data=data, boundary=json.loads(area) if area else None,
+                        validUntil=snapshot_expiry(stations, now).isoformat())
+
+        snapshot, cache = cached_view(
+            session, ["city", "v1", place_id, p["releaseId"], topic], build_snapshot, now=now,
+            expires_at=lambda value: datetime.fromisoformat(value["validUntil"]),
+        )
+        data = snapshot["data"]
+        # Ranking is valid until the next transition. Ages and pollutant states
+        # still advance on hits, and run status can change without a new reading.
+        evaluate_stations(data["stations"], now)
+        checks = session.execute(text("""
+            SELECT DISTINCT ON (source_id) source_id, started_at, finished_at, status
+            FROM source_runs WHERE mode='sync' ORDER BY source_id, started_at DESC
+        """)).mappings()
+        provider_checks = {
+            row["source_id"]: dict(startedAt=row["started_at"], finishedAt=row["finished_at"], status=row["status"])
+            for row in checks
+        }
         source_status = air_source_status(session) if topic in {"air", "all"} else None
-        area = session.scalar(text("""
-            SELECT ST_AsGeoJSON(ST_SimplifyPreserveTopology(geom,0.0002))
-            FROM discovery_areas WHERE id=:ags
-        """), {"ags": p["ags"]})
-    data = summarize_topics(stations, TOPICS) if topic == "all" else rank_stations(stations, topic)
-    return dict(
-        place=p,
-        boundary=json.loads(area) if area else None,
-        **data,
-        meta={"cache": "bypass", "source": source_status}
-    )
+    return dict(place=p, boundary=snapshot["boundary"], **data,
+                meta={"cache": cache["status"], "source": source_status, "providerChecks": provider_checks})
 
 
 @discovery_router.get("/stations/{station_id}")

@@ -12,6 +12,7 @@ from sqlalchemy import create_engine, text
 from sqlalchemy.orm import Session
 
 from backend.api.app import create_app
+from backend.repositories.environment import cache_generation
 from backend.platform.adapters import Batch, Sample, Station
 from backend.platform.storage import record_window, store_catalog, store_samples
 from backend.platform.sync import run_source
@@ -91,6 +92,31 @@ class PlatformPostGISTests(unittest.TestCase):
             "source": "dwd", "metric": "precipitation",
         }).json()["items"]
         self.assertIn(self.station, {item["id"] for item in stations})
+
+    def test_only_changed_observations_advance_city_generation(self):
+        with self.sessions() as session:
+            # Two cities sit inside and outside the 150 km discovery radius.
+            for name, longitude in (("near", 13.4), ("far", 7)):
+                session.execute(text("""
+                    INSERT INTO discovery_locations(id,name,aliases,search_name,municipality,district,
+                        state,ags,population,geom,release_id)
+                    VALUES(:id,:id,'{}',:id,'','','','',0,ST_SetSRID(ST_MakePoint(:lon,52.5),4326),'test')
+                """), {"id": name, "lon": longitude})
+            def version(place):
+                return cache_generation(session, ["city", "v1", place])
+            before = version("near")
+            far = version("far")
+            store_samples(session, self.station, self.dataset, [self.sample(DAY, 1)])
+            inserted = version("near")
+            self.assertNotEqual(before, inserted)
+            self.assertEqual(far, version("far"))
+            store_samples(session, self.station, self.dataset, [self.sample(DAY, 1)])
+            self.assertEqual(inserted, version("near"))
+            with session.begin_nested() as correction:
+                store_samples(session, self.station, self.dataset, [self.sample(DAY, 2)])
+                self.assertNotEqual(inserted, version("near"))
+                correction.rollback()
+            self.assertEqual(inserted, version("near"))
 
     def test_failed_window_does_not_commit_a_checkpoint(self):
         with self.sessions() as session:

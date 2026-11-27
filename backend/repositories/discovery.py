@@ -1,6 +1,6 @@
 """Local geographic discovery. Selection ranks stations, never merges measurements."""
 
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from sqlalchemy import text
 from backend.services.place_import import normalize
 from backend.repositories.water import freshness
@@ -42,6 +42,22 @@ def location(session, place_id):
     return dict(r) if r else None
 
 
+CURRENT_HOURS = {"water": 2, "discharge": 2, "air": 3, "temperature": 36, "rainfall": 36}
+
+
+def snapshot_expiry(stations, now):
+    # An unranked candidate can enter the current window and displace a primary.
+    expiry = now + timedelta(minutes=10)
+    for station in stations:
+        for topic, reading in station["readings"].items():
+            stamp = datetime.fromisoformat(reading["observedAt"])
+            for boundary in (stamp - timedelta(minutes=5),
+                             stamp + timedelta(hours=CURRENT_HOURS[topic], microseconds=1)):
+                if now < boundary < expiry:
+                    expiry = boundary
+    return expiry
+
+
 def evaluate_stations(stations, now=None):
     now = now or datetime.now(UTC)
     for station in stations:
@@ -50,7 +66,7 @@ def evaluate_stations(stations, now=None):
                 freshness(
                     datetime.fromisoformat(reading["observedAt"]),
                     now,
-                    2 if kind in ("water", "discharge") else 3 if kind == "air" else 36,
+                    CURRENT_HOURS[kind],
                 )
             )
             for pollutant in reading.get("pollutants", {}).values():

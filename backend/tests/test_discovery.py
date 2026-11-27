@@ -1,8 +1,8 @@
 """Deterministic station selection cannot turn proximity into city-wide evidence."""
 
 import unittest
-from datetime import UTC, datetime
-from backend.repositories.discovery import evaluate_stations, rank_stations, summarize_topics
+from datetime import UTC, datetime, timedelta
+from backend.repositories.discovery import evaluate_stations, rank_stations, snapshot_expiry, summarize_topics
 from backend.services.place_import import normalize
 
 
@@ -78,6 +78,15 @@ class DiscoveryTests(unittest.TestCase):
         evaluate_stations(rows, datetime(2026, 10, 30, 15, tzinfo=UTC))
         self.assertEqual(rows[0]["readings"]["water"]["status"], "stale")
         self.assertIsNone(rank_stations(rows, "water")["highlightedId"])
+
+    def test_snapshot_expires_when_a_candidate_enters_or_leaves_the_current_window(self):
+        now = datetime(2026, 10, 30, 12, tzinfo=UTC)
+        current = station("near", 1)
+        future = station("other", 10)
+        future["readings"]["water"]["observedAt"] = (now + timedelta(minutes=7)).isoformat()
+        self.assertEqual(snapshot_expiry([future], now), now + timedelta(minutes=2))
+        self.assertEqual(snapshot_expiry([current, future], now), now + timedelta(microseconds=1))
+        self.assertEqual(snapshot_expiry([], now), now + timedelta(minutes=10))
 
     def test_other_measurement_types_are_not_substituted(self):
         self.assertEqual(

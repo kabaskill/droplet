@@ -84,7 +84,7 @@ def create_app() -> FastAPI:
     @app.get("/readyz", tags=["Operations"])
     def readyz():
         with session_scope() as session:
-            session.execute(text("SELECT PostGIS_Version(), (SELECT backfill FROM synchronization_windows LIMIT 1)"))
+            session.execute(text("SELECT PostGIS_Version(), (SELECT backfill FROM synchronization_windows LIMIT 1), (SELECT observation_generation FROM discovery_stations LIMIT 1)"))
         return {"status": "ready"}
 
     app.include_router(api_router)

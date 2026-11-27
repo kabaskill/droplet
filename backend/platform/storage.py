@@ -7,6 +7,7 @@ from itertools import batched
 from sqlalchemy import text
 
 from backend.platform.catalog import POLLUTANTS
+from backend.repositories.environment import invalidate
 from backend.services.environment_contracts import digest
 
 TOPICS = {"water_level": "water", "precipitation": "rainfall", "temperature": "temperature",
@@ -74,6 +75,8 @@ def store_catalog(session, source, stations, now):
         session.execute(text("UPDATE discovery_stations SET active=false WHERE source=:source AND checked_at<:now"),
                         {"source": source, "now": now})
 
+    invalidate(session, families=[])
+
 
 def register_metrics(session, station, dataset, metrics):
     if metrics:
@@ -98,8 +101,14 @@ def store_samples(session, station, dataset, samples):
     for key in conflicts:
         del records[key]
     now = datetime.now(UTC)
+    changed = 0
     for group in batched(records.values(), 1000):
-        session.execute(UPSERT, dict(station=station, rows=json.dumps(group, allow_nan=False), ingested_at=now))
+        result = session.execute(UPSERT, dict(station=station, rows=json.dumps(group, allow_nan=False), ingested_at=now))
+        changed += result.rowcount
+    if changed:
+        session.execute(text("""
+            UPDATE discovery_stations SET observation_generation=observation_generation+1 WHERE id=:station
+        """), {"station": station})
     return sum(row["value"] is not None for row in records.values()), len(conflicts)
 
 

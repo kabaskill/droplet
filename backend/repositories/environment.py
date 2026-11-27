@@ -36,7 +36,18 @@ def seed_cache_scopes(session):
 
 
 def cache_generation(session, identity):
-    namespace = generation(session)[0]
+    version = generation(session)
+    if identity[0] == "city":
+        # Catalogue changes advance the global generation. Between those
+        # changes, every nearby observation write strictly increases this sum.
+        nearby = session.scalar(text("""
+            SELECT coalesce(sum(s.observation_generation),0)::bigint
+            FROM discovery_locations p JOIN discovery_stations s
+                ON ST_DWithin(s.geom::geography,p.geom::geography,150000)
+            WHERE p.id=:place AND s.active
+        """), {"place": identity[2]})
+        return [*version, nearby]
+    namespace = version[0]
     kind = identity[0]
     families = [] if kind == 'metadata' else ['water'] if kind in {'gauges', 'gauge', 'gauge-history'} else list(PRODUCTS)
     rows = session.scalars(select(EnvironmentVersion).where(EnvironmentVersion.id.in_(['metadata', *families]))
