@@ -1,4 +1,4 @@
-import { useNavigate, useSearch } from "@tanstack/react-router"
+import { Link, useNavigate, useSearch } from "@tanstack/react-router"
 import { useLayoutEffect, useRef } from "react"
 import {
   ArrowLeft01Icon,
@@ -131,6 +131,7 @@ function ReadingAge({
 }
 
 function TopicDetail({
+  placeId,
   topic,
   primary,
   nearby,
@@ -139,6 +140,7 @@ function TopicDetail({
   select,
   inspect,
 }: {
+  placeId: string
   topic: Topic
   primary?: NearbyStation
   nearby: NearbyStation[]
@@ -174,6 +176,7 @@ function TopicDetail({
       </h3>
       {reading && primary ? (
         <>
+          <ConditionAssessment stationId={primary.id} topic={topic} />
           <p className="mt-4 text-4xl font-semibold tracking-tight text-foreground tabular-nums">
             <ReadingValue topic={topic} reading={reading} />
           </p>
@@ -192,7 +195,13 @@ function TopicDetail({
             <StationLocation station={primary} includeProvider />
           </p>
           <ReadingAge reading={reading} />
-          <ConditionAssessment stationId={primary.id} topic={topic} />
+          <Link
+            to="/trends"
+            search={{ place: placeId, topic, station: primary.id }}
+            className="my-3 inline-flex min-h-10 items-center rounded-lg bg-primary px-4 py-2 font-medium text-primary-foreground"
+          >
+            {t("trendsView")}
+          </Link>
           {topic === "air" && <AirDetails reading={reading} />}
           <MeasurementDetails
             initiallyOpen
@@ -297,6 +306,7 @@ export function CityMeasurements({
         </button>
         <TopicDetail
           key={activeTopic}
+          placeId={overview.place.id}
           topic={activeTopic}
           primary={group.primaryId ? stations.get(group.primaryId) : undefined}
           nearby={nearby}
@@ -314,6 +324,13 @@ export function CityMeasurements({
       <p className="mb-4 text-sm leading-relaxed text-muted-foreground">
         {t("cityOverviewIntro")}
       </p>
+      <Link
+        to="/trends"
+        search={{ place: overview.place.id }}
+        className="mb-4 inline-flex min-h-9 items-center text-sm font-medium text-primary underline"
+      >
+        {t("trendsView")}
+      </Link>
       <ul className="divide-y divide-border overflow-hidden rounded-xl border bg-card">
         {topics.map((topic) => {
           const id = overview.topics[topic].primaryId

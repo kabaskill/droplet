@@ -6,6 +6,7 @@ import {
   ArrowDown01Icon,
   DropletIcon,
   MapsIcon,
+  ChartLineData02Icon,
   Location01Icon,
   RefreshIcon,
   UserShieldIcon,
@@ -35,11 +36,13 @@ import {
 
 const navigation = [
   { to: "/", label: "explore", icon: MapsIcon },
+  { to: "/trends", label: "trends", icon: ChartLineData02Icon },
   { to: "/account", label: "account", icon: UserShieldIcon },
 ] as const
 
 export function AppSidebar({
   path,
+  place,
   onProtectedLink,
   search,
   onSearch,
@@ -51,6 +54,7 @@ export function AppSidebar({
 }: {
   onProtectedLink?: (path: "/account") => void
   path: string
+  place?: string | null
   search: string
   onSearch: (value: string) => void
   onSubmitSearch: () => void
@@ -97,11 +101,14 @@ export function AppSidebar({
                   >
                     <Link
                       to={to}
+                      search={
+                        to === "/account" ? {} : { place: place ?? undefined }
+                      }
                       aria-current={path === to ? "page" : undefined}
                       onClick={(event) => {
                         if (
                           onProtectedLink &&
-                          to !== "/" &&
+                          to === "/account" &&
                           !event.metaKey &&
                           !event.ctrlKey &&
                           !event.shiftKey &&

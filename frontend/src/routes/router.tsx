@@ -17,19 +17,33 @@ const rootRoute = createRootRoute({
   notFoundComponent: NotFound,
 })
 const routeTree = rootRoute.addChildren([
-  ...(["/", "/account"] as const).map((path) =>
+  ...(["/", "/account", "/trends"] as const).map((path) =>
     createRoute({
       getParentRoute: () => rootRoute,
       path,
       component: CityApp,
       validateSearch: (
         search: Record<string, unknown>
-      ): { place?: string; topic?: Topic } => ({
+      ): {
+        place?: string
+        topic?: Topic
+        station?: string
+        pollutant?: "pm25" | "pm10" | "no2" | "o3"
+      } => ({
         topic:
           typeof search.topic === "string" &&
           Object.hasOwn(topicKeys, search.topic)
             ? (search.topic as Topic)
             : undefined,
+        pollutant:
+          search.pollutant === "pm25" ||
+          search.pollutant === "pm10" ||
+          search.pollutant === "no2" ||
+          search.pollutant === "o3"
+            ? search.pollutant
+            : undefined,
+        station:
+          typeof search.station === "string" ? search.station : undefined,
         place: typeof search.place === "string" ? search.place : undefined,
       }),
     })

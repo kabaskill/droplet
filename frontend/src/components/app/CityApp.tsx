@@ -9,8 +9,14 @@ import { SignInDialog } from "@/features/auth/SignInOptions"
 import { AccountProfile } from "@/features/auth/AccountProfile"
 import { accountSecurityUrl } from "@/features/auth/keycloak"
 import { Button } from "@/components/ui/button"
-import { cityOverviewQuery, type Discovery } from "@/services/discovery-api"
+import {
+  cityOverviewQuery,
+  type Discovery,
+  type Topic,
+} from "@/services/discovery-api"
+import type { Pollutant } from "@/services/measurement-topics"
 import { RefreshResult, compareReadings } from "./RefreshResult"
+import { TrendsPage } from "./TrendsPage"
 import { DiscoveryMap } from "@/components/app/DiscoveryMap"
 import { CityResults, citySearchOptions } from "@/components/app/CityResults"
 import {
@@ -109,7 +115,7 @@ function CityWorkspace() {
       return { latest, changed: compareReadings(previous, latest) }
     },
   })
-  const refreshPlace = path === "/" ? cityId : null
+  const refreshPlace = path === "/" || path === "/trends" ? cityId : null
   const refreshVisible = !!refreshPlace && refresh.variables === refreshPlace
   const save = useMutation({
     mutationFn: ({
@@ -141,8 +147,13 @@ function CityWorkspace() {
     searchIntent.current++
     setOpenMobile(false)
     void navigate({
-      to: "/",
-      search: { place: id },
+      to: path === "/trends" ? "/trends" : "/",
+      search: (old: { topic?: Topic; pollutant?: Pollutant }) => ({
+        place: id,
+        ...(path === "/trends"
+          ? { topic: old.topic, pollutant: old.pollutant }
+          : {}),
+      }),
     })
   }
   const submitSearch = async () => {
@@ -181,9 +192,9 @@ function CityWorkspace() {
         change={async (action) => {
           // An implicit selection follows the saved default. Capture the current
           // city (or the empty map) before an edit can change that default.
-          if (path === "/" && selection === undefined) {
+          if ((path === "/" || path === "/trends") && selection === undefined) {
             await navigate({
-              to: "/",
+              to: path,
               search: (old: Record<string, unknown>) => ({
                 ...old,
                 place: selected ?? "",
@@ -216,6 +227,7 @@ function CityWorkspace() {
       <SignInDialog dialog={dialog} intent={loginIntent} />
       <AppSidebar
         path={path}
+        place={cityId}
         onProtectedLink={
           auth.status === "authenticated"
             ? undefined
@@ -314,6 +326,8 @@ function CityWorkspace() {
               remove={(id) => save.mutate({ id, remove: true })}
             />
           </Account>
+        ) : path === "/trends" ? (
+          <TrendsPage placeId={cityId} renderActions={renderActions} />
         ) : (
           <div className="min-h-0 flex-1 overflow-hidden">
             <DiscoveryMap
