@@ -61,10 +61,7 @@ export function formatters(locale: Locale, timeZone: string, now = Date.now()) {
       unitDisplay: unit === "hour" ? "long" : "short",
       maximumFractionDigits: 1,
     }).format(value)
-  const relative = (value: string | null) => {
-    const date = validDate(value)
-    if (!date) return t("unavailable")
-    const minutes = (date.getTime() - now) / 60000
+  const relativeMinutes = (minutes: number) => {
     const [amount, unit] =
       Math.abs(minutes) < 60
         ? ([minutes, "minute"] as const)
@@ -75,6 +72,12 @@ export function formatters(locale: Locale, timeZone: string, now = Date.now()) {
       Math.round(amount),
       unit
     )
+  }
+  const relative = (value: string | null) => {
+    const date = validDate(value)
+    return date
+      ? relativeMinutes((date.getTime() - now) / 60000)
+      : t("unavailable")
   }
   const plural = (
     key: "chart" | "recentPoints",
@@ -111,6 +114,7 @@ export function formatters(locale: Locale, timeZone: string, now = Date.now()) {
     time,
     unit,
     relative,
+    relativeMinutes,
     plural,
     placeName,
     condition,

@@ -54,7 +54,13 @@ const providers = {
 
 const topics = Object.keys(topicKeys) as Topic[]
 
-function ReadingValue({ topic, reading }: { topic: Topic; reading: Reading }) {
+export function ReadingValue({
+  topic,
+  reading,
+}: {
+  topic: Topic
+  reading: Reading
+}) {
   const { t, number } = useI18n()
   if (topic === "air") return t(airClassKeys[reading.value] ?? "unavailable")
   return (
@@ -92,7 +98,7 @@ function ReadingAge({
   reading: Reading
   compact?: boolean
 }) {
-  const { t, relative, time } = useI18n()
+  const { t, relativeMinutes, time } = useI18n()
   return (
     <span
       className={`mt-1 flex flex-wrap items-center gap-x-1.5 text-xs text-muted-foreground ${compact ? "justify-end" : ""}`}
@@ -117,7 +123,7 @@ function ReadingAge({
         dateTime={reading.observedAt}
         title={time(reading.observedAt)}
       >
-        {relative(reading.observedAt)}
+        {relativeMinutes(-reading.ageMinutes)}
       </time>
     </span>
   )
@@ -130,12 +136,14 @@ function TopicDetail({
   radius,
   airStatus,
   select,
+  inspect,
 }: {
   topic: Topic
   primary?: NearbyStation
   nearby: NearbyStation[]
   radius: number
   airStatus?: Discovery["meta"]
+  inspect: (topic: Topic, trigger: HTMLButtonElement) => void
   select: (id: string) => void
 }) {
   const { t, number } = useI18n()
@@ -174,10 +182,11 @@ function TopicDetail({
           <button
             type="button"
             className="mt-2 block text-left text-xs leading-snug font-medium text-primary underline decoration-primary/40 underline-offset-2 hover:decoration-current"
-            onClick={() => select(primary.id)}
+            onClick={(event) => inspect(topic, event.currentTarget)}
           >
-            {primary.name}
+            {t("whereMeasured")}
           </button>
+          <p className="mt-2 text-sm font-medium">{primary.name}</p>
           <p className="mt-1 text-xs leading-snug text-muted-foreground">
             <StationLocation station={primary} includeProvider />
           </p>
@@ -239,8 +248,10 @@ function TopicDetail({
 export function CityMeasurements({
   overview,
   select,
+  inspect,
 }: {
   overview: Discovery
+  inspect: (topic: Topic, trigger: HTMLButtonElement) => void
   select: (id: string) => void
 }) {
   const { t } = useI18n()
@@ -290,6 +301,7 @@ export function CityMeasurements({
           radius={group.radiusKm}
           airStatus={overview.meta}
           select={select}
+          inspect={inspect}
         />
       </section>
     )
@@ -350,6 +362,119 @@ export function CityMeasurements({
           )
         })}
       </ul>
+    </section>
+  )
+}
+
+export function ReadingSource({
+  topic,
+  source,
+  candidates,
+  selectedId,
+  select,
+  close,
+}: {
+  topic: Topic
+  source: NearbyStation
+  candidates: NearbyStation[]
+  selectedId?: string
+  select: (id: string) => void
+  close: () => void
+}) {
+  const { t, time } = useI18n()
+  const heading = useRef<HTMLHeadingElement>(null)
+  useLayoutEffect(() => {
+    heading.current?.focus()
+  }, [topic])
+  const others = candidates
+    .filter((station) => station.id !== source.id)
+    .sort((a, b) => (a.distanceKm ?? Infinity) - (b.distanceKm ?? Infinity))
+  const inspected = others.find((station) => station.id === selectedId)
+  const inspectedRow = useRef<HTMLLIElement>(null)
+  useLayoutEffect(() => {
+    inspectedRow.current?.scrollIntoView({ block: "nearest" })
+  }, [inspected?.id])
+  const river = topic === "water" || topic === "discharge"
+  function observation(station: NearbyStation) {
+    const reading = station.readings[topic]
+    if (!reading) return null
+    return (
+      <>
+        <p className="mt-1 text-xl font-semibold">
+          <ReadingValue topic={topic} reading={reading} />
+        </p>
+        <p className="text-sm">
+          <StationLocation station={station} includeProvider />
+        </p>
+        {station.inArea !== true && (
+          <p className="text-xs text-muted-foreground">
+            {t(station.inArea === false ? "outsideArea" : "boundaryUnknown")}
+          </p>
+        )}
+        <p className="mt-2 text-xs">
+          <time dateTime={reading.observedAt}>{time(reading.observedAt)}</time>
+          {reading.status !== "current" && <> · {t("conditionStale")}</>}
+        </p>
+      </>
+    )
+  }
+  return (
+    <section
+      className="space-y-4"
+      onKeyDown={(event) => {
+        if (event.key === "Escape") close()
+      }}
+    >
+      <button
+        type="button"
+        onClick={close}
+        className="flex items-center gap-1 text-sm font-medium text-primary hover:underline"
+      >
+        <ProductIcon icon={ArrowLeft01Icon} size={16} />
+        {t("backToReadings")}
+      </button>
+      <div>
+        <p className="text-xs text-muted-foreground">{t(topicKeys[topic])}</p>
+        <h3 ref={heading} tabIndex={-1} className="mt-1 text-lg font-semibold">
+          {t("whereMeasured")}
+        </h3>
+      </div>
+      <div className="rounded-xl border bg-card p-4">
+        <h4 className="font-semibold">{source.name}</h4>
+        {observation(source)}
+      </div>
+      <p className="text-xs text-muted-foreground">{t("sourceMapKey")}</p>
+      {others.length > 0 && (
+        <div>
+          <h4 className="font-semibold">
+            {t(river ? "sameRiverGauges" : "otherStations")}
+          </h4>
+          <ul className="mt-2 divide-y rounded-xl border bg-card px-3">
+            {others.map((station) => (
+              <li
+                key={station.id}
+                ref={inspected?.id === station.id ? inspectedRow : undefined}
+              >
+                <button
+                  type="button"
+                  aria-expanded={inspected?.id === station.id}
+                  className="w-full py-2 text-left text-sm font-medium text-primary hover:underline"
+                  onClick={() =>
+                    select(
+                      inspected?.id === station.id ? source.id : station.id
+                    )
+                  }
+                >
+                  {station.name}
+                </button>
+                {inspected?.id === station.id && (
+                  <div className="pb-3">{observation(station)}</div>
+                )}
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
     </section>
   )
 }

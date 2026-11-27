@@ -26,6 +26,7 @@ export type Reading = {
   windowStart: string | null
   status: string
   sourceUrl: string
+  ageMinutes: number
   evidence: Evidence
   condition: string | null
   incomplete?: boolean
@@ -67,6 +68,10 @@ export type Discovery = {
   >
   representative: false
   meta?: {
+    providerChecks?: Record<
+      string,
+      { startedAt: string; finishedAt: string | null; status: string }
+    >
     source?: {
       status: string
       lastAttempt: string | null
@@ -81,4 +86,15 @@ export async function discoveryRequest<T>(
   const r = await fetch(`/api/discovery${path}`, { signal })
   if (!r.ok) throw new Error("discovery_unavailable")
   return r.json()
+}
+
+export function cityOverviewQuery(place: string) {
+  return {
+    queryKey: ["city-discovery", place, "overview"],
+    queryFn: ({ signal }: { signal: AbortSignal }) =>
+      discoveryRequest<Discovery>(
+        `/locations/${encodeURIComponent(place)}?topic=all`,
+        signal
+      ),
+  }
 }

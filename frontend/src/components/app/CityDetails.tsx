@@ -2,14 +2,23 @@ import { Button } from "@/components/ui/button"
 import { useEffect, useRef, type ReactNode } from "react"
 import { useI18n } from "@/i18n/use-i18n"
 import type { UseQueryResult } from "@tanstack/react-query"
-import type { Discovery, NearbyStation } from "@/services/discovery-api"
-import { CityMeasurements, SelectedStation } from "./CityMeasurements"
+import type { Discovery, NearbyStation, Topic } from "@/services/discovery-api"
+import {
+  CityMeasurements,
+  SelectedStation,
+  ReadingSource,
+} from "./CityMeasurements"
 
 export function CityDetails({
   selected,
   city,
   active,
   select,
+  sourceTopic,
+  source,
+  candidates,
+  inspect,
+  exitInspection,
   dismiss,
   close,
   actions,
@@ -18,13 +27,19 @@ export function CityDetails({
   city: UseQueryResult<Discovery, Error>
   active?: NearbyStation
   select: (id: string) => void
+  sourceTopic?: Topic
+  source?: NearbyStation
+  candidates: NearbyStation[]
+  inspect: (topic: Topic) => void
+  exitInspection: () => void
   dismiss: () => void
   close: () => void
   actions: ReactNode
 }) {
   const { t } = useI18n()
   const detailRef = useRef<HTMLElement>(null)
-  const activeId = active?.id
+  const trigger = useRef<HTMLElement | null>(null)
+  const activeId = sourceTopic ? undefined : active?.id
   useEffect(() => {
     if (activeId) {
       detailRef.current?.focus({ preventScroll: true })
@@ -41,7 +56,7 @@ export function CityDetails({
 
   return (
     <aside
-      className="relative min-h-0 w-full flex-1 overflow-y-auto overscroll-contain border-t border-border bg-background text-sm md:h-full md:w-[clamp(22rem,43vw,32rem)] md:flex-none md:border-t-0 md:border-l"
+      className="relative min-h-0 w-full flex-1 overflow-y-auto overscroll-contain border-t border-border bg-background text-sm md:h-full md:w-[min(50%,32rem)] md:flex-none md:border-t-0 md:border-l"
       aria-label={t("cityOverview")}
     >
       <header className="border-b border-border bg-card px-4 py-3.5 sm:px-5 sm:py-4">
@@ -81,14 +96,33 @@ export function CityDetails({
           </p>
         ) : (
           city.data && (
-            <CityMeasurements
-              key={city.data.place.id}
-              overview={city.data}
-              select={select}
-            />
+            <div hidden={!!sourceTopic}>
+              <CityMeasurements
+                key={city.data.place.id}
+                overview={city.data}
+                select={select}
+                inspect={(topic, button) => {
+                  trigger.current = button
+                  inspect(topic)
+                }}
+              />
+            </div>
           )
         )}
-        {active && (
+        {sourceTopic && source && (
+          <ReadingSource
+            topic={sourceTopic}
+            source={source}
+            candidates={candidates}
+            selectedId={active?.id}
+            select={select}
+            close={() => {
+              exitInspection()
+              requestAnimationFrame(() => trigger.current?.focus())
+            }}
+          />
+        )}
+        {!sourceTopic && active && (
           <section
             ref={detailRef}
             tabIndex={-1}

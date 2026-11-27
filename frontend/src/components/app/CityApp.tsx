@@ -2,18 +2,15 @@ import { useI18n } from "@/i18n/use-i18n"
 import { DisplayPreferences } from "@/i18n/DisplayPreferences"
 import { useEffect, useRef, useState, type ReactNode } from "react"
 import { useNavigate, useRouterState } from "@tanstack/react-router"
-import {
-  useMutation,
-  useQuery,
-  useQueryClient,
-  useIsFetching,
-} from "@tanstack/react-query"
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
 import { useAuthStore } from "@/features/auth/auth-store"
 import type { LoginIntent } from "@/features/auth/types"
 import { SignInDialog } from "@/features/auth/SignInOptions"
 import { AccountProfile } from "@/features/auth/AccountProfile"
 import { accountSecurityUrl } from "@/features/auth/keycloak"
 import { Button } from "@/components/ui/button"
+import { cityOverviewQuery, type Discovery } from "@/services/discovery-api"
+import { RefreshResult, compareReadings } from "./RefreshResult"
 import { DiscoveryMap } from "@/components/app/DiscoveryMap"
 import { CityResults, citySearchOptions } from "@/components/app/CityResults"
 import {
@@ -77,7 +74,6 @@ function CityWorkspace() {
     },
     [path]
   )
-  const refreshing = useIsFetching({ queryKey: ["city-discovery"] }) > 0
   const places = useQuery({
     queryKey: ["water-places", auth.user?.subject, WATER_VIEW_VERSION],
     queryFn: ({ signal }) =>
@@ -91,6 +87,26 @@ function CityWorkspace() {
     saved.find((p) => p.isDefault && p.regionId.startsWith("bkg:"))?.regionId ??
     null
   const cityId = selected?.startsWith("bkg:") ? selected : null
+  const refresh = useMutation({
+    mutationFn: async (place: string) => {
+      const query = cityOverviewQuery(place)
+      const previous = client.getQueryData<Discovery>(query.queryKey)
+      const [latest] = await Promise.all([
+        client.fetchQuery({ ...query, staleTime: 0 }),
+        client.invalidateQueries(
+          { queryKey: ["measurement-details"] },
+          { throwOnError: true }
+        ),
+        client.invalidateQueries(
+          { queryKey: ["environmental-sources"] },
+          { throwOnError: true }
+        ),
+      ])
+      return { latest, changed: compareReadings(previous, latest) }
+    },
+  })
+  const refreshPlace = path === "/" ? cityId : null
+  const refreshVisible = !!refreshPlace && refresh.variables === refreshPlace
   const save = useMutation({
     mutationFn: ({
       id,
@@ -207,11 +223,13 @@ function CityWorkspace() {
           setSearch(value)
         }}
         onSubmitSearch={() => void submitSearch()}
-        refreshing={refreshing}
+        refreshEnabled={!!refreshPlace}
+        refreshing={refreshVisible && refresh.isPending}
         onRefresh={() => {
-          void client.invalidateQueries({ queryKey: ["city-discovery"] })
-          void client.invalidateQueries({ queryKey: ["measurement-details"] })
-          void client.invalidateQueries({ queryKey: ["environmental-sources"] })
+          if (refreshPlace) {
+            setOpenMobile(false)
+            refresh.mutate(refreshPlace)
+          }
         }}
       >
         <CityResults
@@ -230,6 +248,29 @@ function CityWorkspace() {
             <DisplayPreferences />
           </div>
         </div>
+        {refreshVisible && (
+          <div className="absolute right-3 bottom-3 z-20 max-h-[40dvh] w-[min(22rem,calc(100%-1.5rem))] overflow-y-auto overscroll-contain rounded-xl border bg-popover p-3 text-sm text-popover-foreground shadow-lg sm:right-4 sm:bottom-4">
+            {refresh.data ? (
+              <RefreshResult result={refresh.data} dismiss={refresh.reset} />
+            ) : (
+              <div className="flex items-start justify-between gap-3">
+                <p role="status">
+                  {t(refresh.isError ? "refreshFailed" : "updating")}
+                </p>
+                {refresh.isError && (
+                  <button
+                    type="button"
+                    aria-label={t("refreshDismiss")}
+                    className="px-2"
+                    onClick={refresh.reset}
+                  >
+                    ×
+                  </button>
+                )}
+              </div>
+            )}
+          </div>
+        )}
         {auth.error && (
           <p
             role="alert"

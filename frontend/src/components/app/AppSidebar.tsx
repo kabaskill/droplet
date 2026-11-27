@@ -44,6 +44,7 @@ export function AppSidebar({
   search,
   onSearch,
   onSubmitSearch,
+  refreshEnabled,
   refreshing,
   onRefresh,
   children,
@@ -53,6 +54,7 @@ export function AppSidebar({
   search: string
   onSearch: (value: string) => void
   onSubmitSearch: () => void
+  refreshEnabled: boolean
   refreshing: boolean
   onRefresh: () => void
   children: ReactNode
@@ -183,7 +185,7 @@ export function AppSidebar({
         <SidebarSeparator />
         <SidebarMenuButton
           className="h-auto min-h-8 whitespace-normal [&>span:last-child]:overflow-visible [&>span:last-child]:whitespace-normal"
-          disabled={refreshing}
+          disabled={!refreshEnabled || refreshing}
           onClick={onRefresh}
           tooltip={t("refreshObservations")}
         >

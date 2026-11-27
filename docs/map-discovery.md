@@ -26,7 +26,9 @@ Current readings rank first. Water topics also consider whether the same river n
 
 Search requires at least two characters. Press Enter to choose the first match for the current text. The five overview rows open into full-width detail views with time ranges, station comparisons, source information and known gaps. Select a map marker to inspect an individual station.
 
-City requests read the database. Celery workers acquire observations independently on each provider’s schedule. Freshness is calculated from the observation time on each response. The current thresholds are two hours for river level and flow, three hours for air quality and 36 hours for weather. Older readings retain their timestamps. The UBA import also allows three hours for publication, so a recently imported reading can already be labelled “last known.”
+City requests share a public Redis snapshot per place and topic. PostgreSQL supplies the observations and a transactional cache generation. A station catalogue import invalidates city snapshots nationally. A committed observation insert, correction or withdrawal invalidates snapshots within the 150 km station search radius. Entries expire after at most ten minutes, or earlier when a candidate could change freshness and affect ranking. Each response recomputes reading ages and includes the latest incremental check for each provider. `meta.cache` reports `hit`, `miss` or `bypass` (Redis unavailable).
+
+Workers check providers independently. River level and flow stay current for two hours, air quality for three hours and weather for 36 hours, measured from observation time. The city overview polls every minute. Manual Refresh compares the displayed city readings with the latest snapshot and reports changed topics, station measurement times and provider check status.
 
 ## Reproduce locally
 

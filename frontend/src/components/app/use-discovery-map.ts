@@ -16,12 +16,14 @@ export function useDiscoveryMap({
   city,
   stations,
   activeId,
+  sourceId,
   selectRef,
 }: {
   selected: string | null
   city: { data?: Discovery }
   stations: NearbyStation[]
   activeId?: string | null
+  sourceId?: string
   selectRef: React.RefObject<(id: string) => void>
 }) {
   const { locale } = useI18n()
@@ -102,6 +104,10 @@ export function useDiscoveryMap({
         cluster: true,
         clusterRadius: 35,
         clusterMaxZoom: 8,
+      })
+      m.addSource("reading-stations", {
+        type: "geojson",
+        data: { type: "FeatureCollection", features: [] },
       })
       m.addSource("location", {
         type: "geojson",
@@ -187,10 +193,52 @@ export function useDiscoveryMap({
           "text-halo-width": 3,
         },
       })
-      m.on("click", "station-points", (e) => {
-        const id = e.features?.[0]?.properties?.id
-        if (id) selectRef.current(id)
+      m.addLayer({
+        id: "reading-points",
+        type: "circle",
+        source: "reading-stations",
+        paint: {
+          "circle-color": ["get", "color"],
+          "circle-radius": [
+            "case",
+            ["get", "source"],
+            10,
+            ["get", "selected"],
+            9,
+            6,
+          ],
+          "circle-stroke-color": "white",
+          "circle-stroke-width": 2,
+        },
+        layout: {
+          "circle-sort-key": [
+            "case",
+            ["get", "source"],
+            2,
+            ["get", "selected"],
+            1,
+            0,
+          ],
+        },
       })
+      m.addLayer({
+        id: "reading-source-ring",
+        type: "circle",
+        source: "reading-stations",
+        filter: ["==", ["get", "source"], true],
+        paint: {
+          "circle-radius": 13,
+          "circle-opacity": 0,
+          "circle-stroke-color": "#176e91",
+          "circle-stroke-width": 3,
+        },
+      })
+      for (const layer of ["station-points", "reading-points"]) {
+        m.on("click", layer, (e) => {
+          const id = e.features?.[0]?.properties?.id
+          if (id) selectRef.current(id)
+        })
+      }
       m.on("click", "station-clusters", async (e) => {
         const f = e.features?.[0]
         if (!f || f.geometry.type !== "Point") return
@@ -199,7 +247,11 @@ export function useDiscoveryMap({
         ).getClusterExpansionZoom(f.properties.cluster_id)
         m.easeTo({ center: f.geometry.coordinates as [number, number], zoom })
       })
-      for (const id of ["station-points", "station-clusters"]) {
+      for (const id of [
+        "station-points",
+        "reading-points",
+        "station-clusters",
+      ]) {
         m.on("mouseenter", id, () => {
           m.getCanvas().style.cursor = "pointer"
         })
@@ -248,7 +300,7 @@ export function useDiscoveryMap({
   }, [ready, locale, resolvedTheme])
   useEffect(() => {
     if (!ready || !map.current?.getSource("stations")) return
-    ;(map.current.getSource("stations") as GeoJSONSource).setData({
+    const points: GeoJSON.FeatureCollection<GeoJSON.Point> = {
       type: "FeatureCollection",
       features: stations.map((station) => ({
         type: "Feature",
@@ -259,6 +311,7 @@ export function useDiscoveryMap({
         properties: {
           id: station.id,
           selected: station.id === activeId,
+          source: station.id === sourceId,
           label: station.name,
           color:
             station.source === "pegelonline"
@@ -268,7 +321,17 @@ export function useDiscoveryMap({
                 : "#16806d",
         },
       })),
-    })
+    }
+    const empty: GeoJSON.FeatureCollection = {
+      type: "FeatureCollection",
+      features: [],
+    }
+    ;(map.current.getSource("stations") as GeoJSONSource).setData(
+      sourceId ? empty : points
+    )
+    ;(map.current.getSource("reading-stations") as GeoJSONSource).setData(
+      sourceId ? points : empty
+    )
     ;(map.current.getSource("location") as GeoJSONSource).setData({
       type: "FeatureCollection",
       features: city.data
@@ -293,7 +356,7 @@ export function useDiscoveryMap({
         ? [{ type: "Feature", geometry: city.data.boundary, properties: {} }]
         : [],
     })
-  }, [ready, stations, city.data, activeId])
+  }, [ready, stations, city.data, activeId, sourceId])
   const lat = city.data?.place.latitude
   const lon = city.data?.place.longitude
   useEffect(() => {
@@ -303,7 +366,13 @@ export function useDiscoveryMap({
       map.current?.fitBounds(GERMANY_BOUNDS, { padding: 65, duration: 700 })
       return
     }
-    const destination = `${selected}:${lat}:${lon}`
+    const destination = [
+      selected,
+      lat,
+      lon,
+      sourceId,
+      sourceId && activeId,
+    ].join(":")
     if (
       ready &&
       lat !== undefined &&
@@ -312,16 +381,48 @@ export function useDiscoveryMap({
     ) {
       lastFlown.current = destination
       const bounds = new maplibregl.LngLatBounds([lon, lat], [lon, lat])
-      for (const station of stations)
-        bounds.extend([station.longitude, station.latitude])
+      for (const station of stations) {
+        if (!sourceId || station.id === sourceId || station.id === activeId)
+          bounds.extend([station.longitude, station.latitude])
+      }
+      const area = city.data?.boundary
+      if (
+        sourceId &&
+        area &&
+        (area.type === "Polygon" || area.type === "MultiPolygon")
+      ) {
+        const polygons =
+          area.type === "Polygon" ? [area.coordinates] : area.coordinates
+        for (const polygon of polygons)
+          for (const [x, y] of polygon[0]) bounds.extend([x, y])
+      }
+      const padding = Math.min(
+        40,
+        Math.floor(map.current.getCanvas().clientHeight / 7),
+        Math.floor(map.current.getCanvas().clientWidth / 7)
+      )
       map.current?.fitBounds(bounds, {
-        padding: { top: 80, bottom: 45, left: 45, right: 45 },
+        padding: {
+          top: padding * 2,
+          bottom: padding,
+          left: padding,
+          right: padding,
+        },
         maxZoom: 10,
         duration: 1000,
         essential: false,
       })
     }
-  }, [ready, lat, lon, selected, stations])
+  }, [
+    ready,
+    lat,
+    lon,
+    selected,
+    stations,
+    sourceId,
+    activeId,
+    city.data?.boundary,
+  ])
   useEffect(() => {
     if (!container.current) return
     const observer = new ResizeObserver(() => map.current?.resize())
