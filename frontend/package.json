@@ -10,6 +10,7 @@
     "format": "vp fmt \"**/*.{ts,tsx}\"",
     "typecheck": "tsc -b",
     "preview": "vp preview",
+    "test:history": "node tests/history-chart.test.ts",
     "test:i18n": "node tests/i18n.test.ts",
     "api:types": "openapi-typescript --output src/services/generated-schema.d.ts",
     "build:theme": "cd theme && bun install --frozen-lockfile && bun run build"

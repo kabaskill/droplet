@@ -1,4 +1,29 @@
 export const en = {
+  assessmentRangeLegend:
+    "Shaded band: typical range. Thin line: median. Thick line: current reading.",
+  trendsOfficialAir: "Official air-quality category",
+  trends: "Trends",
+  trendsChoosePlace:
+    "Choose a city from the sidebar to explore its conditions and history.",
+  trendsBackToMap: "Back to the map",
+  trendsTopics: "Environmental topics",
+  trendsStation: "Measurement station",
+  trendsLatestReading: "Latest reading",
+  trendsStationScope:
+    "This measurement describes conditions at this station, rather than the whole city.",
+  trendsNoStation:
+    "No station with readings is available for this topic near the selected place.",
+  trendsView: "View trends and comparisons",
+  trendsDailyTotals: "Daily rainfall totals",
+  trendsDailyRange: "Daily minimum and maximum",
+  trendsChartHelp:
+    "{count} calendar days in UTC. {missing} days without a usable daily value. Gaps stay empty; the table below gives the values.",
+  assessmentWeek: "Compared with a week earlier:",
+  assessmentSeasonalChart:
+    "Current reading compared with the typical seasonal range",
+  assessmentCurrentValue: "Current: {value} {unit}",
+  assessmentWeekTimes: "Weekly comparison: {start} to {end}.",
+
   assessmentWaterLow: "The source reports a low water level",
   assessmentWaterNormal: "Within the source’s reference water levels",
   assessmentWaterHigh: "The source reports a high water level",
@@ -25,12 +50,12 @@ export const en = {
   assessmentHistoryNeeded:
     "Seasonal comparisons need at least five prior years with sufficient observations in this month. Available: {years}.",
   assessmentNoChange:
-    "No compatible reading approximately 24 hours earlier is available.",
+    "No compatible reading approximately one day or one week earlier is available.",
   assessmentBasis: "How was this assessed?",
   assessmentMethod:
     "Droplet compares observations at this station with the same measurement interval and compatible station metadata. One reading per UTC day, within one hour of the current reading’s time, prevents frequent samples from dominating. The typical range is the 10th–90th percentile of the same calendar month in the previous ten years; each included year needs at least 80% of its days. Record comparisons require at least two years and 80% daily coverage across the available period. These are descriptive comparisons, not forecasts.",
   assessmentLocalScope:
-    "This describes the selected station. Higher or lower does not automatically mean better or worse. Air comparisons here concern PM2.5 only; the official air-quality category is shown separately.",
+    "This describes the selected station. Higher or lower does not automatically mean better or worse. Air comparisons concern the named pollutant only; the official air-quality category is shown separately.",
   assessmentEvidence: "Observation {id}, revision {revision}, measured {time}",
   assessmentChangeTimes: "Change compares {start} with {end}.",
 
@@ -405,6 +430,31 @@ export const en = {
 
 export type MessageKey = keyof typeof en
 export const de: Record<MessageKey, string> = {
+  assessmentRangeLegend:
+    "Fläche: üblicher Bereich. Dünne Linie: Median. Dicke Linie: aktueller Messwert.",
+  trendsOfficialAir: "Offizielle Luftqualitätskategorie",
+  trends: "Verlauf",
+  trendsChoosePlace:
+    "Wähle einen Ort in der Seitenleiste, um Zustand und Verlauf zu erkunden.",
+  trendsBackToMap: "Zurück zur Karte",
+  trendsTopics: "Umweltthemen",
+  trendsStation: "Messstation",
+  trendsLatestReading: "Letzter Messwert",
+  trendsStationScope:
+    "Dieser Messwert beschreibt die Bedingungen an dieser Station, nicht im gesamten Ort.",
+  trendsNoStation:
+    "Für dieses Thema ist keine Station mit Messwerten in der Nähe des gewählten Orts verfügbar.",
+  trendsView: "Verlauf und Vergleiche ansehen",
+  trendsDailyTotals: "Tägliche Niederschlagssummen",
+  trendsDailyRange: "Tägliches Minimum und Maximum",
+  trendsChartHelp:
+    "{count} Kalendertage in UTC. Für {missing} Tage liegt kein nutzbarer Tageswert vor. Lücken bleiben leer; die Tabelle darunter zeigt die Werte.",
+  assessmentWeek: "Vergleich mit einer Woche zuvor:",
+  assessmentSeasonalChart:
+    "Aktueller Messwert im Vergleich zum üblichen saisonalen Bereich",
+  assessmentCurrentValue: "Aktuell: {value} {unit}",
+  assessmentWeekTimes: "Wochenvergleich: {start} bis {end}.",
+
   assessmentWaterLow: "Die Quelle meldet einen niedrigen Wasserstand",
   assessmentWaterNormal: "Innerhalb der Referenzwasserstände der Quelle",
   assessmentWaterHigh: "Die Quelle meldet einen hohen Wasserstand",
@@ -431,12 +481,12 @@ export const de: Record<MessageKey, string> = {
   assessmentHistoryNeeded:
     "Der saisonale Vergleich benötigt mindestens fünf Vorjahre mit ausreichend Messwerten in diesem Monat. Verfügbar: {years}.",
   assessmentNoChange:
-    "Kein vergleichbarer Messwert von etwa 24 Stunden zuvor verfügbar.",
+    "Kein vergleichbarer Messwert von etwa einem Tag oder einer Woche zuvor verfügbar.",
   assessmentBasis: "Wie entsteht diese Einordnung?",
   assessmentMethod:
     "Droplet vergleicht Messwerte dieser Station mit gleichem Messintervall und passenden Stationsmetadaten. Pro UTC-Tag wird ein Wert innerhalb einer Stunde um die Uhrzeit des aktuellen Messwerts berücksichtigt. So erhalten häufige Messungen kein höheres Gewicht. Der übliche Bereich liegt zwischen dem 10. und 90. Perzentil desselben Kalendermonats der letzten zehn Jahre. Jedes berücksichtigte Jahr benötigt mindestens 80 % seiner Tage. Rekordvergleiche benötigen mindestens zwei Jahre mit 80 % täglicher Abdeckung im verfügbaren Zeitraum. Dies sind beschreibende Vergleiche, keine Vorhersagen.",
   assessmentLocalScope:
-    "Die Einordnung beschreibt die ausgewählte Station. Höher oder niedriger bedeutet nicht automatisch besser oder schlechter. Luftvergleiche beziehen sich hier nur auf PM2,5; die offizielle Luftqualitätskategorie wird separat angezeigt.",
+    "Die Einordnung beschreibt die ausgewählte Station. Höher oder niedriger bedeutet nicht automatisch besser oder schlechter. Luftvergleiche beziehen sich nur auf den genannten Schadstoff; die offizielle Luftqualitätskategorie wird separat angezeigt.",
   assessmentEvidence: "Messwert {id}, Revision {revision}, gemessen am {time}",
   assessmentChangeTimes: "Die Änderung vergleicht {start} mit {end}.",
 

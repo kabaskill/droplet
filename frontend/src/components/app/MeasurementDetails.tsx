@@ -1,4 +1,6 @@
 import { useState } from "react"
+import { pollutantKeys, type Pollutant } from "@/services/measurement-topics"
+import { HistoryChart } from "./HistoryChart"
 import { useQuery } from "@tanstack/react-query"
 
 import { useI18n } from "@/i18n/use-i18n"
@@ -14,12 +16,7 @@ const measurements = {
   air: ["pm25", "hourly"],
 } as const
 
-const pollutants = {
-  pm25: "airPM25",
-  pm10: "airPM10",
-  no2: "airNO2",
-  o3: "airO3",
-} as const
+const pollutants = pollutantKeys
 
 const qualityLabels = {
   validated: "measurementValidated",
@@ -37,72 +34,6 @@ const windowLabels = {
 } as const
 
 type Observation = components["schemas"]["Observation"]
-type TrendBucket = components["schemas"]["TrendBucket"]
-
-function DailyChart({
-  buckets,
-  days,
-  useTotals,
-}: {
-  buckets: TrendBucket[]
-  days: number
-  useTotals: boolean
-}) {
-  const { t, number } = useI18n()
-  const values = buckets.flatMap((bucket) =>
-    useTotals
-      ? bucket.total == null
-        ? []
-        : [0, bucket.total]
-      : [bucket.minimum, bucket.maximum]
-  )
-  if (values.length === 0) return null
-  const minimum = Math.min(...values)
-  const maximum = Math.max(...values)
-  const spread = maximum - minimum || 1
-  const latest = buckets.at(-1)
-  if (!latest) return null
-  const end = Date.parse(latest.day)
-  const byDay = new Map(
-    buckets.map((bucket) => [Date.parse(bucket.day), bucket])
-  )
-  const width = Math.min(days, 31)
-  return (
-    <figure>
-      <figcaption className="mb-1 flex justify-between gap-3">
-        <span>{t("measurementChart")}</span>
-        <span className="tabular-nums">
-          {number(minimum)} – {number(maximum)}
-        </span>
-      </figcaption>
-      <div
-        aria-hidden="true"
-        className="flex h-16 items-stretch gap-px border-b border-border"
-      >
-        {Array.from({ length: width }, (_, index) => {
-          const day = end - (width - 1 - index) * 86_400_000
-          const bucket = byDay.get(day)
-          const low = useTotals ? 0 : bucket?.minimum
-          const high = useTotals ? bucket?.total : bucket?.maximum
-          return (
-            <div key={day} className="relative min-w-0 flex-1">
-              {low != null && high != null && (
-                <span
-                  className="absolute inset-x-0 block min-h-0.5 rounded-sm bg-primary"
-                  style={{
-                    bottom: `${((low - minimum) / spread) * 95}%`,
-                    height: `${((high - low) / spread) * 95}%`,
-                  }}
-                />
-              )}
-            </div>
-          )
-        })}
-      </div>
-    </figure>
-  )
-}
-
 function formatDatum(datum: unknown, number: (value: number) => string) {
   if (
     datum &&
@@ -189,14 +120,18 @@ export function MeasurementDetails({
   topic,
   observedAt,
   initiallyOpen = false,
+  airMetric,
+  standalone = false,
 }: {
   stationId: string
   topic: Topic
   initiallyOpen?: boolean
+  standalone?: boolean
   observedAt?: string
+  airMetric?: Pollutant
 }) {
   const { t, number, time } = useI18n()
-  const [open, setOpen] = useState(initiallyOpen)
+  const [open, setOpen] = useState(initiallyOpen || standalone)
   const [days, setDays] = useState<number>(() => {
     const age = observedAt
       ? (Date.now() - Date.parse(observedAt)) / 86_400_000
@@ -210,15 +145,24 @@ export function MeasurementDetails({
   const [selectedMetric, defaultResolution] = measurements[topic]
   const resolution = topic === "rainfall" ? rainResolution : defaultResolution
   const hourlyRain = topic === "rainfall" && resolution === "hourly"
-  const metric = topic === "air" ? pollutant : selectedMetric
+  const metric = topic === "air" ? (airMetric ?? pollutant) : selectedMetric
 
   const history = useQuery({
-    queryKey: ["measurement-details", stationId, metric, resolution, days],
+    queryKey: [
+      "measurement-details",
+      "calendar-v2",
+      stationId,
+      metric,
+      resolution,
+      days,
+    ],
     enabled: open,
     staleTime: 60_000,
     queryFn: async ({ signal }) => {
       const end = new Date()
-      const start = new Date(end.getTime() - days * 86_400_000)
+      const start = new Date(end)
+      start.setUTCHours(0, 0, 0, hourlyRain ? 1 : 0)
+      start.setUTCDate(start.getUTCDate() - days + 1)
       const station = stationId
       const range = {
         station,
@@ -242,6 +186,8 @@ export function MeasurementDetails({
         }),
       ])
       return {
+        start: start.toISOString(),
+        end: end.toISOString(),
         trend: requireData(trend),
         coverage: requireData(coverage),
         latest: requireData(observations).items[0],
@@ -272,6 +218,206 @@ export function MeasurementDetails({
   )
   const showStationChange = stationConfigurations.size > 1
 
+  const content = (
+    <div className="mt-4 space-y-4">
+      <div className="flex flex-wrap gap-3">
+        <label>
+          {t("measurementPeriod")}{" "}
+          <select
+            className="rounded border bg-card p-1"
+            value={days}
+            onChange={(event) => setDays(Number(event.target.value))}
+          >
+            {historyPeriods.map((period) => (
+              <option value={period} key={period}>
+                {t("measurementDays", { count: period })}
+              </option>
+            ))}
+          </select>
+        </label>
+        {topic === "rainfall" && (
+          <label>
+            {t("measurementResolution")}{" "}
+            <select
+              className="max-w-full rounded border bg-card p-1"
+              value={rainResolution}
+              onChange={(event) =>
+                setRainResolution(
+                  event.target.value as "rolling_24h" | "hourly"
+                )
+              }
+            >
+              <option value="rolling_24h">{t("measurementRollingRain")}</option>
+              <option value="hourly">{t("measurementHourlyRain")}</option>
+            </select>
+          </label>
+        )}
+        {topic === "air" && !airMetric && (
+          <label>
+            {t("airPollutant")}{" "}
+            <select
+              className="max-w-full rounded border bg-card p-1"
+              value={pollutant}
+              onChange={(event) =>
+                setPollutant(event.target.value as keyof typeof pollutants)
+              }
+            >
+              {Object.entries(pollutants).map(([id, key]) => (
+                <option key={id} value={id}>
+                  {t(key)}
+                </option>
+              ))}
+            </select>
+          </label>
+        )}
+      </div>
+      {topic === "rainfall" && (
+        <p>
+          {t(
+            hourlyRain ? "measurementRainHours" : "measurementRainRollingHelp"
+          )}
+        </p>
+      )}
+      {open && history.isPending && <p role="status">{t("loadingPlaces")}</p>}
+      {history.isError && (
+        <p role="alert">
+          {t("airHistoryError")}{" "}
+          <button className="underline" onClick={() => void history.refetch()}>
+            {t("retry")}
+          </button>
+        </p>
+      )}
+      {history.data && (
+        <>
+          {showGaugeChange && <p>{t("measurementDatumChange")}</p>}
+          {!buckets.length && <p>{t("measurementNoHistory")}</p>}
+          {showStationChange && <p>{t("measurementStationChange")}</p>}
+          {!showGaugeChange && !showStationChange && (
+            <HistoryChart
+              buckets={buckets}
+              start={history.data.start}
+              end={history.data.end}
+              totals={hourlyRain}
+              unit={history.data.trend.unit}
+            />
+          )}
+          {buckets.length > 0 && (
+            <div
+              tabIndex={0}
+              role="region"
+              aria-label={t("measurementDaily")}
+              className="max-h-80 overflow-auto overscroll-contain rounded-md border p-2 focus-visible:outline-2 focus-visible:outline-ring"
+            >
+              <table className="w-full text-left tabular-nums">
+                <caption className="mb-1 text-left">
+                  {t("measurementDaily")} · {history.data.trend.unit}
+                </caption>
+                <thead className="sticky top-0 bg-background">
+                  <tr>
+                    <th scope="col">UTC</th>
+                    <th scope="col">{t("measurementMin")}</th>
+                    <th scope="col">{t("measurementMax")}</th>
+                    {hourlyRain && <th scope="col">{t("measurementTotal")}</th>}
+                    <th scope="col">{t("measurementCount")}</th>
+                    {showGaugeChange && (
+                      <th scope="col">{t("measurementDatum")}</th>
+                    )}
+                    {showStationChange && (
+                      <th scope="col">{t("measurementStationLocation")}</th>
+                    )}
+                  </tr>
+                </thead>
+                <tbody>
+                  {[...buckets].reverse().map((bucket) => (
+                    <tr
+                      className="border-t border-border"
+                      key={
+                        bucket.day +
+                        JSON.stringify(bucket.gauge_zero) +
+                        JSON.stringify(bucket.station_configuration)
+                      }
+                    >
+                      <td className="py-1">{bucket.day.slice(0, 10)}</td>
+                      <td>{number(bucket.minimum)}</td>
+                      <td>{number(bucket.maximum)}</td>
+                      {hourlyRain && (
+                        <td>
+                          {bucket.total == null ? "—" : number(bucket.total)}
+                        </td>
+                      )}
+                      <td>{number(bucket.samples)}</td>
+                      {showGaugeChange && (
+                        <td>
+                          {formatDatum(bucket.gauge_zero, number) ??
+                            t("unavailable")}
+                        </td>
+                      )}
+                      {showStationChange && (
+                        <td>
+                          {formatLocation(
+                            bucket.station_configuration,
+                            number
+                          ) ?? t("unavailable")}
+                        </td>
+                      )}
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+          {series && (
+            <p>
+              {t("measurementCoverage")} {time(series.first_observed)} –{" "}
+              {time(series.last_observed)}
+            </p>
+          )}
+          {history.data.coverage.windows.some(
+            (window) => window.status !== "observed"
+          ) && (
+            <details>
+              <summary className="cursor-pointer font-semibold">
+                {t("measurementCoverageNotes")}
+              </summary>
+              <ul className="mt-1 space-y-1">
+                {history.data.coverage.windows
+                  .filter((window) => window.status !== "observed")
+                  .map((window) => (
+                    <li key={window.dataset + window.start_at + window.end_at}>
+                      {time(window.start_at)} – {time(window.end_at)} ·{" "}
+                      {t(windowLabels[window.status])}
+                    </li>
+                  ))}
+              </ul>
+            </details>
+          )}
+          {history.data.latest && (
+            <ObservationDetails point={history.data.latest} />
+          )}
+        </>
+      )}
+      {source && (
+        <p>
+          <a className="font-semibold underline" href={source.url}>
+            {source.name}
+          </a>
+          {" · "}
+          <a className="underline" href={source.license_url}>
+            {source.license}
+          </a>
+          <br />
+          {source.attribution}
+        </p>
+      )}
+    </div>
+  )
+  if (standalone)
+    return (
+      <section>
+        <h2 className="text-lg font-semibold">{t("measurementDetails")}</h2>
+        {content}
+      </section>
+    )
   return (
     <details
       className="mt-4 border-t border-border pt-4 text-sm text-foreground"
@@ -281,199 +427,7 @@ export function MeasurementDetails({
       <summary className="cursor-pointer font-semibold">
         {t("measurementDetails")}
       </summary>
-      <div className="mt-4 space-y-4">
-        <div className="flex flex-wrap gap-3">
-          <label>
-            {t("measurementPeriod")}{" "}
-            <select
-              className="rounded border bg-card p-1"
-              value={days}
-              onChange={(event) => setDays(Number(event.target.value))}
-            >
-              {historyPeriods.map((period) => (
-                <option value={period} key={period}>
-                  {t("measurementDays", { count: period })}
-                </option>
-              ))}
-            </select>
-          </label>
-          {topic === "rainfall" && (
-            <label>
-              {t("measurementResolution")}{" "}
-              <select
-                className="max-w-full rounded border bg-card p-1"
-                value={rainResolution}
-                onChange={(event) =>
-                  setRainResolution(
-                    event.target.value as "rolling_24h" | "hourly"
-                  )
-                }
-              >
-                <option value="rolling_24h">
-                  {t("measurementRollingRain")}
-                </option>
-                <option value="hourly">{t("measurementHourlyRain")}</option>
-              </select>
-            </label>
-          )}
-          {topic === "air" && (
-            <label>
-              {t("airPollutant")}{" "}
-              <select
-                className="max-w-full rounded border bg-card p-1"
-                value={pollutant}
-                onChange={(event) =>
-                  setPollutant(event.target.value as keyof typeof pollutants)
-                }
-              >
-                {Object.entries(pollutants).map(([id, key]) => (
-                  <option key={id} value={id}>
-                    {t(key)}
-                  </option>
-                ))}
-              </select>
-            </label>
-          )}
-        </div>
-        {topic === "rainfall" && (
-          <p>
-            {t(
-              hourlyRain ? "measurementRainHours" : "measurementRainRollingHelp"
-            )}
-          </p>
-        )}
-        {open && history.isPending && <p role="status">{t("loadingPlaces")}</p>}
-        {history.isError && (
-          <p role="alert">
-            {t("airHistoryError")}{" "}
-            <button
-              className="underline"
-              onClick={() => void history.refetch()}
-            >
-              {t("retry")}
-            </button>
-          </p>
-        )}
-        {history.data && (
-          <>
-            {showGaugeChange && <p>{t("measurementDatumChange")}</p>}
-            {!buckets.length && <p>{t("measurementNoHistory")}</p>}
-            {showStationChange && <p>{t("measurementStationChange")}</p>}
-            {!showGaugeChange && !showStationChange && (
-              <DailyChart
-                buckets={buckets}
-                days={days}
-                useTotals={hourlyRain}
-              />
-            )}
-            {buckets.length > 0 && (
-              <div className="max-h-64 overflow-auto overscroll-contain">
-                <table className="w-full text-left tabular-nums">
-                  <caption className="mb-1 text-left">
-                    {t("measurementDaily")} · {history.data.trend.unit}
-                  </caption>
-                  <thead>
-                    <tr>
-                      <th scope="col">UTC</th>
-                      <th scope="col">{t("measurementMin")}</th>
-                      <th scope="col">{t("measurementMax")}</th>
-                      {hourlyRain && (
-                        <th scope="col">{t("measurementTotal")}</th>
-                      )}
-                      <th scope="col">{t("measurementCount")}</th>
-                      {showGaugeChange && (
-                        <th scope="col">{t("measurementDatum")}</th>
-                      )}
-                      {showStationChange && (
-                        <th scope="col">{t("measurementStationLocation")}</th>
-                      )}
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {[...buckets].reverse().map((bucket) => (
-                      <tr
-                        className="border-t border-border"
-                        key={
-                          bucket.day +
-                          JSON.stringify(bucket.gauge_zero) +
-                          JSON.stringify(bucket.station_configuration)
-                        }
-                      >
-                        <td className="py-1">{bucket.day.slice(0, 10)}</td>
-                        <td>{number(bucket.minimum)}</td>
-                        <td>{number(bucket.maximum)}</td>
-                        {hourlyRain && (
-                          <td>
-                            {bucket.total == null ? "—" : number(bucket.total)}
-                          </td>
-                        )}
-                        <td>{number(bucket.samples)}</td>
-                        {showGaugeChange && (
-                          <td>
-                            {formatDatum(bucket.gauge_zero, number) ??
-                              t("unavailable")}
-                          </td>
-                        )}
-                        {showStationChange && (
-                          <td>
-                            {formatLocation(
-                              bucket.station_configuration,
-                              number
-                            ) ?? t("unavailable")}
-                          </td>
-                        )}
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-            )}
-            {series && (
-              <p>
-                {t("measurementCoverage")} {time(series.first_observed)} –{" "}
-                {time(series.last_observed)}
-              </p>
-            )}
-            {history.data.coverage.windows.some(
-              (window) => window.status !== "observed"
-            ) && (
-              <details>
-                <summary className="cursor-pointer font-semibold">
-                  {t("measurementCoverageNotes")}
-                </summary>
-                <ul className="mt-1 space-y-1">
-                  {history.data.coverage.windows
-                    .filter((window) => window.status !== "observed")
-                    .map((window) => (
-                      <li
-                        key={window.dataset + window.start_at + window.end_at}
-                      >
-                        {time(window.start_at)} – {time(window.end_at)} ·{" "}
-                        {t(windowLabels[window.status])}
-                      </li>
-                    ))}
-                </ul>
-              </details>
-            )}
-            {history.data.latest && (
-              <ObservationDetails point={history.data.latest} />
-            )}
-          </>
-        )}
-        {source && (
-          <p>
-            <a className="font-semibold underline" href={source.url}>
-              {source.name}
-            </a>
-            {" · "}
-            <a className="underline" href={source.license_url}>
-              {source.license}
-            </a>
-            <br />
-            {source.attribution}
-          </p>
-        )}
-      </div>
+      {content}
     </details>
   )
 }

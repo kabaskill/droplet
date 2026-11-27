@@ -1,7 +1,10 @@
+import { SeasonalRange } from "./SeasonalRange"
 import { useEffect, useState } from "react"
 import { useQuery } from "@tanstack/react-query"
 import { useI18n } from "@/i18n/use-i18n"
 import { environmentalApi, requireData } from "@/services/environment-api"
+import { pollutantKeys, type Pollutant } from "@/services/measurement-topics"
+import type { components } from "@/services/generated-schema"
 import type { Topic } from "@/services/discovery-api"
 
 const metrics = {
@@ -16,13 +19,19 @@ export function ConditionAssessment({
   stationId,
   topic,
   compact = false,
+  airMetric = "pm25",
+  headingLevel = 4,
 }: {
   stationId: string
   topic: Topic
   compact?: boolean
+  airMetric?: Pollutant
+  headingLevel?: 3 | 4
 }) {
   const { t, number, time } = useI18n()
-  const [metric, resolution] = metrics[topic]
+  const [defaultMetric, resolution] = metrics[topic]
+  const metric = topic === "air" ? airMetric : defaultMetric
+  const Heading = headingLevel === 3 ? "h3" : "h4"
   const query = useQuery({
     queryKey: ["condition-assessment", stationId, metric, resolution],
     queryFn: async ({ signal }) =>
@@ -74,7 +83,13 @@ export function ConditionAssessment({
         )}
       </span>
     )
-  const { seasonal, change, current, record } = assessment
+  const {
+    seasonal,
+    change,
+    week_change: weekChange,
+    current,
+    record,
+  } = assessment
   const official =
     assessment.official_condition &&
     t(
@@ -87,64 +102,80 @@ export function ConditionAssessment({
         | "assessmentWaterNormal"
         | "assessmentWaterHigh"
     )
-  const heading = record
-    ? t(record.kind === "lowest" ? "assessmentLowest" : "assessmentHighest")
-    : seasonal
-      ? t(
-          {
-            below: "assessmentBelow",
-            typical: "assessmentTypical",
-            above: "assessmentAbove",
-          }[seasonal.classification] as
-            | "assessmentBelow"
-            | "assessmentTypical"
-            | "assessmentAbove"
-        )
-      : (official ?? t("assessmentLimited"))
-  const direction =
-    change &&
+  const heading = seasonal
+    ? t(
+        {
+          below: "assessmentBelow",
+          typical: "assessmentTypical",
+          above: "assessmentAbove",
+        }[seasonal.classification] as
+          | "assessmentBelow"
+          | "assessmentTypical"
+          | "assessmentAbove"
+      )
+    : (official ?? t("assessmentLimited"))
+  const describeChange = (
+    finding: components["schemas"]["AssessmentChange"] | null
+  ) =>
+    finding &&
     t(
       {
         rising: "assessmentRising",
         falling: "assessmentFalling",
         unchanged: "assessmentUnchanged",
-      }[change.direction] as
+      }[finding.direction] as
         | "assessmentRising"
         | "assessmentFalling"
         | "assessmentUnchanged",
       {
         delta:
-          change.delta !== 0 && number(Math.abs(change.delta)) === number(0)
+          finding.delta !== 0 && number(Math.abs(finding.delta)) === number(0)
             ? `<${number(0.1)}`
-            : number(Math.abs(change.delta)),
+            : number(Math.abs(finding.delta)),
         unit: current?.unit ?? "",
-        hours: number(change.elapsed_hours),
+        hours: number(finding.elapsed_hours),
       }
     )
+  const direction = describeChange(change)
+  const weekly = describeChange(weekChange)
   const headline =
-    !seasonal && !record && !official && direction ? direction : heading
-  const scope = topic === "air" ? `${t("airPM25")} · ` : ""
+    !seasonal && !official ? (direction ?? weekly ?? heading) : heading
+  const scope = topic === "air" ? `${t(pollutantKeys[airMetric])} · ` : ""
   if (compact)
     return (
       <span className="mt-1 block text-xs leading-relaxed text-muted-foreground">
         {scope}
-        {seasonal || record || official ? heading : (direction ?? heading)}
-        {(seasonal || record || official) && direction && (
+        {seasonal || official ? heading : (direction ?? heading)}
+        {(seasonal || official) && direction && (
           <span className="block">{direction}</span>
         )}
       </span>
     )
   return (
     <section className="my-4 space-y-2 rounded-xl border bg-card p-4">
-      <h4 className="text-base font-semibold">
+      <Heading className="text-base font-semibold">
         {scope}
         {headline}
-      </h4>
+      </Heading>
       {direction && headline !== direction && (
         <p className="text-sm">{direction}</p>
       )}
+      {seasonal && official && <p className="text-sm">{official}</p>}
+      {weekly && headline !== weekly && (
+        <p className="text-sm">
+          <span className="font-medium">{t("assessmentWeek")}</span> {weekly}
+        </p>
+      )}
       {record && (
         <p className="text-sm">
+          <strong>
+            {t(
+              record.kind === "lowest"
+                ? "assessmentLowest"
+                : "assessmentHighest"
+            )}
+            .{" "}
+          </strong>
           {t("assessmentRecordScope", {
             start: time(record.start),
             end: time(record.end),
@@ -153,14 +184,13 @@ export function ConditionAssessment({
       )}
       {seasonal ? (
         <>
-          <p className="text-sm">
-            {t("assessmentRange", {
-              low: number(seasonal.lower),
-              high: number(seasonal.upper),
-              median: number(seasonal.median),
-              unit: current?.unit ?? "",
-            })}
-          </p>
+          {current?.value != null && (
+            <SeasonalRange
+              comparison={seasonal}
+              value={current.value}
+              unit={current.unit}
+            />
+          )}
           <p className="text-xs text-muted-foreground">
             {t("assessmentBaseline", {
               years: seasonal.years.join(", "),
@@ -176,7 +206,7 @@ export function ConditionAssessment({
           })}
         </p>
       )}
-      {!change && (
+      {!change && !weekChange && (
         <p className="text-xs text-muted-foreground">
           {t("assessmentNoChange")}
         </p>
@@ -209,6 +239,14 @@ export function ConditionAssessment({
             {t("assessmentChangeTimes", {
               start: time(change.evidence[0].observed_at),
               end: time(change.evidence[1].observed_at),
+            })}
+          </p>
+        )}
+        {weekChange && (
+          <p className="mt-2">
+            {t("assessmentWeekTimes", {
+              start: time(weekChange.evidence[0].observed_at),
+              end: time(weekChange.evidence[1].observed_at),
             })}
           </p>
         )}
