@@ -94,6 +94,10 @@ function CityWorkspace() {
       const [latest] = await Promise.all([
         client.fetchQuery({ ...query, staleTime: 0 }),
         client.invalidateQueries(
+          { queryKey: ["condition-assessment"] },
+          { throwOnError: true }
+        ),
+        client.invalidateQueries(
           { queryKey: ["measurement-details"] },
           { throwOnError: true }
         ),

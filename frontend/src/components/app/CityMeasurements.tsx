@@ -17,6 +17,7 @@ import type {
   Reading,
   Topic,
 } from "@/services/discovery-api"
+import { ConditionAssessment } from "./ConditionAssessment"
 import { AirDetails } from "./AirDetails"
 import { MeasurementDetails } from "./MeasurementDetails"
 import { ProductIcon } from "./ProductIcon"
@@ -191,6 +192,7 @@ function TopicDetail({
             <StationLocation station={primary} includeProvider />
           </p>
           <ReadingAge reading={reading} />
+          <ConditionAssessment stationId={primary.id} topic={topic} />
           {topic === "air" && <AirDetails reading={reading} />}
           <MeasurementDetails
             initiallyOpen
@@ -336,6 +338,13 @@ export function CityMeasurements({
                   <span className="block text-sm font-semibold">
                     {t(topicKeys[topic])}
                   </span>
+                  {station && (
+                    <ConditionAssessment
+                      stationId={station.id}
+                      topic={topic}
+                      compact
+                    />
+                  )}
                   {station && (
                     <span className="block text-xs leading-relaxed text-muted-foreground">
                       {station.name}
@@ -516,6 +525,7 @@ export function SelectedStation({ station }: { station: NearbyStation }) {
                       {time(reading.observedAt)}
                     </p>
                     <ReadingAge reading={reading} />
+                    <ConditionAssessment stationId={station.id} topic={topic} />
                     {topic === "air" && <AirDetails reading={reading} />}
                   </>
                 ) : (

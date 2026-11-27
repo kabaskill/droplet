@@ -1,4 +1,39 @@
 export const en = {
+  assessmentWaterLow: "The source reports a low water level",
+  assessmentWaterNormal: "Within the source’s reference water levels",
+  assessmentWaterHigh: "The source reports a high water level",
+  assessmentLoading: "Assessing station conditions…",
+  assessmentError: "The assessment could not be loaded.",
+  assessmentStale:
+    "Current conditions cannot be assessed from outdated readings.",
+  assessmentMissing: "No usable current reading for an assessment.",
+  assessmentLowest: "Lowest comparable reading in the available record",
+  assessmentHighest: "Highest comparable reading in the available record",
+  assessmentBelow: "Unusually low for this time of year",
+  assessmentTypical: "Within the typical range for this time of year",
+  assessmentAbove: "Unusually high for this time of year",
+  assessmentLimited: "Limited historical context",
+  assessmentRising: "Increased by {delta} {unit} over {hours} hours.",
+  assessmentFalling: "Decreased by {delta} {unit} over {hours} hours.",
+  assessmentUnchanged: "Unchanged over {hours} hours ({delta} {unit}).",
+  assessmentRecordScope:
+    "Among available daily readings at the same time of day, from {start} to {end}.",
+  assessmentRange:
+    "Typical range: {low}–{high} {unit}. Median: {median} {unit}.",
+  assessmentBaseline:
+    "Calendar month {month}, reference years {years}; {samples} comparable daily readings.",
+  assessmentHistoryNeeded:
+    "Seasonal comparisons need at least five prior years with sufficient observations in this month. Available: {years}.",
+  assessmentNoChange:
+    "No compatible reading approximately 24 hours earlier is available.",
+  assessmentBasis: "How was this assessed?",
+  assessmentMethod:
+    "Droplet compares observations at this station with the same measurement interval and compatible station metadata. One reading per UTC day, within one hour of the current reading’s time, prevents frequent samples from dominating. The typical range is the 10th–90th percentile of the same calendar month in the previous ten years; each included year needs at least 80% of its days. Record comparisons require at least two years and 80% daily coverage across the available period. These are descriptive comparisons, not forecasts.",
+  assessmentLocalScope:
+    "This describes the selected station. Higher or lower does not automatically mean better or worse. Air comparisons here concern PM2.5 only; the official air-quality category is shown separately.",
+  assessmentEvidence: "Observation {id}, revision {revision}, measured {time}",
+  assessmentChangeTimes: "Change compares {start} with {end}.",
+
   cityRiverLevel: "River level",
   cityRiverFlow: "River flow",
   cityOverview: "City overview",
@@ -370,6 +405,41 @@ export const en = {
 
 export type MessageKey = keyof typeof en
 export const de: Record<MessageKey, string> = {
+  assessmentWaterLow: "Die Quelle meldet einen niedrigen Wasserstand",
+  assessmentWaterNormal: "Innerhalb der Referenzwasserstände der Quelle",
+  assessmentWaterHigh: "Die Quelle meldet einen hohen Wasserstand",
+  assessmentLoading: "Stationsdaten werden eingeordnet…",
+  assessmentError: "Die Einordnung konnte nicht geladen werden.",
+  assessmentStale:
+    "Mit veralteten Messwerten lässt sich der aktuelle Zustand nicht einordnen.",
+  assessmentMissing: "Kein nutzbarer aktueller Messwert für eine Einordnung.",
+  assessmentLowest: "Niedrigster vergleichbarer Wert im verfügbaren Zeitraum",
+  assessmentHighest: "Höchster vergleichbarer Wert im verfügbaren Zeitraum",
+  assessmentBelow: "Ungewöhnlich niedrig für diese Jahreszeit",
+  assessmentTypical: "Im üblichen Bereich für diese Jahreszeit",
+  assessmentAbove: "Ungewöhnlich hoch für diese Jahreszeit",
+  assessmentLimited: "Begrenzter historischer Vergleich",
+  assessmentRising: "Um {delta} {unit} in {hours} Stunden gestiegen.",
+  assessmentFalling: "Um {delta} {unit} in {hours} Stunden gesunken.",
+  assessmentUnchanged: "In {hours} Stunden unverändert ({delta} {unit}).",
+  assessmentRecordScope:
+    "Unter den verfügbaren täglichen Messwerten zur gleichen Tageszeit vom {start} bis {end}.",
+  assessmentRange:
+    "Üblicher Bereich: {low}–{high} {unit}. Median: {median} {unit}.",
+  assessmentBaseline:
+    "Kalendermonat {month}, Vergleichsjahre {years}; {samples} vergleichbare tägliche Messwerte.",
+  assessmentHistoryNeeded:
+    "Der saisonale Vergleich benötigt mindestens fünf Vorjahre mit ausreichend Messwerten in diesem Monat. Verfügbar: {years}.",
+  assessmentNoChange:
+    "Kein vergleichbarer Messwert von etwa 24 Stunden zuvor verfügbar.",
+  assessmentBasis: "Wie entsteht diese Einordnung?",
+  assessmentMethod:
+    "Droplet vergleicht Messwerte dieser Station mit gleichem Messintervall und passenden Stationsmetadaten. Pro UTC-Tag wird ein Wert innerhalb einer Stunde um die Uhrzeit des aktuellen Messwerts berücksichtigt. So erhalten häufige Messungen kein höheres Gewicht. Der übliche Bereich liegt zwischen dem 10. und 90. Perzentil desselben Kalendermonats der letzten zehn Jahre. Jedes berücksichtigte Jahr benötigt mindestens 80 % seiner Tage. Rekordvergleiche benötigen mindestens zwei Jahre mit 80 % täglicher Abdeckung im verfügbaren Zeitraum. Dies sind beschreibende Vergleiche, keine Vorhersagen.",
+  assessmentLocalScope:
+    "Die Einordnung beschreibt die ausgewählte Station. Höher oder niedriger bedeutet nicht automatisch besser oder schlechter. Luftvergleiche beziehen sich hier nur auf PM2,5; die offizielle Luftqualitätskategorie wird separat angezeigt.",
+  assessmentEvidence: "Messwert {id}, Revision {revision}, gemessen am {time}",
+  assessmentChangeTimes: "Die Änderung vergleicht {start} mit {end}.",
+
   cityRiverLevel: "Wasserstand",
   cityRiverFlow: "Abfluss",
   cityOverview: "Stadtübersicht",
