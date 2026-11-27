@@ -10,6 +10,7 @@ Swagger UI is at `/api/docs`. Download OpenAPI JSON from `/api/openapi.json`. Pu
 | `/stations/{station_id}` | Provider identity, station coordinates, advertised or observed metrics and station metadata |
 | `/observations` | Measurements and source metadata, ordered by end time |
 | `/trends` | Daily extrema and sample counts for one station, metric and resolution |
+| `/assessments` | Versioned station findings, recent change, seasonal comparisons and bounded record context |
 | `/coverage` | First and last stored observations and attempted import intervals for one station |
 
 Examples using a local API:
@@ -42,3 +43,5 @@ Regenerate the frontend API types after changing a public response:
 python -m scripts.generate_openapi > /tmp/droplet-openapi.json
 (cd frontend && bun run api:types /tmp/droplet-openapi.json)
 ```
+
+Condition assessment rules and evidence requirements are documented in [Station condition assessments](condition-assessments.md).

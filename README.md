@@ -8,6 +8,7 @@ Use the theme button beside the language selector or press **D** to switch betwe
 
 - [Map and station discovery](docs/map-discovery.md)
 - [Local development and operations](docs/local-development.md)
+- [Station condition assessments](docs/condition-assessments.md)
 - [Public API](docs/api.md)
 - [Architecture assessment](docs/architecture-assessment.md)
 - [Production migration and rollback](deploy/jarvis/README.md)
