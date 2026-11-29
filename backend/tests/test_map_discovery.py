@@ -1,0 +1,74 @@
+"""Map bounds reject invalid input before querying the database."""
+
+import os
+import unittest
+from contextlib import contextmanager
+from unittest.mock import patch
+from uuid import uuid4
+
+from fastapi.testclient import TestClient
+from sqlalchemy import create_engine, text
+from sqlalchemy.orm import Session
+
+from backend.api.app import create_app
+from backend.api.map_routes import map_bounds
+
+
+class MapBoundsTests(unittest.TestCase):
+    def test_bounds_keep_coordinate_order(self):
+        self.assertEqual(map_bounds("5.8,47.2,15.1,55.1"),
+                         dict(west=5.8, south=47.2, east=15.1, north=55.1))
+
+    def test_invalid_bounds_never_reach_the_database(self):
+        client = TestClient(create_app())
+        with patch("backend.api.map_routes.session_scope") as sessions:
+            for bbox in ("", "1,2,3", "1,2,3,4,5", "nan,47,15,55",
+                         "5,47,inf,55", "15,47,5,55", "5,55,15,47",
+                         "-181,47,15,55", "5,47,181,55", "5,-91,15,55"):
+                response = client.get("/api/discovery/map/places", params={"bbox": bbox})
+                self.assertEqual(response.status_code, 400, bbox)
+                self.assertEqual(response.json()["code"], "invalid_bounds")
+
+            sessions.assert_not_called()
+
+DATABASE = os.getenv("DROPLET_TEST_DATABASE_URL")
+
+
+@unittest.skipUnless(DATABASE, "Set DROPLET_TEST_DATABASE_URL for PostGIS map tests")
+class MapPostGISTests(unittest.TestCase):
+    def setUp(self):
+        engine = create_engine(DATABASE)
+        if not engine.url.database.endswith("_test"):
+            raise ValueError("Use an isolated _test database for map tests")
+        self.addCleanup(engine.dispose)
+        connection = engine.connect()
+        self.addCleanup(connection.close)
+        transaction = connection.begin()
+        self.addCleanup(transaction.rollback)
+
+        @contextmanager
+        def sessions():
+            with Session(connection, join_transaction_mode="create_savepoint") as session:
+                yield session
+                session.commit()
+
+        self.sessions = sessions
+        self.enterContext(patch("backend.api.map_routes.session_scope", sessions))
+        self.client = self.enterContext(TestClient(create_app()))
+        self.prefix = "map-fixture-" + uuid4().hex
+        with sessions() as session:
+            for name, longitude, active, population in (("small", 10, True, 10), ("large", 10.1, True, 500),
+                                                       ("outside", 11, True, 1000), ("inactive", 10, False, 1000)):
+                session.execute(text("""
+                    INSERT INTO discovery_locations
+                    (id,name,aliases,search_name,municipality,district,state,ags,population,geom,release_id,active)
+                    VALUES (:id,:name,'',:name,'','','','',:population,ST_SetSRID(ST_Point(:lon,50),4326),'fixture',:active)
+                """), dict(id=f"{self.prefix}-{name}", name=name, population=population, lon=longitude, active=active))
+
+    def test_place_bounds_active_filter_and_population_order(self):
+        response = self.client.get("/api/discovery/map/places", params={"bbox": "9.9,49.9,10.2,50.1"})
+        self.assertEqual(response.status_code, 200, response.text)
+        places = [p for p in response.json()["places"] if p["id"].startswith(self.prefix)]
+        self.assertEqual([p["name"] for p in places], ["large", "small"])
+        self.assertEqual(places[0]["longitude"], 10.1)
+        self.assertEqual(places[0]["latitude"], 50)

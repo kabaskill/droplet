@@ -1,5 +1,9 @@
 # Place search and map discovery
 
+The map loads selectable BKG place labels for the visible area. Clicking a label opens the same overview as search. At lower zoom levels it shows one name per municipality; zooming in adds neighbourhoods and villages. A Places in view selector offers the same action by keyboard.
+
+Topic controls filter station markers and select the corresponding sidebar reading. A ring marks the selected station. A faint fill and dashed line show the municipality when a boundary exists. Back to place restores the selected location; Germany returns to the national view. The expandable map key explains colours and dated readings.
+
 Droplet searches a local German place index. It does not send typed place names to an external geocoder.
 
 ## Geographic data

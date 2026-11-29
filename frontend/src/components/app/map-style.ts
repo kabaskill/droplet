@@ -21,7 +21,6 @@ export function stationBasemap(locale: string, dark: boolean) {
     "water_river",
     "boundaries_country",
     "boundaries",
-    "places_locality",
   ])
   return layers("basemap", namedFlavor(dark ? "dark" : "light"), {
     lang: locale,

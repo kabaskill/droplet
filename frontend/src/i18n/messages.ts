@@ -1,4 +1,17 @@
 export const en = {
+  mapAll: "All",
+  mapPlacesInView: "Places in view",
+  mapBackToPlace: "Back to {place}",
+  mapGermany: "Germany",
+  mapLegend: "Map key",
+  mapRiverStations: "River stations",
+  mapWeatherStations: "Weather stations",
+  mapLegendSelection:
+    "A ring marks the selected or source station. The dashed outline is the selected municipality.",
+  mapLegendAge:
+    "Station colours identify the provider, not conditions. Open a reading to check its age.",
+  mapPlacesError: "Places could not be loaded. You can still use search.",
+
   aboutMeasurement: "About this reading",
   assessmentRangeLegend:
     "Shaded band: typical range. Thin line: median. Thick line: current reading.",
@@ -430,6 +443,20 @@ export const en = {
 
 export type MessageKey = keyof typeof en
 export const de: Record<MessageKey, string> = {
+  mapAll: "Alle",
+  mapPlacesInView: "Orte im Kartenausschnitt",
+  mapBackToPlace: "Zurück zu {place}",
+  mapGermany: "Deutschland",
+  mapLegend: "Legende",
+  mapRiverStations: "Pegelstationen",
+  mapWeatherStations: "Wetterstationen",
+  mapLegendSelection:
+    "Ein Ring markiert die ausgewählte oder verwendete Station. Die gestrichelte Linie zeigt die ausgewählte Gemeinde.",
+  mapLegendAge:
+    "Stationsfarben zeigen die Quelle, nicht den Zustand. Öffne einen Messwert, um sein Alter zu prüfen.",
+  mapPlacesError:
+    "Orte konnten nicht geladen werden. Die Suche ist weiterhin verfügbar.",
+
   aboutMeasurement: "Über diesen Messwert",
   assessmentRangeLegend:
     "Fläche: üblicher Bereich. Dünne Linie: Median. Dicke Linie: aktueller Messwert.",

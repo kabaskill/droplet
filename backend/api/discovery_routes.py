@@ -5,6 +5,7 @@ from pathlib import Path
 from fastapi import APIRouter
 from fastapi.responses import FileResponse
 from backend.api.errors import fail
+from backend.api.map_routes import map_router
 from backend.cache.environment import cached_view
 from backend.platform.discovery import air_history as read_air_history, air_source_status
 from sqlalchemy import text
@@ -20,6 +21,7 @@ from backend.repositories.discovery import (
 )
 
 discovery_router = APIRouter(prefix="/api/discovery", tags=["Place discovery"])
+discovery_router.include_router(map_router)
 TOPICS = ("water", "discharge", "rainfall", "temperature", "air")
 
 

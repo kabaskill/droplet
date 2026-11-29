@@ -1,13 +1,18 @@
 import { useTheme } from "@/components/theme-provider"
 import { useEffect, useRef, useState } from "react"
 import { useI18n } from "@/i18n/use-i18n"
-import type { Discovery, NearbyStation } from "@/services/discovery-api"
+import type {
+  Discovery,
+  Location,
+  NearbyStation,
+} from "@/services/discovery-api"
 import * as maplibregl from "maplibre-gl"
 import workerUrl from "maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url"
 import type { GeoJSONSource } from "maplibre-gl"
 import { Protocol } from "pmtiles"
 import { GERMANY_BOUNDS, stationBasemap } from "./map-style"
 import "maplibre-gl/dist/maplibre-gl.css"
+import { stationColor, type MapView } from "./map-data"
 maplibregl.setWorkerUrl(workerUrl)
 const protocol = new Protocol()
 maplibregl.addProtocol("pmtiles", protocol.tile)
@@ -18,6 +23,9 @@ export function useDiscoveryMap({
   activeId,
   sourceId,
   selectRef,
+  places,
+  placeRef,
+  viewRef,
 }: {
   selected: string | null
   city: { data?: Discovery }
@@ -25,6 +33,9 @@ export function useDiscoveryMap({
   activeId?: string | null
   sourceId?: string
   selectRef: React.RefObject<(id: string) => void>
+  places: Location[]
+  placeRef: React.RefObject<(id: string) => void>
+  viewRef: React.RefObject<(view: MapView) => void>
 }) {
   const { locale } = useI18n()
   const { resolvedTheme } = useTheme()
@@ -57,8 +68,11 @@ export function useDiscoveryMap({
               }
             : undefined,
         maxZoom: 16,
-        minZoom: 5,
-        maxBounds: GERMANY_BOUNDS,
+        minZoom: 4,
+        maxBounds: [
+          [3, 45],
+          [18, 57],
+        ],
         renderWorldCopies: false,
         dragRotate: false,
         pitchWithRotate: false,
@@ -98,6 +112,72 @@ export function useDiscoveryMap({
     m.on("error", () => setMapError(true))
     m.on("load", () => {
       m.fitBounds(GERMANY_BOUNDS, { padding: 65, duration: 0 })
+      const reportView = () => {
+        const b = m.getBounds()
+        viewRef.current({
+          bounds: [
+            Math.max(-180, b.getWest()),
+            Math.max(-90, b.getSouth()),
+            Math.min(180, b.getEast()),
+            Math.min(90, b.getNorth()),
+          ],
+          zoom: m.getZoom(),
+        })
+      }
+      m.on("moveend", reportView)
+      reportView()
+      m.addSource("places", {
+        type: "geojson",
+        data: { type: "FeatureCollection", features: [] },
+      })
+      m.addLayer({
+        id: "place-points",
+        minzoom: 8,
+        type: "circle",
+        source: "places",
+        paint: {
+          "circle-radius": 3,
+          "circle-color": "#65766e",
+          "circle-stroke-width": 1.5,
+          "circle-stroke-color": "#ffffff",
+        },
+      })
+      m.addLayer({
+        id: "place-labels",
+        type: "symbol",
+        source: "places",
+        layout: {
+          "text-field": ["get", "name"],
+          "text-font": ["Noto Sans Regular"],
+          "text-size": 12,
+          "text-offset": [0, 0.8],
+          "text-anchor": "top",
+          "symbol-sort-key": ["get", "rank"],
+        },
+        paint: {
+          "text-color": "#475e55",
+          "text-halo-color": "#f3f5f4",
+          "text-halo-width": 2,
+        },
+      })
+      for (const layer of ["place-points", "place-labels"]) {
+        m.on("click", layer, (e) => {
+          if (
+            m.queryRenderedFeatures(e.point, {
+              layers: ["station-points", "reading-points", "station-clusters"],
+            }).length
+          )
+            return
+          const id = e.features?.[0]?.properties?.id
+          if (id) placeRef.current(id)
+        })
+        m.on("mouseenter", layer, () => {
+          m.getCanvas().style.cursor = "pointer"
+        })
+        m.on("mouseleave", layer, () => {
+          m.getCanvas().style.cursor = ""
+        })
+      }
       m.addSource("stations", {
         type: "geojson",
         data: { type: "FeatureCollection", features: [] },
@@ -128,6 +208,18 @@ export function useDiscoveryMap({
         type: "geojson",
         data: { type: "FeatureCollection", features: [] },
       })
+      m.addLayer(
+        {
+          id: "area-fill",
+          type: "fill",
+          source: "area",
+          paint: {
+            "fill-color": "#426b86",
+            "fill-opacity": 0.035,
+          },
+        },
+        "place-points"
+      )
       m.addLayer({
         id: "area-line",
         type: "line",
@@ -233,6 +325,18 @@ export function useDiscoveryMap({
           "circle-stroke-width": 3,
         },
       })
+      m.addLayer({
+        id: "selected-station-ring",
+        type: "circle",
+        source: "stations",
+        filter: ["==", ["get", "selected"], true],
+        paint: {
+          "circle-radius": 15,
+          "circle-opacity": 0,
+          "circle-stroke-color": "#176e91",
+          "circle-stroke-width": 3,
+        },
+      })
       for (const layer of ["station-points", "reading-points"]) {
         m.on("click", layer, (e) => {
           const id = e.features?.[0]?.properties?.id
@@ -267,7 +371,7 @@ export function useDiscoveryMap({
       m.remove()
       map.current = null
     }
-  }, [locale, selectRef])
+  }, [locale, selectRef, placeRef, viewRef])
   useEffect(() => {
     const instance = map.current
     if (!ready || !instance?.getLayer("station-labels")) return
@@ -282,6 +386,26 @@ export function useDiscoveryMap({
         instance.setPaintProperty(layer.id, paintKey, value)
       }
     }
+    instance.setPaintProperty(
+      "place-labels",
+      "text-color",
+      dark ? "#b1c7c0" : "#475e55"
+    )
+    instance.setPaintProperty(
+      "place-labels",
+      "text-halo-color",
+      dark ? "#182625" : "#f3f5f4"
+    )
+    instance.setPaintProperty(
+      "place-points",
+      "circle-color",
+      dark ? "#b1c7c0" : "#65766e"
+    )
+    instance.setPaintProperty(
+      "location-point",
+      "circle-color",
+      dark ? "#b1c7c0" : "#183a34"
+    )
     instance.setPaintProperty(
       "station-labels",
       "text-color",
@@ -313,12 +437,7 @@ export function useDiscoveryMap({
           selected: station.id === activeId,
           source: station.id === sourceId,
           label: station.name,
-          color:
-            station.source === "pegelonline"
-              ? "#196b91"
-              : station.source === "uba"
-                ? "#79649e"
-                : "#16806d",
+          color: stationColor(station),
         },
       })),
     }
@@ -357,13 +476,30 @@ export function useDiscoveryMap({
         : [],
     })
   }, [ready, stations, city.data, activeId, sourceId])
+  useEffect(() => {
+    if (!ready || !map.current) return
+    ;(map.current.getSource("places") as GeoJSONSource).setData({
+      type: "FeatureCollection",
+      features: places
+        .filter((place) => place.id !== selected)
+        .map((place, rank) => ({
+          type: "Feature",
+          geometry: {
+            type: "Point",
+            coordinates: [place.longitude, place.latitude],
+          },
+          properties: { id: place.id, name: place.name, rank },
+        })),
+    })
+  }, [ready, places, selected])
   const lat = city.data?.place.latitude
   const lon = city.data?.place.longitude
   useEffect(() => {
     if (!map.current?.getSource("stations")) return
     if (ready && !selected) {
+      if (lastFlown.current)
+        map.current?.fitBounds(GERMANY_BOUNDS, { padding: 65, duration: 700 })
       lastFlown.current = null
-      map.current?.fitBounds(GERMANY_BOUNDS, { padding: 65, duration: 700 })
       return
     }
     const destination = [
@@ -382,15 +518,11 @@ export function useDiscoveryMap({
       lastFlown.current = destination
       const bounds = new maplibregl.LngLatBounds([lon, lat], [lon, lat])
       for (const station of stations) {
-        if (!sourceId || station.id === sourceId || station.id === activeId)
+        if (sourceId && (station.id === sourceId || station.id === activeId))
           bounds.extend([station.longitude, station.latitude])
       }
       const area = city.data?.boundary
-      if (
-        sourceId &&
-        area &&
-        (area.type === "Polygon" || area.type === "MultiPolygon")
-      ) {
+      if (area && (area.type === "Polygon" || area.type === "MultiPolygon")) {
         const polygons =
           area.type === "Polygon" ? [area.coordinates] : area.coordinates
         for (const polygon of polygons)
@@ -429,5 +561,14 @@ export function useDiscoveryMap({
     observer.observe(container.current)
     return () => observer.disconnect()
   }, [])
-  return { container, map, mapError }
+  const recenter = () => {
+    if (lat === undefined || lon === undefined || !map.current) return
+    map.current.easeTo({
+      center: [lon, lat],
+      zoom: 10,
+      duration: 700,
+      essential: false,
+    })
+  }
+  return { container, map, mapError, recenter }
 }

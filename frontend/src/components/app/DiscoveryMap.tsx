@@ -4,7 +4,20 @@ import { CityDetails } from "./CityDetails"
 import { useEffect, useMemo, useRef, useState } from "react"
 import { useQuery } from "@tanstack/react-query"
 import { useI18n } from "@/i18n/use-i18n"
-import { cityOverviewQuery, type Topic } from "@/services/discovery-api"
+import {
+  cityOverviewQuery,
+  discoveryRequest,
+  type Topic,
+} from "@/services/discovery-api"
+
+import { useNavigate, useSearch } from "@tanstack/react-router"
+import { MapControls } from "./MapControls"
+import {
+  boundsKey,
+  matchesTopic,
+  type MapPlaces,
+  type MapView,
+} from "./map-data"
 
 import type { RenderPlaceActions } from "./PlaceActions"
 
@@ -18,6 +31,41 @@ export function DiscoveryMap({
   close: () => void
 }) {
   const { t } = useI18n()
+  const navigate = useNavigate()
+  const filterTopic = useSearch({
+    strict: false,
+    select: (search) => search.topic ?? ("all" as const),
+  })
+  const [view, setView] = useState<MapView | null>(null)
+  const viewRef = useRef<(view: MapView) => void>(() => {})
+  const placeRef = useRef<(id: string) => void>(() => {})
+  useEffect(() => {
+    viewRef.current = setView
+  }, [])
+  const bbox = view ? boundsKey(view.bounds) : ""
+  const places = useQuery({
+    queryKey: ["map-places", bbox, (view?.zoom ?? 5) >= 9],
+    enabled: !!bbox,
+    staleTime: 60_000,
+    queryFn: ({ signal }) =>
+      discoveryRequest<MapPlaces>(
+        `/map/places?bbox=${bbox}&zoom=${view?.zoom ?? 5}`,
+        signal
+      ),
+  })
+  const selectPlace = (id: string) => {
+    if (id)
+      void navigate({
+        to: "/",
+        search: {
+          place: id,
+          topic: filterTopic === "all" ? undefined : filterTopic,
+        },
+      })
+  }
+  useEffect(() => {
+    placeRef.current = selectPlace
+  })
   const [manual, setManual] = useState<{ place: string; id: string } | null>(
     null
   )
@@ -65,16 +113,21 @@ export function DiscoveryMap({
       )
     )
     if (activeId) mapIds.add(activeId)
-    return city.data.stations.filter((station) => mapIds.has(station.id))
-  }, [city.data, activeId, sourceTopic, group, source])
+    return city.data.stations.filter(
+      (station) => mapIds.has(station.id) && matchesTopic(station, filterTopic)
+    )
+  }, [city.data, activeId, sourceTopic, group, source, filterTopic])
   const selectRef = useRef<(id: string) => void>(() => {})
-  const { container, map, mapError } = useDiscoveryMap({
+  const { container, map, mapError, recenter } = useDiscoveryMap({
     selected: cityId,
     city,
     stations,
     activeId,
     sourceId: sourceTopic ? source?.id : undefined,
     selectRef,
+    places: places.data?.places ?? [],
+    placeRef,
+    viewRef,
   })
   useEffect(() => {
     selectRef.current = (id) => {
@@ -97,36 +150,44 @@ export function DiscoveryMap({
   return (
     <div className="relative flex h-full min-h-0 flex-col overflow-hidden md:flex-row">
       <div
-        className={`relative min-h-0 min-w-0 flex-1 ${cityId ? "max-md:h-[30%] max-md:flex-none" : ""}`}
+        className={`relative min-h-0 min-w-0 flex-1 ${cityId ? "max-md:h-[42%] max-md:min-h-72 max-md:flex-none" : ""}`}
       >
         <div
           ref={container}
           className="h-full w-full"
           aria-label={t("discoveryMap")}
         />
-        <div className="absolute inset-x-3 top-3 flex items-start justify-between gap-2">
-          {cityId && (
-            <p className="rounded-md border border-border bg-card px-2.5 py-2 text-xs text-foreground">
-              {sourceTopic && source
-                ? t("mapReadingSource", { station: source.name })
-                : t("mapStationHint")}
-            </p>
-          )}
-          <button
-            className="ml-auto rounded-md border border-border bg-card p-2 text-xs"
-            onClick={() =>
-              map.current?.fitBounds(GERMANY_BOUNDS, {
-                padding: 65,
-                duration: 700,
-              })
-            }
-          >
-            {t("fitGermany")}
-          </button>
-        </div>
+        <MapControls
+          topic={filterTopic}
+          filter={(next) => {
+            setInspection(null)
+            setManual(null)
+            void navigate({
+              to: "/",
+              search: {
+                place: cityId ?? "",
+                topic: next === "all" ? undefined : next,
+              },
+              replace: true,
+              resetScroll: false,
+            })
+          }}
+          places={places.data?.places ?? []}
+          selectPlace={selectPlace}
+          selectedName={city.data?.place.name}
+          recenter={recenter}
+          unavailable={places.isError}
+          germany={() =>
+            map.current?.fitBounds(GERMANY_BOUNDS, {
+              padding: 65,
+              duration: 700,
+              essential: false,
+            })
+          }
+        />
         {mapError && (
           <p
-            className="absolute inset-x-3 top-14 bg-amber-100 p-2.5 text-xs text-amber-950 dark:bg-amber-950 dark:text-amber-100"
+            className="absolute inset-x-3 bottom-20 bg-amber-100 p-2.5 text-xs text-amber-950 dark:bg-amber-950 dark:text-amber-100"
             role="status"
           >
             {t("basemapError")}
