@@ -55,6 +55,7 @@ No history does not mean a measured zero. First/last coverage dates do not prove
 
 ## Discovery and account routes
 
+- `GET /api/discovery/map/stations?bbox=west,south,east,north&topic=all`: active stations and stored readings within a valid WGS84 rectangle. Up to 1,000 stations, with `truncated` when more exist; topic filtering happens before the limit. No provider requests.
 - `GET /api/discovery/map/places?bbox=west,south,east,north&zoom=5`: up to 200 active places in the visible bounds, ordered by population. Below zoom 9, one place per municipality. `truncated` means zooming can reveal more. Bounds must be finite, ordered WGS84 coordinates; queries have a five-second timeout.
 - `GET /api/discovery/search?q=...`: local place search; 2–100 characters, up to 12 results.
 - `GET /api/discovery/locations/{place_id}?topic=all`: place, stations, topic selection and boundary. A single topic is also supported; `metadata=1` returns the place only.

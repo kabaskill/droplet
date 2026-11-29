@@ -3,6 +3,7 @@
 import os
 import unittest
 from contextlib import contextmanager
+from datetime import UTC, datetime, timedelta
 from unittest.mock import patch
 from uuid import uuid4
 
@@ -12,6 +13,8 @@ from sqlalchemy.orm import Session
 
 from backend.api.app import create_app
 from backend.api.map_routes import map_bounds
+from backend.platform.adapters import Sample, Station
+from backend.platform.storage import store_catalog, store_samples
 
 
 class MapBoundsTests(unittest.TestCase):
@@ -29,6 +32,8 @@ class MapBoundsTests(unittest.TestCase):
                 self.assertEqual(response.status_code, 400, bbox)
                 self.assertEqual(response.json()["code"], "invalid_bounds")
 
+            for params in ({"bbox": "5,47,15,55", "topic": "bogus"}, {"bbox": "nan,47,15,55"}):
+                self.assertEqual(client.get("/api/discovery/map/stations", params=params).status_code, 400)
             sessions.assert_not_called()
 
 DATABASE = os.getenv("DROPLET_TEST_DATABASE_URL")
@@ -72,3 +77,40 @@ class MapPostGISTests(unittest.TestCase):
         self.assertEqual([p["name"] for p in places], ["large", "small"])
         self.assertEqual(places[0]["longitude"], 10.1)
         self.assertEqual(places[0]["latitude"], 50)
+
+
+    def test_stations_keep_zero_and_filter_topic_bounds_and_active_status(self):
+        now = datetime.now(UTC).replace(microsecond=0)
+        dataset = "dwd.hourly_temperature"
+        with self.sessions() as session:
+            store_catalog(session, "dwd", [
+                Station(self.prefix + "-temp", "Temperature", 50, 10, {dataset: ("temperature",)}),
+                Station(self.prefix + "-outside", "Outside", 50, 11, {dataset: ("temperature",)}),
+                Station(self.prefix + "-inactive", "Inactive", 50, 10, {dataset: ("temperature",)}, active=False),
+            ], now)
+            store_samples(session, "dwd:" + self.prefix + "-temp", dataset, [
+                Sample("temperature", now - timedelta(hours=1), now, 0, "hourly", "provisional", "https://example.test/data")
+            ])
+        response = self.client.get("/api/discovery/map/stations", params={"bbox": "9.9,49.9,10.2,50.1", "topic": "temperature"})
+        self.assertEqual(response.status_code, 200, response.text)
+        data = response.json()
+        self.assertFalse(data["truncated"])
+        self.assertEqual([s["name"] for s in data["stations"]], ["Temperature"])
+        reading = data["stations"][0]["readings"]["temperature"]
+        self.assertEqual(reading["value"], 0)
+        self.assertEqual(reading["status"], "current")
+        self.assertIsNone(data["stations"][0]["distanceKm"])
+        response = self.client.get("/api/discovery/map/stations", params={"bbox": "9.9,49.9,10.2,50.1", "topic": "air"})
+        self.assertEqual(response.json()["stations"], [])
+
+    def test_dense_station_areas_are_bounded_and_report_truncation(self):
+        with self.sessions() as session:
+            session.execute(text("""
+                INSERT INTO discovery_stations(id,name,source,geom,products,checked_at,active)
+                SELECT :prefix || n,'Dense fixture','fixture',ST_SetSRID(ST_Point(12,53),4326),
+                    '["water"]'::jsonb,now(),true FROM generate_series(1,1001) n
+            """), dict(prefix=self.prefix))
+        response = self.client.get("/api/discovery/map/stations", params={"bbox": "11.99,52.99,12.01,53.01"})
+        self.assertEqual(response.status_code, 200, response.text)
+        self.assertTrue(response.json()["truncated"])
+        self.assertEqual(len(response.json()["stations"]), 1000)
