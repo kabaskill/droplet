@@ -1,0 +1,33 @@
+# Droplet documentation
+
+Droplet shows environmental measurements near places in Germany. It explains recent changes, shows the station behind each reading, and provides history when records are available.
+
+These pages describe the code on `droplet-v2`, reviewed on 29 November 2026. Local implementation does not mean production deployment.
+
+## Start here
+
+- [User flows](user-flows.md): search, readings, trends, saved places and account settings.
+- [Local development](local-development.md): setup, ports, commands and troubleshooting.
+- [Architecture](architecture.md): components, responsibilities and code layout.
+- [System design](system-design.md): requests, ingestion, caching and failure handling.
+
+## Reference
+
+- [API](api.md): endpoints, examples and query limits.
+- [Data model](environment-foundation.md): observations, revisions, geography and saved places.
+- [Evidence rules](environmental-evidence-contract.md): time, quality, provenance and comparison rules.
+- [Condition assessments](condition-assessments.md): daily, weekly, seasonal and record comparisons.
+- [Water and weather](measured-water-weather.md): measurement meanings and aggregation.
+- [Sources](environmental-source-register.md): enabled providers, attribution and coverage limits.
+- [Map discovery](map-discovery.md): place search, station selection and map assets.
+- [Sign-in](sign-in.md): Keycloak, private data, providers and the login theme.
+- [Localization and appearance](localization.md): language, formatting and theme conventions.
+- [Testing](testing.md): frontend, backend and database checks.
+- [Migration status](architecture-assessment.md): what changed and what remains from the earlier design.
+- [Development scope](implementation-plan.md): implemented features and open work.
+
+Relationships and flows use Mermaid diagrams. Lists describe individual settings and fields.
+
+## Important limits
+
+A nearby station is not a measurement of the whole city. Missing readings are not zero. Older readings remain dated history, not current conditions. Historical comparisons need enough compatible observations. Droplet does not provide forecasts, safety advice or one combined environmental score.

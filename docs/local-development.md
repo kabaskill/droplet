@@ -1,53 +1,96 @@
-# Local development and operations
+# Local development
 
-Use Python 3.12, Podman with a Compose provider, and Vite+ with Node and Bun. Place local secrets in the ignored `.env.local` file. Settings are listed in `.env.example`.
+Run commands from the repository root unless a command changes directory. The launcher is Linux-specific: it uses `/proc` to identify its processes.
+
+## Requirements and setup
+
+Use Python 3.12, Node with native TypeScript execution for the frontend tests, Bun, Vite+ (`vp` on PATH), Podman and a compatible Compose provider. The container image build supplies the Keycloak theme toolchain.
+
+1. Create `.env.local` from [.env.example](../.env.example) if it does not exist. Set local database and Keycloak admin passwords; make the database URL match. Do not commit credentials.
+2. Install dependencies and build the local identity image on a fresh checkout:
 
 ```sh
-test -x .venv/bin/python || uv venv --python 3.12
+uv venv --python 3.12
 uv pip install --python .venv/bin/python -r backend/requirements.txt
 (cd frontend && bun install --frozen-lockfile)
-.venv/bin/python scripts/dev.py start
+podman build -f infrastructure/keycloak.Dockerfile -t localhost/droplet-keycloak:v2 .
 ```
 
-The launcher starts PostGIS, Redis and Keycloak with local Podman, applies Alembic, then starts Uvicorn, Vite+, a Celery worker and beat. The frontend is at `http://localhost:5173` and the API is at `http://localhost:15000`. The existing geographic files and import workflow are documented under [Map discovery](map-discovery.md). Send PMTiles to the path set by `GERMANY_PMTILES_PATH`. Set `AUTH_MODE=keycloak` for private per-account saves. Demo mode deliberately uses one shared local demo identity.
+3. Start the environment:
 
-## Synchronization
+```sh
+.venv/bin/python scripts/dev.py start
+.venv/bin/python scripts/dev.py status
+```
 
-Export the settings from `.env.local` into the shell before operating the database or CLI:
+`start` starts the containers, applies Alembic migrations, then launches the API, frontend, worker and scheduler. It does not import all provider history or download map assets.
+
+## Local services
+
+```mermaid
+flowchart LR
+    Browser[Browser] --> UI[Frontend on 5173]
+    UI --> API[API on 15000]
+    Browser --> KC[Keycloak on 18080]
+    API --> PG[PostGIS on 15432]
+    API --> Redis[Redis on 16379]
+    Jobs[Worker and scheduler] --> PG
+    Jobs --> Redis
+```
+
+Ports bind to loopback. Infrastructure lives in [compose.yml](../compose.yml); application processes run on the host. The frontend proxy sends `/api` requests to the API. Logs, PID files and the Beat schedule are under `.local-data/dev/`.
+
+```sh
+curl http://127.0.0.1:15000/healthz
+curl http://127.0.0.1:15000/readyz
+.venv/bin/python scripts/dev.py stop
+```
+
+`stop` stops application processes and containers; it keeps named volumes and files. `status` reports host processes, not provider freshness or container health.
+
+## Rootless Podman fallback
+
+If direct Podman startup fails with a `newuidmap` permission error but the local Podman service socket works, use that socket:
+
+```sh
+CONTAINER_HOST="unix:///run/user/$(id -u)/podman/podman.sock" .venv/bin/python scripts/dev.py start
+```
+
+Use the same `CONTAINER_HOST` prefix for `stop` and direct Podman commands in that environment. This requires an already available local Podman service; it does not repair an absent service or permission setup.
+
+## Import data
+
+Load settings before direct Alembic or CLI commands; these commands do not automatically read `.env.local`.
 
 ```sh
 set -a
 . ./.env.local
 set +a
 .venv/bin/alembic upgrade head
-.venv/bin/python -m backend.cli backfill --source pegelonline --years 1
-.venv/bin/python -m backend.cli backfill --source dwd --years 1
-.venv/bin/python -m backend.cli backfill --source uba --years 1
+.venv/bin/python -m backend.services.discovery_download .local-data/checkpoint-5
+.venv/bin/python -m backend.services.place_import .local-data/checkpoint-5
 .venv/bin/python -m backend.cli sync --source all
 .venv/bin/python -m backend.cli status
 ```
 
-A rerun of an interrupted, partial or failed backfill resumes its previous interval. Use a timezone-qualified `--end` to pin a specific request. Successful windows are committed with their observations. Failed station windows retain their attempts and can be retried. Provider requests use bounded streaming, timeouts and transient retries. Logs include source and window identifiers, run outcomes and request timings. `/healthz` reports process availability and `/readyz` checks PostgreSQL, PostGIS and the migrated schema.
-
-| Source | Acquisition and coverage |
-| --- | --- |
-| PEGELONLINE | REST offers up to 31 days. Droplet records unavailable history, retains older measurements that were already stored and uses the gauge’s documented datum effective date. |
-| DWD | Recent hourly station archives cover a rolling period of roughly 500 days. Checked historical archives take precedence where they overlap. Rainfall totals require a complete window. |
-| UBA Luftdaten | Requests use day-sized windows and the source’s fixed CET timestamps. The hourly LQI endpoint supplies provisional pollutant records and local station context. Individual pollutants can be missing. |
-
-PEGELONLINE runs hourly at :15, UBA hourly at :35, and DWD at 03:45 and 15:45 Europe/Berlin. DWD downloads larger station archives. Each `DROPLET_<SOURCE>_SCHEDULE` overrides its default using minute, hour and day-of-week cron fields. Restart Celery Beat after changing a schedule. Incremental checks accept published measurements through the latest completed UTC hour. Incremental windows overlap to recheck revisions and extend backwards from the last checkpoint after a disruption, subject to provider availability. Existing observations stay accessible during a provider or Redis outage.
-
-Source response excerpts are normalized and checked before publication. Source URLs, content hashes and DWD archive hashes support diagnostics. Full raw archives are acquired into bounded temporary files and removed after parsing. Keep private database backups and independently verify restores. Store backups outside the checkout and keep the Keycloak data backup alongside the matching database backup.
-
-## Checks
+The geographic commands download/import BKG data, not PMTiles. See [map setup](map-discovery.md) for the tile archive.
 
 ```sh
-.venv/bin/python -m unittest discover -s backend/tests
-(cd frontend && vp check && bun run typecheck && bun run test:i18n && vp build)
+.venv/bin/python -m backend.cli backfill --source dwd --years 1
+.venv/bin/python -m backend.cli backfill --source uba --years 1
+.venv/bin/python -m backend.cli backfill --source pegelonline --years 1
 ```
 
-Set `DROPLET_TEST_DATABASE_URL` to an isolated PostGIS database with Alembic at head to include transactional integration tests. For a migration rehearsal restore a representative PostgreSQL dump into a separate local database and apply Alembic there. Compare saved places and source evidence counts against the baseline. The runbook describes rollback and preservation of new writes.
+Backfills accept 1–5 years. A timezone-qualified `--end` fixes the requested end. Rerunning an interrupted matching backfill resumes recorded windows. Requesting a year does not guarantee the provider can supply it: PEGELONLINE's adapter only fetches its recent window.
 
-The November 20, 2026 rehearsal restored the measured-data backup with 2,578 observations, 45,858 localities and an existing saved place. It exercised a resumed backfill, isolated Keycloak accounts and the station details on desktop and mobile. A one-year rainfall trend for DWD station 03379 had a median response time of 48 ms across 20 sequential local requests after sample ingestion. This measurement covers the rehearsal database and one station.
+## Schedules and troubleshooting
 
-See [Droplet sign-in](sign-in.md) to rebuild the login theme or enable Google and GitHub locally.
+Default schedules use Europe/Berlin: PEGELONLINE hourly at :15, UBA hourly at :35, DWD at 03:45 and 15:45. `DROPLET_<SOURCE>_SCHEDULE` overrides minute, hour and day-of-week fields. Restart the scheduler after changing a schedule. The launcher skips already running processes; stop/start is needed to reload their code or settings.
+
+- Empty search: check the BKG import and PostGIS readiness.
+- Blank basemap: check `GERMANY_PMTILES_PATH` and the archive; measurements are separate.
+- Old readings: inspect CLI status, source-run logs and coverage. A manual UI refresh does not run an import.
+- Failed sign-in: check Keycloak health, realm/client configuration and public issuer URL.
+- Cache unavailable: city reads bypass Redis, but queued jobs still need the broker.
+
+Keep PostgreSQL backups and Keycloak backups outside the service volumes. Restore into a separate database and verify it before replacing live data. Never reset volumes as a normal startup step. See [testing](testing.md) and the [migration runbook](../deploy/jarvis/README.md).

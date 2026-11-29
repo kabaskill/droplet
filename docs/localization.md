@@ -1,29 +1,41 @@
-# English and German localization
+# Language and appearance
 
-Checkpoint 2 local implementation, 28–29 October 2026. See the [verification record](checkpoint-2-record.md).
+Droplet supports English and German. Language, display timezone and theme are separate choices.
 
-The active measured-water interface supports English and German, including navigation, search, conditions, measurements, chart/table descriptions, source explanations, account controls, owned login/error/not-found screens and accessible names. Source, gauge, river and weather-station proper names remain original. State names are localized, including the map before API data arrives. Retired index/AI components are not routed or reactivated by this work.
+```mermaid
+flowchart TD
+    Start[Open app] --> Saved{Valid saved language?}
+    Saved -->|Yes| Preference[Use saved English or German]
+    Saved -->|No| Browser{Supported browser language?}
+    Browser -->|Yes| Match[Use first supported language]
+    Browser -->|No| English[Use English]
+    Preference --> Format[Format canonical API data]
+    Match --> Format
+    English --> Format
+```
 
-## Selection and formatting
+## Language
 
-The visible language selector is available in desktop navigation and the mobile toolbar, as well as standalone owned screens. `droplet-language` in browser local storage stores `en` or `de`. A valid saved choice wins; otherwise the first supported language in `navigator.languages` wins (including regional variants). English is the final default. An unsupported saved value is ignored. Storage failure leaves the in-memory choice usable. This preference is browser-local, not account-synced. The document's `lang` changes with the choice.
+`droplet-language` in local storage keeps `en` or `de`. Regional browser languages match their base language. Unsupported saved values are ignored; storage failure still allows an in-memory choice. Changing language updates the document's `lang` attribute.
 
-`frontend/src/i18n/messages.ts` contains complete messages with named parameters. German has the same typed keys as English; tests check parameter parity. Missing entries fall back to English, then the key itself for diagnosis. Add both translations whenever subsequent checkpoints introduce interface text; do not assemble translated sentence fragments.
+Complete messages live in `frontend/src/i18n/messages.ts`. German uses the same typed keys as English. Tests check interpolation-parameter parity. Missing messages fall back to English and then to the key for diagnosis. Add both languages when introducing UI text; do not store translated prose in API/domain records.
 
-`useI18n()` supplies shared `Intl.NumberFormat`, `DateTimeFormat`, `RelativeTimeFormat` and `PluralRules` helpers. Numbers retain zero/sign and use at most one displayed decimal, matching the measured interface. Units use Intl for prose; chart/readout symbols `cm` and `mm` are language-neutral. Dates include a year; timestamps include the zone. Relative timestamps supplement the absolute observation date. Invalid or missing dates display a translated unavailable message.
+Source and station proper names stay original. State names use localized labels where known. API IDs, values, units and timestamps do not change with language.
 
-Display timezone is the browser's resolved IANA timezone, captured independently of language. It is named above selected-place readings; switching language does not change it or the underlying instant. There is no new timezone preference. Relative ages update when the component renders, including normal query refreshes; there is no separate ticking timer.
+## Formatting and time
 
-## API and authentication boundary
+`useI18n()` provides shared Intl number, date, relative-time, unit and plural helpers. Numeric readouts generally show at most one decimal and preserve zero/sign. Very small non-zero assessment changes use a less-than label rather than displaying a zero change.
 
-API values, units, timestamps, IDs and condition codes stay canonical and locale-independent. Validation responses now include stable `code` values (`unknown_region`, `recent_fixed_window`, `invalid_history_range`, `invalid_place_request`), retaining existing diagnostic `error` text for compatibility. The active client displays its own translated contextual error messages, not backend exception prose. Authentication state stores message keys so an error already visible also changes language.
+The display timezone is the browser's resolved IANA timezone. Changing language does not change that zone or the underlying instant. Dates include a year and timestamps include a timezone. Daily trend buckets stay in UTC even when displayed observation timestamps use a local zone.
 
-Droplet owns the login landing page, account navigation and session/error messages. Keycloak owns credential entry, registration, password recovery, emails and its account console. Login requests pass the selected locale through the adapter's `locale` option (`ui_locales`); the external account URL carries `kc_locale`. The realm import enables English/German and defaults to English. Built-in Keycloak translations/theme determine provider text; these are not copies of Droplet's catalogue.
+Relative ages update as the views render and refetch. Assessment expiry also has a timer; it does not wait for another successful import.
 
-The isolated fresh realm's English and German login pages were verified. Registration, reset emails and provider account-console translations were not exhaustively exercised. Existing realms are not overwritten by startup import: enabling their supported locales is a separate operator action, outside this local checkpoint. No existing identity provider or remote realm was changed.
+## Theme and layout
 
-The existing Keycloak session initialization does not silently restore sign-in after every full application reload; selecting Sign in can reuse the provider's SSO session. Language persistence is independent of this existing behavior. No account capability or session-lifecycle redesign is included.
+The app uses Geist, semantic CSS tokens and one green accent. Light and dark surfaces are defined in `frontend/src/index.css`. The theme provider supports the system preference, a stored browser choice and a manual toggle. Press **D** outside editable controls to switch theme.
 
-## Checks
+Keep focus indicators, error states and readable contrast in both themes. Keep explanatory text behind labelled disclosures when it is not needed for the first read. The map sidebar owns its vertical scrolling; station lists expand naturally. Daily tables may scroll horizontally on small screens but do not trap vertical page scrolling.
 
-Run `npm run test:i18n` in `frontend/` with the verified Node 26.13.0 runtime (the test uses native TypeScript execution), plus the project's lint/type/build checks. Tests cover catalogue/parameter parity, preference/default/fallback behavior, zero/sign/units, dates/timezone, relative time/plurals, condition evidence and proper-name preservation. The backend suite checks canonical API values under English/German headers and stable validation codes. See [local commands](local-development.md) for the complete workflow.
+Keycloak owns its forms and account console. The theme shares Droplet styling, and login requests pass the selected language. Existing realms need supported locales configured separately.
+
+Checks: [localization tests](../frontend/tests/i18n.test.ts), [theme provider](../frontend/src/components/theme-provider.tsx), [formatters](../frontend/src/i18n/core.ts).

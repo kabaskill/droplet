@@ -1,87 +1,60 @@
-# Environmental source register — checkpoint 1
+# Data sources
 
-Checkpoint 4 implementation update: [measured water/weather](measured-water-weather.md) records the enabled temperature/discharge products, expanded gauge coverage, current view/cache contracts and operating limits. The original checkpoint decisions below remain historical context.
+This page records the integrations configured in the repository. Provider availability and station coverage can change; inspect `/api/v1/sources` and `/api/v1/coverage` for the imported data. Schedules are Droplet settings, not guarantees of provider publication.
 
-28 October 2026 · Proposed bounded selections, subject to the [decision log](checkpoint-1-record.md). This register narrows the [research catalogue](environmental-data-research-2026-10-28.md); it does not declare future integrations complete. Official documentation below was checked during checkpoint 1 unless explicitly attributed to the earlier sample inspection. No production source import was performed.
+```mermaid
+flowchart LR
+    Rivers[PEGELONLINE] --> Observations[Observation store]
+    Weather[DWD CDC] --> Observations
+    Air[UBA Luftdaten] --> Observations
+    Names[BKG GN250] --> Places[Place index]
+    Boundaries[BKG VG250] --> Places
+    OSM[OpenStreetMap and Protomaps] --> Tiles[PMTiles basemap]
+```
 
-Checkpoint 3 operational decisions and their implementation boundaries are recorded in the [foundation policies](environment-foundation.md#jobs-policies-and-bounded-queries); they supersede the unresolved retention/cache proposals below. Source-specific rights, sample and field-validation gates remain open.
+## PEGELONLINE
 
-Each source slice must retain the exact documentation/product version, attribution and actual first/last usable timestamps per imported series. Dataset-wide coverage is not a promise for every German station, place or parameter. Proposed polling is Droplet policy, not provider publication cadence. Unresolved fields block the corresponding finding, not unrelated sources.
+- Products: REST station catalogue, `W` gauge height and optional `Q` discharge.
+- Metadata: station UUID, river, coordinates, sampling interval, source flags, gauge zero and published characteristic values.
+- Current adapter: seven-day batches, 31-day retrieval window and one-day incremental overlap. Earlier stored history is retained.
+- Default check: hourly at :15, Europe/Berlin. Current-reading budget: two hours.
+- Catalogue licence: DL-DE Zero 2.0. Credit WSV/PEGELONLINE and retain source links.
+- Limits: federal waterway coverage does not cover every river; height is not depth.
 
-## S1 — PEGELONLINE
+Source: [PEGELONLINE API](https://pegelonline.wsv.de/webservice/dokuRestapi), [licence](https://www.govdata.de/dl-de/zero-2-0).
 
-**Selected:** stable REST v2 station discovery; `W` gauge height and optional `Q` discharge; UUID, coordinates/water body, unit, timestamp, source flags, gauge zero and compatible `MNW`, `MW`, `MHW` references with periods/validity. Exclude forecast `WV`, navigation-depth products and HyDAS from the initial implementation.
+## DWD Climate Data Center
 
-**Route and rights:** unauthenticated [REST API documentation](https://pegelonline.wsv.de/webservice/dokuRestapi), station metadata/current measurements and `/stations/{uuid}/{W|Q}/measurements.json`; use offset-bearing JSON timestamps. [Provider terms](https://pegelonline.wsv.de/gast/nutzungsbedingungen) specify DL-DE Zero 2.0. Keep WSV/PEGELONLINE source links for traceability.
+- Products: hourly precipitation and two-metre air temperature, from recent and historical station archives.
+- Metadata: station ID/location, source quality flags and archive hash.
+- Current adapter: batches up to 500 days, a retrieval bound of about five years and seven-day incremental overlap. Recent records are provisional; checked historical archives take precedence where they overlap.
+- Default check: 03:45 and 15:45, Europe/Berlin. Current-reading budget: 36 hours.
+- Catalogue licence: CC BY 4.0. Credit Deutscher Wetterdienst and identify normalization.
+- Limits: hourly observations may be published later; per-station history and location metadata vary.
 
-**Cadence/coverage:** series-specific measurement interval (`equidistance`); REST offers a rolling 31 days. Federal-waterway stations do not cover all rivers. Preserve valid stored history. Current code has 15 reviewed gauge mappings and no suitable Erfurt/Gera mapping; that is not nationwide city coverage.
+Source: [DWD CDC](https://opendata.dwd.de/climate_environment/CDC/), [licence](https://creativecommons.org/licenses/by/4.0/).
 
-**Proposal:** poll current data every 30 minutes initially; retain the existing 2-hour stale boundary until validated per product. Preserve the current 395-day observation-retention baseline pending checkpoint 3 review.
+## UBA Luftdaten
 
-**Open:** audit Q coverage/quality, reference compatibility and station changes with recorded samples in checkpoint 4. Never infer depth, a shipping restriction or universal environmental harm from low gauge height.
+- Products: v4 station catalogue and air-quality records for PM2.5, PM10, NO2 and O3, with source category/component flags.
+- Metadata: station setting/type, pollutant windows, provisional status and incomplete coverage.
+- Current adapter: grouped day-sized requests, a retrieval bound of about five years and three-day overlap. Source time is fixed CET, converted to UTC.
+- Default check: hourly at :35, Europe/Berlin. Current-reading budget: three hours.
+- Catalogue licence: DL-DE BY 2.0. Keep UBA and network attribution.
+- Limits: pollutant coverage varies; an official category and an individual pollutant are different products.
 
-## S2 — DWD CDC
+Source: [UBA Luftdaten](https://luftdaten.umweltbundesamt.de/), [licence](https://www.govdata.de/dl-de/by-2-0).
 
-**Selected:** hourly station precipitation `R1`/`QN_8` and 2 m air temperature `TT_TU`/`QN_9`; station ID, observation time, units, station configuration and source quality. Retain complete 24-hour rainfall windows. Humidity, wind, radar, MOSMIX forecasts and CAP warnings are outside the initial subset.
+## Geography and basemap
 
-**Route:** [precipitation product description v24.03](https://opendata.dwd.de/climate_environment/CDC/observations_germany/climate/hourly/precipitation/DESCRIPTION_obsgermany_climate_hourly_precipitation_en.pdf) and [air-temperature product description v24.03](https://opendata.dwd.de/climate_environment/CDC/observations_germany/climate/hourly/air_temperature/DESCRIPTION_obsgermany_climate_hourly_air_temperature_en.pdf); download station metadata and `recent/` ZIPs, with versioned `historical/` archives for checked data. [CDC terms](https://opendata.dwd.de/climate_environment/CDC/Nutzungsbedingungen_German.pdf) specify CC BY 4.0; attribute Deutscher Wetterdienst, link the product/licence and describe transformations.
+BKG GN250 supplies names/points; VG250 supplies municipality geometry. Keep the BKG attribution and DL-DE BY 2.0 notice. The imported releases and hashes, rather than a fixed documentation count, identify local coverage.
 
-**Cadence/coverage:** these recent products update daily through yesterday, covering a rolling 500 days; historical products update annually. Recent values have incomplete quality checks. Germany's station network has variable per-station history and metadata changes; inspect actual coverage before offering ranges. Hourly sampling does not imply live publication.
+The basemap uses OpenStreetMap-derived Protomaps tiles. Keep OSM/Protomaps attribution visible. The tile file does not supply environmental evidence.
 
-**Proposal:** daily conditional checks with bounded retries and a daily metadata check; retain 36-hour age handling initially, with publication lag validated before expansion. Keep rain/temperature timestamps separate.
+Sources: [GN250 download](https://daten.gdz.bkg.bund.de/produkte/sonstige/gn250/aktuell/gn250.utm32s.csv.zip), [VG250 service](https://sgx.geodatenzentrum.de/wfs_vg250?service=WFS&request=GetCapabilities), [OSM attribution](https://www.openstreetmap.org/copyright), [Protomaps downloads](https://docs.protomaps.com/basemaps/downloads).
 
-**Open:** audit source timezone/window semantics, missing codes, temperature statistic and corrections across recent/historical overlap. Validate temperature-station matching independently of the existing 50 km rainfall candidate limit. No climate anomaly claim without a separate approved baseline.
+## Not implemented
 
-## S3 — UBA air quality
+Earlier plans discussed EEA bathing/water-quality reports, WasserBLIcK drinking-water exceedances and UFZ drought-model data. There are no active adapters for these in the current source runner. Their retrieval, reuse rights, field meanings and geographic matching need separate review before implementation. An absent report must not be interpreted as safe water; a drought model must not be labelled a sensor measurement.
 
-**Selected:** PM2.5, PM10, NO2 and O3 observations; official LQI where its documented assessment applies. Preserve pollutant/component IDs, source units, averaging intervals, station setting/type, coordinates, per-pollutant times and provisional/final flags. Exclude the retired custom air score and model fallback.
-
-**Route and rights:** [official API entry point](https://luftdaten.umweltbundesamt.de/) links [v4 documentation](https://luftdaten.umweltbundesamt.de/api/air-data/v4/doc). The [official catalogue](https://data.gov.de/suche/daten/luftdaten-deutschland-api-air-data-germany-api?ids=9af90d3c-5cfa-41b9-af4e-c0a6000a83a0) identifies DL-DE BY 2.0; preserve UBA/provider attribution and modifications. The documentation shell exposed no endpoint schema in this browser read; validate current endpoint fields in 6a rather than treating old adapter code as authority.
-
-**Cadence/coverage:** hourly/daily/annual products, depending on pollutant/statistic. Catalogue narrative says data since 2016 and current-year data provisional, finalized the following June; its structured period ends in 2023. Record this metadata discrepancy and audit actual series ranges. German stations have incomplete and uneven pollutant coverage.
-
-**Proposal:** hourly observation checks, daily station metadata checks; recheck revisions. Provisional 3-hour freshness budget applies only to confirmed hourly products; daily/rolling assessments need their own policy.
-
-**Open:** source averaging definitions, representative-station rules, current API schema, correction windows and range limits. No city-wide measurement inferred from a nearby roadside station.
-
-## S4 — EEA reporting (two separate products)
-
-**Selected bathing subset:** German designated sites, annual classification, reporting season, assessment basis, site IDs/coordinates and missing-class reasons. [2025 release metadata](https://sdi.eea.europa.eu/catalogue/datahub/api/records/070d9baa-448d-4168-8514-7dadb3ad876d/formatters/xsl-view?approved=true&language=eng&output=pdf) identifies release `eea_t_bathing-water-status_p_1990-2025_v01_r00`, Excel downloads, CC BY 4.0 (DG ENV/EEA), 2025-season data and some history since 1990. This is annual context, not current bathing permission. Exact German record counts/history remain unaudited.
-
-**Selected water-quality subset:** German river monitoring sites and nitrate individual samples, retaining substance/species, units, methods/fractions and reporting limits. Keep annual aggregates separate; no water-body ecological/chemical-status import is selected. [Waterbase collection](https://www.eea.europa.eu/en/datahub/datahubitem-view/fbf3717c-cd7b-4785-933a-d0cf510542e1) lists the 2026 release, published 7 July 2026, overall coverage 1900–2025, CSV/SQLite and Discodata. [Release metadata](https://sdi.eea.europa.eu/catalogue/datahub/api/records/82e194cc-2506-411c-b341-9eb50b6ad5e0/formatters/xsl-view?approved=true&language=eng&output=pdf) specifies CC BY 4.0 with EEA attribution.
-
-**Proposal:** weekly release-metadata checks; immutable release imports. Annual publication is an expectation, not a fixed promised day. Preserve imported report versions independently of high-frequency retention. Report year and latest known release status replace live freshness labels.
-
-**Open:** before large downloads in 6b, inspect bounded German samples, actual nitrate codes/units, licence on the delivered bundle, duplicate/site joins and classification basis. If the selected nitrate subset is empty or unusable, report that dependency for review rather than silently importing every parameter. No nationwide sample count or uniformly deep history is claimed.
-
-## S5 — WasserBLIcK drinking-water exceedance report
-
-**Selected:** the supplied workbook's `Überschreitungen` sheet: reporting year/type, supply/reporting area ID/name, municipality codes, parameter/unit, maximum/median where defined, analysis/exceedance counts, point coordinates with verified CRS. Exclude volume calculations until the column's definition and scale are documented.
-
-**Evidence/access:** the earlier [sample inspection](environmental-data-research-2026-10-28.md#workbook-sample-changes-the-drinking-water-assessment) recorded 2,856 rows including headers, 20 columns, and seven inspected data rows. It did not audit full coverage. [Bundestag response 21/5463, p. 2](https://dserver.bundestag.de/btd/21/054/2105463.pdf) describes 2020–2024 state reporting and links the [archive](https://www.wasserblick.net/servlet/is/246968/Trinkwasser.zip?command=downloadContent&filename=Trinkwasser.zip). No reliable automated retrieval or redistribution permission is established yet.
-
-**Cadence/coverage:** historical exceedance reporting; source publication schedule unknown. Neither absent rows nor geographic proximity establish compliance or household supply. Multiple municipality codes and leading zeroes must survive normalization. Coordinate points are not boundaries.
-
-**Proposal:** configurable local import path/URL with file hash, schema version and atomic release promotion; weekly conditional upstream checks only once a supported route is established. Store last check/import separately from year. Keep the previous release after invalid/failed updates.
-
-**Open:** portable source copy/route, resource reuse rights, field definitions/units, row identity, CRS, actual year/geographic completeness and count semantics. Resolve in 6c; the original Downloads path must never be a runtime dependency.
-
-## S6 — UFZ Drought Monitor
-
-**Selected conditionally:** numerical v2 topsoil SMI (0–25 cm); deeper-soil SMI as deliberate detail, with actual depth. Keep model version, grid/CRS, reference period, product date and averaging window. Plant-available water is not selected initially.
-
-**Route/coverage:** [official product and download page](https://www.ufz.de/index.php?de=37937) links current NetCDF data for the last 14 days and historical monthly SMI for 1950–2024. It describes daily updates, the 2025 method change, 14-day averaging, reference 1974–2023, and approximately kilometre-scale Germany coverage. These history resolutions must remain distinct; exact delivered grid/time metadata still needs inspection.
-
-**Rights:** the page permits graphics for research/scientific and editorial use with its attribution. It does not settle general app redistribution of selected numerical data. **Publication remains blocked on documented product rights.** Do not scrape a graphic as a substitute.
-
-**Proposal:** daily checks after rights/access validation; tentative 48-hour product-age limit, not a sensor freshness claim. Keep model versions distinct.
-
-**Open:** supported numerical retrieval, reuse permission, exact grid/depth/window semantics and current-versus-monthly comparability in 6d. No groundwater or household supply inference; unresolved rights require an explicit user deferral at that checkpoint.
-
-## Operational policies requiring checkpoint 3 review
-
-The polling suggestions above are proposed defaults. Use bounded timeouts/backoff and per-product locks; no interactive API request fetches upstream. Budget total archive size and request frequency against source limits after sample validation. Record actual publication lag and last validation failure before tuning schedules.
-
-Preserve valid baseline history and the existing 395-day measured-data policy until a reviewed migration changes it. Proposed new measurements initially follow that horizon, subject to storage/range review. Versioned reports, corrections needed for reproducible exports, source metadata and model versions do not inherit blanket observation deletion. Raw artifact retention/size limits are unresolved; do not promise indefinite raw retention. Existing API range limits remain the compatibility floor; professional caps and aggregation policies are decisions, not provider guarantees.
-
-This register selects useful subsets for review. It does not approve unknown rights, an unaudited geographic join, a replacement map, or any source described as conditional.
+Source configuration lives in [catalog.py](../backend/platform/catalog.py); acquisition limits live in [adapters.py](../backend/platform/adapters.py).

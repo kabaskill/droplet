@@ -1,47 +1,84 @@
-# Droplet environmental data API
+# API
 
-Swagger UI is at `/api/docs`. Download OpenAPI JSON from `/api/openapi.json`. Public environmental data uses `/api/v1`. Account and saved-place requests require a Keycloak bearer token.
+The local API is `http://127.0.0.1:15000`. Interactive documentation is at `/api/docs`; `/api/openapi.json` describes the running routes. Environmental reads are public. Saved places and `/api/auth/me` require a session when `AUTH_MODE=keycloak`.
 
-| GET endpoint | Purpose |
-| --- | --- |
-| `/sources` | Datasets, licences, credit, import status and last successful import |
-| `/metrics` | Stable metric IDs, definitions, units and aggregation rules |
-| `/stations` | Find stations by provider, metric, location and radius |
-| `/stations/{station_id}` | Provider identity, station coordinates, advertised or observed metrics and station metadata |
-| `/observations` | Measurements and source metadata, ordered by end time |
-| `/trends` | Daily extrema and sample counts for one station, metric and resolution |
-| `/assessments` | Versioned station findings, recent change, seasonal comparisons and bounded record context |
-| `/coverage` | First and last stored observations and attempted import intervals for one station |
+```mermaid
+flowchart LR
+    Client[Client] --> Public[Public reads]
+    Client --> Private[Authenticated reads and writes]
+    Public --> Discovery[Place search and map]
+    Public --> Observations[Stations, history and assessments]
+    Private --> Identity[Current account]
+    Private --> Saves[Saved and default places]
+```
 
-Examples using a local API:
+## Observation endpoints
+
+All paths below start with `/api/v1`.
+
+- `GET /sources`: provider attribution, datasets and latest run/check information.
+- `GET /metrics`: supported metric IDs, units and aggregation meanings.
+- `GET /stations`: filter by source, metric, active status or geographic radius; offset pagination.
+- `GET /stations/{station_id}`: one station and its metadata.
+- `GET /observations`: current observation revisions with cursor pagination. Filters include station, metric, source, resolution, time and geography. Order defaults to descending.
+- `GET /trends`: daily minima, maxima and counts for one station/metric/resolution. Complete hourly rainfall days also have a total. Days and buckets use UTC.
+- `GET /coverage`: stored first/last dates and import-window status for a station, optionally filtered by metric.
+- `GET /assessments`: current eligibility, daily/weekly changes and eligible seasonal/record comparisons. Requires station, metric and resolution.
+
+Metric IDs are `water_level`, `discharge`, `precipitation`, `temperature`, `pm25`, `pm10`, `no2` and `o3`. Resolutions are `instant`, `hourly` and `rolling_24h`; the metric must support the requested resolution. Assessments use `instant` for rivers, `hourly` for temperature/pollutants, and `hourly` or `rolling_24h` for precipitation.
+
+## Examples
+
+These IDs are examples; query the station catalogue to find available records.
 
 ```sh
-base=http://localhost:15000/api/v1
-curl "$base/stations?latitude=52.52&longitude=13.405&radius_km=35&metric=temperature"
-curl -G "$base/observations" --data-urlencode 'station=dwd:03379' \
-  --data-urlencode 'metric=temperature' --data-urlencode 'resolution=hourly' --data-urlencode 'limit=2'
+base='http://127.0.0.1:15000/api/v1'
+curl "$base/metrics"
+curl "$base/stations?metric=temperature&limit=10"
+curl "$base/observations?station=dwd:03379&metric=temperature&resolution=hourly&limit=10"
 curl "$base/trends?station=dwd:03379&metric=precipitation&resolution=hourly"
 curl "$base/coverage?station=dwd:03379&metric=precipitation"
+curl "$base/assessments?station=dwd:03379&metric=temperature&resolution=hourly"
 ```
 
-An observations query with no stored records in the requested window returns:
+## Limits
 
-```json
-{"items":[],"next_cursor":null,"status":"no_data"}
-```
+- Page size: 1–200. Station/coverage offsets: 0–10,000. Follow returned `next_offset` or `next_cursor`; null means the last page.
+- Geographic filters require latitude, longitude and radius together. Radius: more than zero and at most 300 km.
+- Observation ranges: at most 366 days with a station, otherwise 31 days; default seven days.
+- Trend ranges: at most 366 days; default 30 days.
+- Coverage ranges: at most 3,660 days; default 366 days. First/last dates therefore describe that query range, not necessarily the entire database.
+- Time parameters require an offset. Supply `start` before `end`. Missing end defaults to now.
+- Bounded data queries set a five-second database statement timeout.
 
-- Supply `start` and `end` as RFC 3339 timestamps with a UTC offset. Bounds on observation end timestamps are inclusive. Observation requests default to seven days, can span at most 31 days across stations or 366 days for one station, and return up to 200 rows per page. For a stable series of pages, supply fixed time bounds and send `next_cursor` back as `cursor` with the same filters and order.
-- Coordinates are WGS 84. Send latitude, longitude and radius together. The maximum radius is 300 km. Stations use `offset` pages. IDs are namespaced by provider and retain leading zeros. Historical stations can be returned by default. Set `active=true` to find currently listed stations.
-- A zero is a measurement. Missing observations appear as gaps. A withdrawn record has a null value and carries a quality status of `withdrawn`. Corrections update the current observation and retain earlier revisions in PostgreSQL.
-- Rainfall has two resolutions. `hourly` has disjoint increments and `rolling_24h` has overlapping complete windows. A UTC daily total is available only for exactly 24 complete hourly intervals. Daily temperature or gauge ranges summarize the values actually received. Gauge ranges are grouped by known gauge datum, or by unknown datum when none was reported.
-- A coverage record gives the earliest and latest stored timestamps. Import windows identify partial or unavailable data and failures, so the interval between the earliest and latest timestamps can contain gaps. Window times describe what was requested and may overlap. Source attribution accompanies each observation.
-- Errors use a JSON object with a stable `code`, an optional human-readable `error` and optional field-level `issues`. Geographic filtering, maximum query spans and page sizes, a PostgreSQL statement timeout, and a production ASGI concurrency limit bound resource use.
+No history does not mean a measured zero. First/last coverage dates do not prove continuous data. A withdrawn observation has a null value. Trend buckets split when gauge datum or station-location metadata differs.
 
-Regenerate the frontend API types after changing a public response:
+## Discovery and account routes
+
+- `GET /api/discovery/search?q=...`: local place search; 2–100 characters, up to 12 results.
+- `GET /api/discovery/locations/{place_id}?topic=all`: place, stations, topic selection and boundary. A single topic is also supported; `metadata=1` returns the place only.
+- `GET /api/discovery/stations/{station_id}`: active discovery station and readings.
+- `GET /api/discovery/stations/{station_id}/air-history`: bounded compatibility air history, not a substitute for the general observation API.
+- `GET /api/discovery/basemap.pmtiles`: map archive with HTTP range support.
+- `GET /api/auth/config`: public Keycloak URL, realm, client and configured provider aliases.
+- `GET /api/auth/me`: current authenticated account.
+- `GET /api/water/places`: the current user's saved places.
+- `PUT /api/water/places/{place_id}`: save a place; `{"isDefault":true}` also makes it the default. False unpins it. An empty body object preserves an existing default state.
+- `DELETE /api/water/places/{place_id}`: remove the user's save.
+
+The saved-place response keeps the field name `regionId` for compatibility. Only place IDs accepted by the route can be newly saved; legacy entries can still be removed.
+
+Errors contain `code` and `error`, with `issues` for validation failures. Typical statuses are 400/422 for invalid requests, 401 for missing/invalid authentication, 404 for unknown entities and 503 for unavailable data. Private account/save responses use `private, no-store` and vary by Authorization.
+
+`GET /healthz` checks the API process. `GET /readyz` checks PostgreSQL, PostGIS and required migration columns. Neither proves providers are fresh.
+
+## Generated frontend types
+
+The generator exports `/api/v1` contracts; discovery and saved-place clients have separate TypeScript types.
 
 ```sh
-python -m scripts.generate_openapi > /tmp/droplet-openapi.json
+PYTHONPATH=. .venv/bin/python scripts/generate_openapi.py > /tmp/droplet-openapi.json
 (cd frontend && bun run api:types /tmp/droplet-openapi.json)
 ```
 
-Condition assessment rules and evidence requirements are documented in [Station condition assessments](condition-assessments.md).
+Source: [platform routes](../backend/api/platform_routes.py), [discovery routes](../backend/api/discovery_routes.py), [saved places](../backend/api/water_routes.py).
