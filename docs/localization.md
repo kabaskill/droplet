@@ -32,7 +32,11 @@ Relative ages update as the views render and refetch. Assessment expiry also has
 
 ## Theme and layout
 
-The app uses Geist and semantic CSS tokens. Green identifies general navigation. Dark mode uses brighter neutral charcoal surfaces rather than green-tinted backgrounds. Light and dark surfaces are defined in `frontend/src/index.css`. The theme provider supports the system preference, a stored browser choice and a manual toggle. Press **D** outside editable controls to switch theme.
+The app uses Geist and semantic CSS tokens. Green identifies general navigation. Dark mode uses brighter neutral charcoal surfaces rather than green-tinted backgrounds.
+
+Measurement accents use shared CSS tokens: blue for river level, teal for river flow, indigo for rain, orange for temperature and violet for air. PM10, NO₂ and O₃ have separate accents when selected; PM2.5 uses violet. Labels and icons remain visible so colour is an additional cue. The same tokens drive readings, map topic controls and markers, assessments, and Trends charts. Stations offering several measurement types use a neutral marker in All; choosing a topic applies its colour. Air-quality category labels still come from the provider and are separate from measurement identity.
+
+Light and dark surfaces are defined in `frontend/src/index.css`. The theme provider supports the system preference, a stored browser choice and a manual toggle. Press **D** outside editable controls to switch theme.
 
 Keep focus indicators, error states and readable contrast in both themes. Keep explanatory text behind labelled disclosures when it is not needed for the first read. The map sidebar owns its vertical scrolling; station lists expand naturally. Daily tables may scroll horizontally on small screens but do not trap vertical page scrolling.
 

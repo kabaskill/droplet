@@ -1,3 +1,4 @@
+import { measurementTheme } from "./measurement-theme"
 import { SeasonalRange } from "./SeasonalRange"
 import { useEffect, useState } from "react"
 import { useQuery } from "@tanstack/react-query"
@@ -155,7 +156,13 @@ export function ConditionAssessment({
     )
   if (summaryOnly)
     return (
-      <div className="mt-4 border-l-2 border-primary/40 pl-3">
+      <div
+        data-measurement={measurementTheme(
+          topic,
+          topic === "air" ? airMetric : undefined
+        )}
+        className="mt-4 border-l-2 border-primary/40 pl-3"
+      >
         <Heading className="text-sm leading-relaxed font-medium">
           {scope}
           {headline}
@@ -163,7 +170,13 @@ export function ConditionAssessment({
       </div>
     )
   return (
-    <section className="my-5 space-y-3 border-l-2 border-primary/40 pl-4">
+    <section
+      data-measurement={measurementTheme(
+        topic,
+        topic === "air" ? airMetric : undefined
+      )}
+      className="my-5 space-y-3 border-l-2 border-primary/40 pl-4"
+    >
       <Heading className="text-base font-semibold">
         {scope}
         {headline}

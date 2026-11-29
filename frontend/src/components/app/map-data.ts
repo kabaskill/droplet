@@ -5,18 +5,6 @@ export type MapView = { bounds: MapBounds; zoom: number }
 export type MapPlaces = { places: Location[]; truncated: boolean }
 export type MapTopic = Topic | "all"
 
-export const stationColors = {
-  pegelonline: "#196b91",
-  dwd: "#16806d",
-  uba: "#79649e",
-}
-
-export function stationColor(station: NearbyStation) {
-  return (
-    stationColors[station.source as keyof typeof stationColors] ?? "#65766e"
-  )
-}
-
 export function matchesTopic(station: NearbyStation, topic: MapTopic) {
   return topic === "all" || station.products.includes(topic)
 }

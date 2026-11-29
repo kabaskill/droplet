@@ -9,12 +9,11 @@ export const en = {
 
   mapAll: "All",
   mapLegend: "Map key",
-  mapRiverStations: "River stations",
-  mapWeatherStations: "Weather stations",
+  mapMultipleMeasurements: "Multiple measurements",
   mapLegendSelection:
     "A ring marks the selected or source station. The dashed outline is the selected municipality.",
   mapLegendAge:
-    "Station colours identify the provider, not conditions. Open a reading to check its age.",
+    "Colours identify measurements, not conditions. Stations with several measurement types are neutral until a topic is selected. Open a reading to check its age.",
   mapPlacesError: "Places could not be loaded. You can still use search.",
 
   aboutMeasurement: "About this reading",
@@ -458,12 +457,11 @@ export const de: Record<MessageKey, string> = {
 
   mapAll: "Alle",
   mapLegend: "Legende",
-  mapRiverStations: "Pegelstationen",
-  mapWeatherStations: "Wetterstationen",
+  mapMultipleMeasurements: "Mehrere Messarten",
   mapLegendSelection:
     "Ein Ring markiert die ausgewählte oder verwendete Station. Die gestrichelte Linie zeigt die ausgewählte Gemeinde.",
   mapLegendAge:
-    "Stationsfarben zeigen die Quelle, nicht den Zustand. Öffne einen Messwert, um sein Alter zu prüfen.",
+    "Farben zeigen die Messart, nicht den Zustand. Stationen mit mehreren Messarten bleiben neutral, bis ein Thema gewählt wird. Öffne einen Messwert, um sein Alter zu prüfen.",
   mapPlacesError:
     "Orte konnten nicht geladen werden. Die Suche ist weiterhin verfügbar.",
 

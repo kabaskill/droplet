@@ -8,7 +8,7 @@ Droplet searches a local German place index. It does not send typed place names 
 
 Stations load for the initial map area without a selected city. Stations update automatically after panning or zooming stops. The API returns at most 1,000 stations and includes truncation metadata; closer views load stations within smaller bounds. Clusters count loaded stations, not all stations in Germany.
 
-Hover a marker for a preview. Click or tap to pin it. View station opens details; View trends keeps that exact station, including when no city is selected. On narrow screens the preview appears below the map. Provider colours do not indicate environmental conditions; previews keep reading times and mark old readings.
+Hover a marker for a preview. Click or tap to pin it. View station opens details; View trends keeps that exact station, including when no city is selected. On narrow screens the preview appears below the map. Measurement colours do not indicate environmental conditions; previews keep reading times and mark old readings.
 
 ## Geographic data
 

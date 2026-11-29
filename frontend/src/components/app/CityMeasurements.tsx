@@ -156,7 +156,7 @@ function TopicDetail({
           : null
 
   return (
-    <article className="min-w-0">
+    <article data-measurement={topic} className="min-w-0">
       <h3 className="flex items-center gap-2 text-lg leading-tight font-semibold text-foreground">
         <span
           className={`grid size-7 shrink-0 place-items-center rounded-md ${accent}`}
@@ -172,7 +172,7 @@ function TopicDetail({
             topic={topic}
             summaryOnly
           />
-          <p className="mt-4 text-4xl font-semibold tracking-tight text-foreground tabular-nums">
+          <p className="mt-4 text-4xl font-semibold tracking-tight text-primary tabular-nums">
             <ReadingValue topic={topic} reading={reading} />
           </p>
           <details className="detail-disclosure mt-4">
@@ -326,7 +326,7 @@ export function CityMeasurements({
           const station = id ? stations.get(id) : undefined
           const reading = station?.readings[topic]
           return (
-            <li key={topic}>
+            <li key={topic} data-measurement={topic}>
               <button
                 type="button"
                 ref={(element) => {
@@ -435,6 +435,7 @@ export function ReadingSource({
   }
   return (
     <section
+      data-measurement={topic}
       className="space-y-4"
       onKeyDown={(event) => {
         if (event.key === "Escape") close()
@@ -523,8 +524,10 @@ export function SelectedStation({
           .map((topic) => {
             const reading = station.readings[topic]
             return (
-              <li key={topic} className="py-3">
-                <h3 className="text-xs font-semibold">{t(topicKeys[topic])}</h3>
+              <li key={topic} data-measurement={topic} className="py-3">
+                <h3 className="text-xs font-semibold text-primary">
+                  {t(topicKeys[topic])}
+                </h3>
 
                 {reading ? (
                   <>

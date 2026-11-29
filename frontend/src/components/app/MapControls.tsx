@@ -38,11 +38,18 @@ export function MapControls({
           ).map((item) => (
             <Button
               key={item}
-              variant={topic === item ? "secondary" : "ghost"}
+              data-measurement={item === "all" ? undefined : item}
+              variant="ghost"
               aria-pressed={topic === item}
-              className="min-h-10 px-2.5 text-xs [@media(pointer:coarse)]:min-h-11"
+              className={`min-h-10 gap-2 px-2.5 text-xs [@media(pointer:coarse)]:min-h-11 ${topic === item ? "bg-primary/10 font-semibold text-primary" : ""}`}
               onClick={() => filter(item)}
             >
+              {item !== "all" && (
+                <span
+                  aria-hidden="true"
+                  className="size-2 shrink-0 rounded-full bg-primary"
+                />
+              )}
               {t(
                 item === "all"
                   ? "mapAll"
@@ -57,11 +64,14 @@ export function MapControls({
             </Button>
           ))}
         </div>
-        <label className="pointer-events-auto flex items-center gap-2 rounded-xl border bg-card px-3 py-1 text-xs shadow-sm sm:hidden">
+        <label
+          data-measurement={topic === "all" ? undefined : topic}
+          className="pointer-events-auto flex items-center gap-2 rounded-xl border bg-card px-3 py-1 text-xs shadow-sm sm:hidden"
+        >
           {t("trendsTopics")}
           <select
             value={topic}
-            className="min-h-11 max-w-44 rounded-md bg-card px-2 text-xs"
+            className="min-h-11 max-w-44 rounded-md bg-card px-2 text-xs text-primary"
             onChange={(event) => filter(event.target.value as MapTopic)}
           >
             {(
@@ -98,17 +108,27 @@ export function MapControls({
           {t("mapLegend")}
         </summary>
         <ul className="space-y-2 px-3 pb-3 text-muted-foreground">
-          <li className="flex items-center gap-2">
-            <span aria-hidden className="size-2.5 rounded-full bg-[#196b91]" />
-            {t("mapRiverStations")}
-          </li>
-          <li className="flex items-center gap-2">
-            <span aria-hidden className="size-2.5 rounded-full bg-[#16806d]" />
-            {t("mapWeatherStations")}
-          </li>
-          <li className="flex items-center gap-2">
-            <span aria-hidden className="size-2.5 rounded-full bg-[#79649e]" />
-            {t("airStation")}
+          {(Object.keys(topicKeys) as Exclude<MapTopic, "all">[]).map(
+            (item) => (
+              <li
+                key={item}
+                data-measurement={item}
+                className="flex items-center gap-2"
+              >
+                <span
+                  aria-hidden="true"
+                  className="size-2.5 shrink-0 rounded-full bg-primary"
+                />
+                {t(topicKeys[item])}
+              </li>
+            )
+          )}
+          <li data-measurement="mixed" className="flex items-center gap-2">
+            <span
+              aria-hidden="true"
+              className="size-2.5 shrink-0 rounded-full bg-primary"
+            />
+            {t("mapMultipleMeasurements")}
           </li>
           <li>{t("mapLegendSelection")}</li>
           <li>{t("mapLegendAge")}</li>

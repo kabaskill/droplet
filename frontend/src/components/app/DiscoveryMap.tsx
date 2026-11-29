@@ -159,7 +159,7 @@ export function DiscoveryMap({
     places: places.data?.places ?? [],
     placeRef,
     viewRef,
-    topic: filterTopic,
+    topic: sourceTopic ?? filterTopic,
     focusStation: search.station ? detail.data?.station : undefined,
   })
   const keepPreview = () => {

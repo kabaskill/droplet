@@ -14,6 +14,7 @@ import { ConditionAssessment } from "./ConditionAssessment"
 import { MeasurementDetails } from "./MeasurementDetails"
 import { ReadingValue } from "./CityMeasurements"
 import { pollutantKeys, type Pollutant } from "@/services/measurement-topics"
+import { measurementTheme } from "./measurement-theme"
 import { AirDetails } from "./AirDetails"
 
 export function TrendsPage({
@@ -75,7 +76,13 @@ export function TrendsPage({
       </main>
     )
   return (
-    <main className="min-h-0 flex-1 overflow-y-auto overscroll-contain p-5 sm:px-10 sm:py-8">
+    <main
+      data-measurement={measurementTheme(
+        topic,
+        topic === "air" ? pollutant : undefined
+      )}
+      className="min-h-0 flex-1 overflow-y-auto overscroll-contain p-5 sm:px-10 sm:py-8"
+    >
       <div className="mx-auto w-full max-w-5xl space-y-8">
         <header>
           <Link
@@ -133,6 +140,10 @@ export function TrendsPage({
             .map((item) => (
               <Link
                 key={item}
+                data-measurement={measurementTheme(
+                  item,
+                  item === "air" && topic === "air" ? pollutant : undefined
+                )}
                 to="/trends"
                 search={{
                   place: placeId ?? "",
@@ -142,8 +153,12 @@ export function TrendsPage({
                     : undefined,
                 }}
                 aria-current={topic === item ? "page" : undefined}
-                className={`inline-flex min-h-11 items-center border-b-2 px-0.5 py-2 text-sm ${topic === item ? "border-primary font-semibold text-foreground" : "border-transparent text-muted-foreground hover:text-foreground"}`}
+                className={`inline-flex min-h-11 items-center gap-2 border-b-2 px-0.5 py-2 text-sm ${topic === item ? "border-primary font-semibold text-primary" : "border-transparent text-muted-foreground hover:text-foreground"}`}
               >
+                <span
+                  aria-hidden="true"
+                  className="size-2 shrink-0 rounded-full bg-primary"
+                />
                 {t(topicKeys[item])}
               </Link>
             ))}

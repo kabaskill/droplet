@@ -14,7 +14,8 @@ import { Protocol } from "pmtiles"
 import { GERMANY_BOUNDS, mapSurfaceColors, stationBasemap } from "./map-style"
 import { airClassKeys } from "./discovery-topics"
 import "maplibre-gl/dist/maplibre-gl.css"
-import { stationColor, type MapView, type MapTopic } from "./map-data"
+import { type MapView, type MapTopic } from "./map-data"
+import { measurementColors, stationMeasurement } from "./measurement-theme"
 maplibregl.setWorkerUrl(workerUrl)
 const protocol = new Protocol()
 maplibregl.addProtocol("pmtiles", protocol.tile)
@@ -337,7 +338,7 @@ export function useDiscoveryMap({
         paint: {
           "circle-radius": 13,
           "circle-opacity": 0,
-          "circle-stroke-color": "#176e91",
+          "circle-stroke-color": ["get", "color"],
           "circle-stroke-width": 3,
         },
       })
@@ -349,7 +350,7 @@ export function useDiscoveryMap({
         paint: {
           "circle-radius": 15,
           "circle-opacity": 0,
-          "circle-stroke-color": "#176e91",
+          "circle-stroke-color": ["get", "color"],
           "circle-stroke-width": 3,
         },
       })
@@ -442,6 +443,19 @@ export function useDiscoveryMap({
   }, [ready, locale, resolvedTheme])
   useEffect(() => {
     if (!ready || !map.current?.getSource("stations")) return
+    const palette = measurementColors(document.documentElement)
+    map.current.setPaintProperty(
+      "station-clusters",
+      "circle-color",
+      palette[topic === "all" ? "mixed" : topic]
+    )
+    map.current.setPaintProperty(
+      "station-count",
+      "text-color",
+      getComputedStyle(document.documentElement)
+        .getPropertyValue("--measurement-contrast")
+        .trim()
+    )
     const points: GeoJSON.FeatureCollection<GeoJSON.Point> = {
       type: "FeatureCollection",
       features: stations.map((station) => ({
@@ -459,7 +473,7 @@ export function useDiscoveryMap({
             topic !== "all" && station.readings[topic]
               ? `${station.name} · ${topic === "air" ? t(airClassKeys[station.readings[topic]!.value] ?? "unavailable") : `${number(station.readings[topic]!.value)} ${station.readings[topic]!.unit}`}`
               : station.name,
-          color: stationColor(station),
+          color: palette[stationMeasurement(station, topic)],
         },
       })),
     }
@@ -497,7 +511,18 @@ export function useDiscoveryMap({
         ? [{ type: "Feature", geometry: city.data.boundary, properties: {} }]
         : [],
     })
-  }, [ready, stations, city.data, activeId, sourceId, topic, locale, number, t])
+  }, [
+    ready,
+    stations,
+    city.data,
+    activeId,
+    sourceId,
+    topic,
+    locale,
+    number,
+    t,
+    resolvedTheme,
+  ])
   useEffect(() => {
     if (!ready || !map.current) return
     ;(map.current.getSource("places") as GeoJSONSource).setData({

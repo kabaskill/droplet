@@ -50,6 +50,16 @@
 
 :root {
   color-scheme: light;
+  --measurement-water: #17649b;
+  --measurement-discharge: #086e69;
+  --measurement-rainfall: #4b59b6;
+  --measurement-temperature: #9c4e17;
+  --measurement-air: #7e4dae;
+  --measurement-pm10: #a5438b;
+  --measurement-no2: #b4435c;
+  --measurement-o3: #646a19;
+  --measurement-mixed: #5b6676;
+  --measurement-contrast: #ffffff;
   --background: #f8faf9;
   --foreground: #20352b;
   --card: #fcfdfc;
@@ -68,11 +78,11 @@
   --border: #dce5de;
   --input: #cbd9cf;
   --ring: #52836a;
-  --chart-1: #28664c;
-  --chart-2: #608a71;
-  --chart-3: #92b09c;
-  --chart-4: #b7cbbd;
-  --chart-5: #d3e0d6;
+  --chart-1: var(--measurement-water);
+  --chart-2: var(--measurement-discharge);
+  --chart-3: var(--measurement-rainfall);
+  --chart-4: var(--measurement-temperature);
+  --chart-5: var(--measurement-air);
   --radius: 0.625rem;
   --sidebar: #f0f4f1;
   --sidebar-foreground: #20352b;
@@ -88,6 +98,16 @@
 
 .dark {
   color-scheme: dark;
+  --measurement-water: #78bdf4;
+  --measurement-discharge: #69c9bc;
+  --measurement-rainfall: #a1adff;
+  --measurement-temperature: #f3b47b;
+  --measurement-air: #c4a3ef;
+  --measurement-pm10: #efa1d8;
+  --measurement-no2: #f2a0ad;
+  --measurement-o3: #c5ce79;
+  --measurement-mixed: #b1bac7;
+  --measurement-contrast: #1c1f23;
   --background: #1c1f23;
   --foreground: #eceef1;
   --card: #282d33;
@@ -106,11 +126,11 @@
   --border: #454d58;
   --input: #68727f;
   --ring: #9dcfb4;
-  --chart-1: #9dcfb4;
-  --chart-2: #6eaf8c;
-  --chart-3: #578c70;
-  --chart-4: #426b55;
-  --chart-5: #304f3e;
+  --chart-1: var(--measurement-water);
+  --chart-2: var(--measurement-discharge);
+  --chart-3: var(--measurement-rainfall);
+  --chart-4: var(--measurement-temperature);
+  --chart-5: var(--measurement-air);
   --sidebar: #24282e;
   --sidebar-foreground: #eceef1;
   --sidebar-primary: #9dcfb4;
@@ -119,6 +139,32 @@
   --sidebar-accent-foreground: #eceef1;
   --sidebar-border: #454d58;
   --sidebar-ring: #9dcfb4;
+}
+
+/* Measurement identity is scoped; navigation keeps the Droplet brand accent. */
+[data-measurement] {
+  --primary: var(--measurement-color);
+  --primary-foreground: var(--measurement-contrast);
+  --ring: var(--measurement-color);
+  --chart-1: var(--measurement-color);
+}
+[data-measurement="water"] { --measurement-color: var(--measurement-water); }
+[data-measurement="discharge"] { --measurement-color: var(--measurement-discharge); }
+[data-measurement="rainfall"] { --measurement-color: var(--measurement-rainfall); }
+[data-measurement="temperature"] { --measurement-color: var(--measurement-temperature); }
+[data-measurement="air"] { --measurement-color: var(--measurement-air); }
+[data-measurement="pm10"] { --measurement-color: var(--measurement-pm10); }
+[data-measurement="no2"] { --measurement-color: var(--measurement-no2); }
+[data-measurement="o3"] { --measurement-color: var(--measurement-o3); }
+[data-measurement="mixed"] { --measurement-color: var(--measurement-mixed); }
+[data-measurement="pm25"] { --measurement-color: var(--measurement-air); }
+
+@media (forced-colors: active) {
+  [data-measurement] {
+    --measurement-color: LinkText;
+    --primary-foreground: Canvas;
+    --ring: Highlight;
+  }
 }
 
 @layer base {

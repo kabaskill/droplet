@@ -27,9 +27,18 @@ export function AirDetails({ reading }: { reading?: Reading }) {
           {Object.entries(pollutantKeys).map(([id, key]) => {
             const point = reading?.pollutants?.[id]
             return (
-              <div key={id}>
+              <div
+                key={id}
+                data-measurement={id.toLowerCase().replace(".", "")}
+              >
                 <div className="flex justify-between gap-2">
-                  <dt>{t(key)}</dt>
+                  <dt className="flex items-center gap-2 text-primary">
+                    <span
+                      aria-hidden="true"
+                      className="size-2 rounded-full bg-primary"
+                    />
+                    {t(key)}
+                  </dt>
                   <dd className="font-semibold tabular-nums">
                     {point ? `${number(point.value)} µg/m³` : t("unavailable")}
                   </dd>

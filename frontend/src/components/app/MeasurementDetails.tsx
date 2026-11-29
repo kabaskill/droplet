@@ -1,5 +1,6 @@
 import { useState } from "react"
 import { pollutantKeys, type Pollutant } from "@/services/measurement-topics"
+import { measurementTheme } from "./measurement-theme"
 import { HistoryChart } from "./HistoryChart"
 import { useQuery } from "@tanstack/react-query"
 
@@ -415,13 +416,22 @@ export function MeasurementDetails({
   )
   if (standalone)
     return (
-      <section>
+      <section
+        data-measurement={measurementTheme(
+          topic,
+          topic === "air" ? (airMetric ?? pollutant) : undefined
+        )}
+      >
         <h2 className="text-lg font-semibold">{t("measurementDetails")}</h2>
         {content}
       </section>
     )
   return (
     <details
+      data-measurement={measurementTheme(
+        topic,
+        topic === "air" ? (airMetric ?? pollutant) : undefined
+      )}
       className="mt-4 border-t border-border pt-4 text-sm text-foreground"
       open={open}
       onToggle={(event) => setOpen(event.currentTarget.open)}

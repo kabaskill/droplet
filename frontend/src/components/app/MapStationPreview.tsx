@@ -39,6 +39,7 @@ export function MapStationPreview({
   }, [pinned, station.id])
   return (
     <section
+      data-measurement={readingTopic}
       aria-labelledby="station-preview-heading"
       onMouseEnter={keep}
       onMouseLeave={leave}
@@ -78,7 +79,7 @@ export function MapStationPreview({
             <p className="text-xs text-muted-foreground">
               {t(topicKeys[readingTopic])}
             </p>
-            <p className="text-lg font-semibold tabular-nums">
+            <p className="text-lg font-semibold text-primary tabular-nums">
               <ReadingValue topic={readingTopic} reading={reading} />
             </p>
           </div>
