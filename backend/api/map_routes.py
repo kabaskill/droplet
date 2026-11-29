@@ -60,7 +60,8 @@ def stations(bbox: str = Query(max_length=100), topic: str = "all"):
             FROM discovery_stations
             WHERE active AND ST_Intersects(geom,ST_MakeEnvelope(:west,:south,:east,:north,4326))
                 AND (:topic='all' OR products @> CAST(:products AS jsonb))
-            ORDER BY id LIMIT 1001
+            -- Interleave providers so the cap cannot hide every river or air station.
+            ORDER BY row_number() OVER (PARTITION BY source ORDER BY id),source,id LIMIT 1001
         """), bounds | dict(topic=topic, products=json.dumps([topic]))).mappings().all()
         readings = readings_for_stations(session, [r["id"] for r in records[:1000]])
         data = evaluate_stations([dict(r, readings=readings.get(r["id"], {})) for r in records[:1000]])

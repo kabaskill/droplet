@@ -110,7 +110,13 @@ class MapPostGISTests(unittest.TestCase):
                 SELECT :prefix || n,'Dense fixture','fixture',ST_SetSRID(ST_Point(12,53),4326),
                     '["water"]'::jsonb,now(),true FROM generate_series(1,1001) n
             """), dict(prefix=self.prefix))
+            session.execute(text("""
+                INSERT INTO discovery_stations(id,name,source,geom,products,checked_at,active)
+                VALUES (:id,'Second provider','fixture-b',ST_SetSRID(ST_Point(12,53),4326),
+                    '["water"]'::jsonb,now(),true)
+            """), dict(id=self.prefix + "zz-other"))
         response = self.client.get("/api/discovery/map/stations", params={"bbox": "11.99,52.99,12.01,53.01"})
         self.assertEqual(response.status_code, 200, response.text)
         self.assertTrue(response.json()["truncated"])
         self.assertEqual(len(response.json()["stations"]), 1000)
+        self.assertIn(self.prefix + "zz-other", [station["id"] for station in response.json()["stations"]])
