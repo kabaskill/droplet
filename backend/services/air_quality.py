@@ -2,14 +2,11 @@
 No model, forecast, threshold reconstruction or city-wide assessment.
 """
 from datetime import UTC, datetime, timedelta, timezone
-import requests
 from backend.services.environment_contracts import finite
 
 BASE_URL = "https://luftdaten.umweltbundesamt.de/api/air-data/v4"
-PRODUCT = "uba.airquality.v4"
 CET = timezone(timedelta(hours=1))
 COMPONENTS = {1: "PM10", 9: "PM2.5", 5: "NO2", 3: "O3"}
-ATTRIBUTION = "Umweltbundesamt mit Daten der Messnetze der Länder und des Bundes"
 
 
 def source_time(value):
@@ -87,71 +84,3 @@ def parse_observations(payload, stations, now):
             except (ValueError, TypeError, IndexError):
                 rejected.append("uba_invalid_hour")
     return rows, rejected
-
-
-def fetch_json(http, path, params=None):
-    response = http.get(BASE_URL + "/" + path, params=params, timeout=(5, 45))
-    response.raise_for_status()
-    if len(response.content) > 30_000_000:
-        raise ValueError("uba_response_too_large")
-    return response.json()
-
-
-def refresh_air():
-    """Independent hourly job; commit metadata even if measurement retrieval fails."""
-    import json
-    from uuid import uuid4
-    from sqlalchemy import text
-    from backend.models.database import engine, session_scope
-    from backend.models.environment import IngestionRun, ValidationIssue
-    from backend.repositories.air_quality import record_air
-    from backend.repositories.environment import write_lock, invalidate
-    from backend.services.environment_ingestion import product_lock
-    from backend.services.discovery_ingestion import upsert_station
-
-    now = datetime.now(UTC)
-    with product_lock(engine, "air") as acquired:
-        if not acquired:
-            return {"status": "already_running"}
-        run_id = uuid4().hex
-        with session_scope() as session:
-            session.add(IngestionRun(id=run_id, product=PRODUCT, started_at=now, status="running"))
-        try:
-            with requests.Session() as http:
-                stations = parse_stations(fetch_json(http, "stations/json", {"use": "airquality"}), now)
-                with session_scope() as session:
-                    write_lock(session)
-                    for item in stations.values():
-                        upsert_station(session, dict(id="uba:" + item["id"], name=item["name"],
-                            source="uba", river=None, lon=item["longitude"], lat=item["latitude"],
-                            products=json.dumps(["air"]), now=now))
-                        session.execute(text("UPDATE discovery_stations SET metadata=CAST(:metadata AS jsonb) WHERE id=:id"),
-                            {"id": "uba:" + item["id"], "metadata": json.dumps(item)})
-                    session.execute(text("UPDATE discovery_stations SET active=false WHERE source='uba' AND checked_at<:now"), {"now": now})
-                    invalidate(session)
-                local = now.astimezone(CET)
-                payload = fetch_json(http, "airquality/json", {
-                    "date_from": (local - timedelta(days=2)).date().isoformat(),
-                    "date_to": local.date().isoformat(), "time_from": 1, "time_to": 24})
-                rows, rejected = parse_observations(payload, stations, now)
-                if not rows:
-                    raise ValueError("uba_no_valid_measurements")
-                with session_scope() as session:
-                    write_lock(session)
-                    for row in rows:
-                        record_air(session, row, run_id, now)
-                    for code in set(rejected):
-                        session.add(ValidationIssue(run_id=run_id, product=PRODUCT, place_id=None,
-                            code=code, record_hash="", recorded_at=now))
-                    run = session.get(IngestionRun, run_id)
-                    run.status = "partial" if rejected else "succeeded"
-                    run.accepted, run.rejected = len(rows), len(rejected)
-                    run.finished_at = datetime.now(UTC)
-                    invalidate(session, families=("air",))
-                return {"accepted": len(rows), "rejected": len(rejected)}
-        except Exception as error:
-            with session_scope() as session:
-                run = session.get(IngestionRun, run_id)
-                run.status, run.finished_at = "failed", datetime.now(UTC)
-                run.failures = {"source": type(error).__name__}
-            raise

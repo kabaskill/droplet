@@ -1,16 +1,9 @@
 import csv
 import io
-import logging
 import math
-import zipfile
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 from typing import Any, Mapping
-
-import requests
-
-
-LOGGER = logging.getLogger(__name__)
 
 PEGELONLINE_URL = "https://www.pegelonline.wsv.de/webservices/rest-api/v2/stations.json"
 DWD_TEMPERATURE_STATIONS_URL = (
@@ -29,9 +22,6 @@ DWD_PRECIPITATION_PRODUCT_URL = (
     "https://opendata.dwd.de/climate_environment/CDC/observations_germany/"
     "climate/hourly/precipitation/recent/stundenwerte_RR_{station_id}_akt.zip"
 )
-DWD_SOURCE_KIND_TEMPERATURE = "temperature"
-DWD_SOURCE_KIND_PRECIPITATION = "precipitation"
-MAX_SOURCE_LABEL_LENGTH = 160
 
 
 class SourceFetchError(RuntimeError):
@@ -153,30 +143,6 @@ REGION_SOURCE_TARGETS = {
     ),
 }
 
-_DWD_STATION_CACHE: dict[str, list[DwdStation]] = {}
-
-
-def _dwd_station_index(
-    http: requests.Session,
-    source_kind: str,
-    timeout: float,
-) -> list[DwdStation]:
-    cached = _DWD_STATION_CACHE.get(source_kind)
-
-    if cached is not None:
-        return cached
-
-    url = (
-        DWD_TEMPERATURE_STATIONS_URL
-        if source_kind == DWD_SOURCE_KIND_TEMPERATURE
-        else DWD_PRECIPITATION_STATIONS_URL
-    )
-    response = http.get(url, timeout=timeout)
-    response.raise_for_status()
-    stations = _parse_dwd_station_description(response.content.decode("latin-1"))
-    _DWD_STATION_CACHE[source_kind] = stations
-
-    return stations
 
 
 def _parse_dwd_station_description(raw_text: str, *, include_inactive=False) -> list[DwdStation]:
@@ -210,28 +176,6 @@ def _parse_dwd_station_description(raw_text: str, *, include_inactive=False) -> 
             continue
 
     return stations
-
-
-def _fetch_dwd_product_text(
-    http: requests.Session,
-    url: str,
-    product_prefix: str,
-    timeout: float,
-) -> str:
-    response = http.get(url, timeout=timeout)
-    response.raise_for_status()
-
-    with zipfile.ZipFile(io.BytesIO(response.content)) as archive:
-        product_names = [
-            name
-            for name in archive.namelist()
-            if name.startswith(product_prefix) and name.endswith(".txt")
-        ]
-
-        if not product_names:
-            raise SourceFetchError(f"DWD product missing {product_prefix}")
-
-        return archive.read(product_names[0]).decode("latin-1")
 
 
 def _read_dwd_rows(raw_text: str) -> list[dict[str, str]]:

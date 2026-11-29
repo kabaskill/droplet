@@ -1,26 +1,12 @@
 """Observed water/rainfall only: no scores, modeled weather, or synthetic fallbacks."""
 
-import logging
 import math
-import zipfile
 from datetime import UTC, datetime, timedelta
 from typing import Any, Mapping
 from uuid import UUID
 
-import requests
-
 from backend.services import environmental_sources as sources
 
-LOGGER = logging.getLogger(__name__)
-MAX_STATION_DISTANCE_KM = 50
-SOURCE_ERRORS = (
-    requests.RequestException,
-    sources.SourceFetchError,
-    ValueError,
-    TypeError,
-    KeyError,
-    zipfile.BadZipFile,
-)
 
 
 def finite_number(value: Any) -> float:
@@ -30,7 +16,6 @@ def finite_number(value: Any) -> float:
     if not math.isfinite(result):
         raise ValueError("Non-finite measurement")
     return result
-
 
 def observation_time(value: Any, now: datetime) -> datetime:
     if not isinstance(value, str):
@@ -42,7 +27,6 @@ def observation_time(value: Any, now: datetime) -> datetime:
     if parsed > now + timedelta(minutes=5):
         raise ValueError("Observation timestamp is in the future")
     return parsed
-
 
 def parse_water_station(
     region_id: str, station: Mapping[str, Any], now: datetime
@@ -131,7 +115,6 @@ def parse_water_station(
         references=references,
         source_url=f"https://www.pegelonline.wsv.de/webservices/rest-api/v2/stations/{station_id}/W.json?includeCurrentMeasurement=true&includeCharacteristicValues=true",
     )
-
 
 def parse_rainfall_product(
     raw_text: str, station_id: str, now: datetime

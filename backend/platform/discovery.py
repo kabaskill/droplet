@@ -81,7 +81,6 @@ def air_source_status(session):
           AND status IN ('succeeded','partial') AND coalesce(summary->>'rows','0')<>'0'
     """))
     if not latest:
-        from backend.repositories.air_quality import air_source_status as previous_status
-        return previous_status(session)
+        return dict(status="not_imported", lastAttempt=None, lastSuccess=None)
     return dict(status=latest.status, lastAttempt=iso(latest.started_at),
                 lastSuccess=iso(success) if success else None)

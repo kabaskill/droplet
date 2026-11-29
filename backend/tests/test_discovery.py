@@ -134,20 +134,6 @@ class DiscoveryDeliveryTests(unittest.TestCase):
                 self.assertEqual(response.content, b"PMTiles")
                 response.close()
 
-    def test_broker_failure_does_not_fail_discovery(self):
-        from unittest.mock import patch, MagicMock
-        from kombu.exceptions import OperationalError
-        from backend.services.discovery_ingestion import enqueue_station
-
-        redis = MagicMock()
-        redis.set.return_value = True
-        with patch("backend.cache.environment.client", return_value=redis), patch(
-            "backend.tasks.water.refresh_discovery_weather.delay",
-            side_effect=OperationalError("unavailable"),
-        ):
-            enqueue_station("dwd:03379")
-        redis.delete.assert_called_once_with("droplet:weather-request:dwd:03379")
-
 
 class PlaceReleaseTests(unittest.TestCase):
     def test_wfs_request_time_and_feature_order_do_not_create_revisions(self):

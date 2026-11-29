@@ -130,34 +130,6 @@ class AirQualityTests(WaterDatabaseCase):
         rows[0]["inArea"] = True
         self.assertEqual("traffic",rank_stations(rows,"air")["highlightedId"])
 
-    def test_failed_fetch_keeps_history_and_records_failure(self):
-        from contextlib import contextmanager
-        from unittest.mock import patch
-        from requests import HTTPError
-        from backend.services.air_quality import refresh_air, PRODUCT
-        from backend.models.environment import IngestionRun
-        from backend.repositories.air_quality import air_source_status
-        row = self.rows()[0][0]
-        record_air(self.session, row, None, NOW)
-        self.session.commit()
-
-        @contextmanager
-        def sessions():
-            try:
-                yield self.session
-                self.session.commit()
-            except Exception:
-                self.session.rollback()
-                raise
-
-        with patch("backend.models.database.session_scope", sessions), \
-             patch("backend.services.air_quality.fetch_json", side_effect=HTTPError("upstream unavailable")):
-            with self.assertRaises(HTTPError):
-                refresh_air()
-        self.assertEqual(1, len(air_history(self.session, "uba:866", NOW)))
-        self.assertEqual("failed", air_source_status(self.session)["status"])
-        self.assertIsNone(air_source_status(self.session)["lastSuccess"])
-        self.assertEqual(PRODUCT, self.session.scalars(select(IngestionRun)).first().product)
 
     def test_air_cache_invalidation_does_not_mark_source_success(self):
         from backend.repositories.environment import cache_generation, invalidate
