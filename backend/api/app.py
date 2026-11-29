@@ -49,7 +49,7 @@ class ResponseHeaders:
 
 
 def create_app() -> FastAPI:
-    app = FastAPI(title="Droplet Environmental Data", version="1.0.0",
+    app = FastAPI(title="Droplet Environmental Data", version="0.2.0",
                   description="Official German environmental measurements, with station identity and provenance.",
                   docs_url="/api/docs", openapi_url="/api/openapi.json")
     app.add_middleware(ResponseHeaders)

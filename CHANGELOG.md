@@ -1,6 +1,13 @@
 # Changelog
 
-## Unreleased
+## 0.2.0
+
+- Use FastAPI and a normalized station observation store, with resumable source imports and retained migration compatibility.
+- Add a dedicated Trends route, condition assessments, map station previews and measurement filters.
+- Share measurement colours across maps, readings and charts; brighten dark mode and simplify sidebar content.
+- Consolidate environment configuration, remove retired ingestion jobs and update application documentation.
+
+## Development history
 
 ### City measurements and local verification · November 2026
 
