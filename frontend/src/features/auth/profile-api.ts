@@ -29,6 +29,7 @@ export class ProfileValidationError extends Error {
 
 async function accountRequest(subject: string, init: RequestInit) {
   const { config } = useAuthStore.getState()
+  if (!config) throw new Error("Authentication configuration unavailable")
   const token = await refreshKeycloakToken()
   const auth = useAuthStore.getState()
   if (auth.user?.subject !== subject) throw new Error("Account changed")

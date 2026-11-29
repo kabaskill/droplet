@@ -11,18 +11,8 @@ export type AuthConfig = {
   url: string
 }
 
-const apiBaseUrl = import.meta.env.VITE_API_BASE_URL ?? "/api"
-
-export const fallbackAuthConfig: AuthConfig = {
-  authMode: normalizeAuthMode(import.meta.env.VITE_AUTH_MODE),
-  clientId: import.meta.env.VITE_KEYCLOAK_CLIENT_ID ?? "droplet-frontend",
-  providers: [],
-  realm: import.meta.env.VITE_KEYCLOAK_REALM ?? "droplet",
-  url: import.meta.env.VITE_KEYCLOAK_URL ?? "http://localhost:8080",
-}
-
 export async function fetchAuthConfig() {
-  const response = await fetch(`${apiBaseUrl}/auth/config`, {
+  const response = await fetch("/api/auth/config", {
     headers: {
       Accept: "application/json",
     },
@@ -37,27 +27,34 @@ export async function fetchAuthConfig() {
 
 function normalizeAuthConfig(payload: unknown): AuthConfig {
   if (!payload || typeof payload !== "object") {
-    return fallbackAuthConfig
+    throw new Error("Invalid authentication configuration")
   }
 
   const config = payload as Partial<Record<keyof AuthConfig, unknown>>
 
+  if (config.authMode !== "demo" && config.authMode !== "keycloak") {
+    throw new Error("Invalid authentication mode")
+  }
+  const url = stringValue(config.url)
+  if (!["http:", "https:"].includes(new URL(url).protocol)) {
+    throw new Error("Invalid authentication URL")
+  }
+
   return {
-    authMode: normalizeAuthMode(config.authMode),
-    clientId: stringValue(config.clientId, fallbackAuthConfig.clientId),
+    authMode: config.authMode,
+    clientId: stringValue(config.clientId),
     providers: socialProviders.filter(
       (provider) =>
         Array.isArray(config.providers) && config.providers.includes(provider)
     ),
-    realm: stringValue(config.realm, fallbackAuthConfig.realm),
-    url: stringValue(config.url, fallbackAuthConfig.url),
+    realm: stringValue(config.realm),
+    url: url,
   }
 }
 
-function normalizeAuthMode(mode: unknown): AuthMode {
-  return mode === "demo" ? "demo" : "keycloak"
-}
-
-function stringValue(value: unknown, fallback: string) {
-  return typeof value === "string" && value.length > 0 ? value : fallback
+function stringValue(value: unknown) {
+  if (typeof value !== "string" || !value.trim()) {
+    throw new Error("Missing authentication setting")
+  }
+  return value
 }

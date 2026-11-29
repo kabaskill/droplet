@@ -7,7 +7,6 @@ import {
   logoutFromKeycloak,
 } from "@/features/auth/keycloak"
 import {
-  fallbackAuthConfig,
   fetchAuthConfig,
   type AuthConfig,
   type AuthMode,
@@ -21,7 +20,7 @@ import type {
 } from "@/features/auth/types"
 
 type AuthState = {
-  config: AuthConfig
+  config: AuthConfig | null
   error: MessageKey | null
   initialize: () => Promise<void>
   pendingSave: PlaceSaveIntent | null
@@ -41,20 +40,18 @@ const demoUser: AuthUser = {
 }
 
 export const useAuthStore = create<AuthState>((set, get) => ({
-  config: fallbackAuthConfig,
+  config: null,
   error: null,
   pendingSave: null,
   initialize: async () => {
     set({ error: null, status: "loading" })
-    const config = await resolveAuthConfig()
-    set({ config, mode: config.authMode })
-
-    if (config.authMode === "demo") {
-      set({ status: "authenticated", token: "demo-token", user: demoUser })
-      return
-    }
-
     try {
+      const config = await fetchAuthConfig()
+      set({ config, mode: config.authMode })
+      if (config.authMode === "demo") {
+        set({ status: "authenticated", token: "demo-token", user: demoUser })
+        return
+      }
       const session = await initializeKeycloakSession(config)
       set({
         status: session.user ? "authenticated" : "unauthenticated",
@@ -72,21 +69,21 @@ export const useAuthStore = create<AuthState>((set, get) => ({
     }
   },
   login: async (provider, intent) => {
-    const config = get().config
-
-    if (config.authMode === "demo") {
-      set({
-        error: null,
-        status: "authenticated",
-        pendingSave: intent?.savePlace ?? null,
-        token: "demo-token",
-        user: demoUser,
-      })
-      return
-    }
-
     try {
-      set({ error: null })
+      const config = get().config ?? (await fetchAuthConfig())
+      set({ config, mode: config.authMode, error: null })
+      if (config.authMode === "demo") {
+        set({
+          error: null,
+          status: "authenticated",
+          pendingSave: intent?.savePlace ?? null,
+          token: "demo-token",
+          user: demoUser,
+        })
+        return
+      }
+
+      await initializeKeycloakSession(config)
       await loginWithKeycloak(config, provider, intent)
     } catch {
       set({ error: "loginFailed" })
@@ -104,7 +101,7 @@ export const useAuthStore = create<AuthState>((set, get) => ({
 
     set({ error: null, status: "unauthenticated", token: null, user: null })
   },
-  mode: fallbackAuthConfig.authMode,
+  mode: "keycloak",
   rejectSession: (message) => {
     set({ error: message, status: "unauthenticated", token: null, user: null })
   },
@@ -112,11 +109,3 @@ export const useAuthStore = create<AuthState>((set, get) => ({
   token: null,
   user: null,
 }))
-
-async function resolveAuthConfig() {
-  try {
-    return await fetchAuthConfig()
-  } catch {
-    return fallbackAuthConfig
-  }
-}

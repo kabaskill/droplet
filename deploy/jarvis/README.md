@@ -2,6 +2,10 @@
 
 This is an operator procedure for a separately authorized deployment. Rehearse with a copy of the data in local Podman and record the image tags, backup checksums and row counts before scheduling cutover.
 
+## Environment files
+
+Start from [backend.env.example](backend.env.example), [postgres.env.example](postgres.env.example) and [keycloak.env.example](keycloak.env.example). Replace placeholder passwords, keep the database URL consistent and place the files at the paths used by the Quadlets under `~/services/config/droplet/`. Keep existing account storage and issuer settings during migration. The frontend reads public sign-in configuration from the API; it has no environment-specific build settings. See [configuration](../../docs/configuration.md).
+
 ## Prepare the data and images
 
 1. Build and run the backend and frontend images locally using the Dockerfiles in this directory. Keep the current production backend, frontend and PostgreSQL image tags available for rollback. Capture the current Quadlets, gateway Caddy routing, application environment files and Keycloak realm configuration.

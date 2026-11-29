@@ -13,6 +13,7 @@ These pages describe the code on `droplet-v2`, reviewed on 29 November 2026. Loc
 
 ## Reference
 
+- [Configuration](configuration.md): local settings, runtime auth and Jarvis templates.
 - [API](api.md): endpoints, examples and query limits.
 - [Data model](environment-foundation.md): observations, revisions, geography and saved places.
 - [Evidence rules](environmental-evidence-contract.md): time, quality, provenance and comparison rules.

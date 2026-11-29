@@ -11,13 +11,6 @@ COPY frontend/index.html frontend/tsconfig.app.json frontend/tsconfig.json front
 COPY frontend/public ./public
 COPY frontend/src ./src
 
-ENV VITE_API_BASE_URL=/api \
-    VITE_AUTH_MODE=keycloak \
-    VITE_DEMO_FALLBACK=false \
-    VITE_KEYCLOAK_CLIENT_ID=droplet-frontend \
-    VITE_KEYCLOAK_REALM=droplet \
-    VITE_KEYCLOAK_URL=https://droplet.oguzkabasakal.com/auth
-
 RUN bun run build
 
 FROM docker.io/library/caddy:2-alpine

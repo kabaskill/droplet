@@ -357,7 +357,7 @@ function Account({
       {auth.status === "authenticated" ? (
         <>
           <div className="my-[30px] rounded-xl border border-border bg-card p-[25px] [&_h2]:mb-3 [&_h2]:text-lg">
-            {auth.mode === "keycloak" && auth.user ? (
+            {auth.mode === "keycloak" && auth.user && auth.config ? (
               <AccountProfile
                 key={auth.user.subject}
                 subject={auth.user.subject}

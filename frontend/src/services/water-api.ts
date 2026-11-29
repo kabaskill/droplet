@@ -51,10 +51,12 @@ export async function waterRequest<T>(
     headers.set("Authorization", `Bearer ${token}`)
   }
   if (init?.body) headers.set("Content-Type", "application/json")
-  const response = await fetch(
-    `${import.meta.env.VITE_API_BASE_URL ?? "/api"}/water${path}`,
-    { ...init, headers, signal, cache: "no-store" }
-  )
+  const response = await fetch(`/api/water${path}`, {
+    ...init,
+    headers,
+    signal,
+    cache: "no-store",
+  })
   if (!response.ok) {
     if (response.status === 401 && privateRequest)
       useAuthStore.getState().rejectSession("sessionExpired")

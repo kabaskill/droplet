@@ -38,7 +38,7 @@ export function SignInOptions({ intent }: { intent?: LoginIntent }) {
       </Button>
       {mode === "keycloak" &&
         socialProviders.map((provider) => {
-          const enabled = config.providers.includes(provider)
+          const enabled = config?.providers.includes(provider) ?? false
           return (
             <Button
               key={provider}

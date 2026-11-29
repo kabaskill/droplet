@@ -6,7 +6,7 @@ Run commands from the repository root unless a command changes directory. The la
 
 Use Python 3.12, Node with native TypeScript execution for the frontend tests, Bun, Vite+ (`vp` on PATH), Podman and a compatible Compose provider. The container image build supplies the Keycloak theme toolchain.
 
-1. Create `.env.local` from [.env.example](../.env.example) if it does not exist. Set local database and Keycloak admin passwords; make the database URL match. Do not commit credentials.
+1. Create `.env.local` from [.env.example](../.env.example) if it does not exist. Set local database and Keycloak admin passwords; make the database URL match. Do not commit credentials. Use only this root environment file; see [configuration](configuration.md) for settings and production templates.
 2. Install dependencies and build the local identity image on a fresh checkout:
 
 ```sh

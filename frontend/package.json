@@ -14,7 +14,8 @@
     "test:i18n": "node tests/i18n.test.ts",
     "api:types": "openapi-typescript --output src/services/generated-schema.d.ts",
     "build:theme": "cd theme && bun install --frozen-lockfile && bun run build",
-    "test:theme": "node tests/theme.test.ts"
+    "test:theme": "node tests/theme.test.ts",
+    "test:auth": "node tests/auth-config.test.ts"
   },
   "dependencies": {
     "@fontsource-variable/geist": "^5.2.9",
@@ -45,7 +46,6 @@
     "@types/react-dom": "^19.2.3",
     "@vitejs/plugin-react": "^5.2.0",
     "babel-plugin-react-compiler": "^1.0.0",
-    "globals": "^16.5.0",
     "openapi-typescript": "^7.13.0",
     "typescript": "~5.9.3",
     "vite": "npm:@voidzero-dev/vite-plus-core@8.3.8000",

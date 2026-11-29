@@ -12,10 +12,13 @@ bun run lint
 bun run test:i18n
 bun run test:history
 bun run test:theme
+bun run test:auth
 bun run build
 ```
 
 The localization tests check message/parameter parity, preferences and formatting. The history tests check full calendar ranges, missing versus zero rainfall and UTC day boundaries. These scripts use Node's native TypeScript execution; use a compatible Node version.
+
+The auth tests check runtime configuration, supported providers and invalid/unavailable responses.
 
 The theme tests check text and button contrast for every measurement in both modes, distinguish metric colours, and verify mixed-station map colouring.
 
