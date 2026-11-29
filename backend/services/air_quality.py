@@ -5,6 +5,7 @@ from datetime import UTC, datetime, timedelta, timezone
 from backend.services.environment_contracts import finite
 
 BASE_URL = "https://luftdaten.umweltbundesamt.de/api/air-data/v4"
+PRODUCT = "uba.airquality.v4"
 CET = timezone(timedelta(hours=1))
 COMPONENTS = {1: "PM10", 9: "PM2.5", 5: "NO2", 3: "O3"}
 
