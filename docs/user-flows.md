@@ -13,7 +13,7 @@ flowchart LR
     City --> Marker[Select a map station]
 ```
 
-Places can also be selected directly from map labels or Places in view. Stations load without a search; pan and choose Search this area to browse elsewhere. Topic filters narrow the markers. Hover for a preview, or tap/select a station to pin it; View station opens details and View trends opens its history.
+Places can also be selected directly from map labels or the sidebar search. Stations load without a search; pan or zoom to load stations in another area. Topic filters narrow the markers. Hover for a preview, or tap/select a station to pin it; View station opens details and View trends opens its history.
 
 Search covers cities, towns, villages and other names in the imported German place index. Results include administrative context to distinguish duplicate names. The map and topic overview show nearby station readings, not a city-wide average.
 

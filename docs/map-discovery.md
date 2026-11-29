@@ -1,14 +1,14 @@
 # Place search and map discovery
 
-The map loads selectable BKG place labels for the visible area. Clicking a label opens the same overview as search. At lower zoom levels it shows one name per municipality; zooming in adds neighbourhoods and villages. A Places in view selector offers the same action by keyboard.
+The map loads selectable BKG place labels for the visible area. Clicking a label opens the same overview as search. At lower zoom levels it shows one name per municipality; zooming in adds neighbourhoods and villages. Use the sidebar search to select a place by keyboard.
 
-Topic controls filter station markers and select the corresponding sidebar reading. A ring marks the selected station. A faint fill and dashed line show the municipality when a boundary exists. Back to place restores the selected location; Germany returns to the national view. The expandable map key explains colours and dated readings.
+Topic controls filter station markers and select the corresponding sidebar reading. A ring marks the selected station. A faint fill and dashed line show the municipality when a boundary exists. The expandable map key explains colours and dated readings.
 
 Droplet searches a local German place index. It does not send typed place names to an external geocoder.
 
-Stations load for the initial map area without a selected city. Panning keeps the existing results until Search this area is pressed. A response contains at most 1,000 stations and reports truncation; zoom in and search again for dense areas. Clusters count loaded stations, not all stations in Germany.
+Stations load for the initial map area without a selected city. Stations update automatically after panning or zooming stops. The API returns at most 1,000 stations and includes truncation metadata; closer views load stations within smaller bounds. Clusters count loaded stations, not all stations in Germany.
 
-Hover a marker for a preview. Click, tap or use Stations in view to pin it. View station opens details; View trends keeps that exact station, including when no city is selected. On narrow screens the preview appears below the map. Provider colours do not indicate environmental conditions; previews keep reading times and mark old readings.
+Hover a marker for a preview. Click or tap to pin it. View station opens details; View trends keeps that exact station, including when no city is selected. On narrow screens the preview appears below the map. Provider colours do not indicate environmental conditions; previews keep reading times and mark old readings.
 
 ## Geographic data
 

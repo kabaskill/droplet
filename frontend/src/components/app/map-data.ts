@@ -30,12 +30,3 @@ export type MapStations = {
   truncated: boolean
   limit: number
 }
-
-export function inBounds(station: NearbyStation, bounds: MapBounds) {
-  return (
-    station.longitude >= bounds[0] &&
-    station.longitude <= bounds[2] &&
-    station.latitude >= bounds[1] &&
-    station.latitude <= bounds[3]
-  )
-}

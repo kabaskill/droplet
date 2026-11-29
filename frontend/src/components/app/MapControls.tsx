@@ -1,37 +1,18 @@
 import type { ReactNode } from "react"
 import { Button } from "@/components/ui/button"
 import { useI18n } from "@/i18n/use-i18n"
-import {
-  placeContext,
-  type Location,
-  type NearbyStation,
-} from "@/services/discovery-api"
 import { topicKeys } from "./discovery-topics"
 import type { MapTopic } from "./map-data"
 
 export function MapControls({
   topic,
   filter,
-  places,
-  selectPlace,
-  selectedName,
-  recenter,
-  germany,
   unavailable,
   children,
   previewOpen,
-  stations,
-  preview,
 }: {
   topic: MapTopic
   filter: (topic: MapTopic) => void
-  places: Location[]
-  selectPlace: (id: string) => void
-  selectedName?: string
-  recenter: () => void
-  germany: () => void
-  stations: NearbyStation[]
-  preview: (id: string) => void
   children?: ReactNode
   previewOpen: boolean
   unavailable: boolean
@@ -99,59 +80,6 @@ export function MapControls({
             ))}
           </select>
         </label>
-        <div className="pointer-events-auto flex max-w-full flex-wrap items-center gap-1 rounded-xl border bg-card p-1 shadow-sm">
-          <label className="sr-only" htmlFor="map-place">
-            {t("mapPlacesInView")}
-          </label>
-          <select
-            id="map-place"
-            value=""
-            className="min-h-10 max-w-48 rounded-md bg-card px-2 text-xs focus-visible:outline-2 focus-visible:outline-ring [@media(pointer:coarse)]:min-h-11"
-            onChange={(event) => selectPlace(event.target.value)}
-          >
-            <option value="">{t("mapPlacesInView")}</option>
-            {places.map((place) => (
-              <option key={place.id} value={place.id}>
-                {place.name}
-                {placeContext(place) ? ` · ${placeContext(place)}` : ""}
-              </option>
-            ))}
-          </select>
-          <label className="sr-only" htmlFor="map-station">
-            {t("mapStationsInView")}
-          </label>
-          <select
-            id="map-station"
-            value=""
-            className="min-h-10 max-w-40 rounded-md bg-card px-2 text-xs focus-visible:outline-2 focus-visible:outline-ring [@media(pointer:coarse)]:min-h-11"
-            onChange={(event) => {
-              if (event.target.value) preview(event.target.value)
-            }}
-          >
-            <option value="">{t("mapStationsInView")}</option>
-            {stations.map((station) => (
-              <option key={station.id} value={station.id}>
-                {station.name}
-              </option>
-            ))}
-          </select>
-          {selectedName && (
-            <Button
-              variant="ghost"
-              className="min-h-10 px-2 text-xs [@media(pointer:coarse)]:min-h-11"
-              onClick={recenter}
-            >
-              {t("mapBackToPlace", { place: selectedName })}
-            </Button>
-          )}
-          <Button
-            variant="ghost"
-            className="min-h-10 px-2 text-xs [@media(pointer:coarse)]:min-h-11"
-            onClick={germany}
-          >
-            {t("mapGermany")}
-          </Button>
-        </div>
         {unavailable && (
           <p
             role="status"

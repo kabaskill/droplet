@@ -9,7 +9,6 @@ import {
   type Topic,
 } from "@/services/discovery-api"
 import { Button } from "@/components/ui/button"
-import { GERMANY_BOUNDS } from "./map-style"
 import { useDiscoveryMap } from "./use-discovery-map"
 import { CityDetails } from "./CityDetails"
 import { MapControls } from "./MapControls"
@@ -18,8 +17,6 @@ import { MapStationDetails } from "./MapStationDetails"
 import {
   boundsKey,
   matchesTopic,
-  inBounds,
-  type MapBounds,
   type MapPlaces,
   type MapView,
   type MapStations,
@@ -35,7 +32,7 @@ export function DiscoveryMap({
   renderActions: RenderPlaceActions
   close: () => void
 }) {
-  const { t, number } = useI18n()
+  const { t } = useI18n()
   const navigate = useNavigate()
   const search = useSearch({ strict: false })
   const filterTopic = search.topic ?? "all"
@@ -51,8 +48,7 @@ export function DiscoveryMap({
     refetchInterval: 60_000,
   })
   const [view, setView] = useState<MapView | null>(null)
-  const [area, setArea] = useState<MapBounds | null>(null)
-  const autoSearch = useRef(true)
+  const viewTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
   const viewRef = useRef<(view: MapView) => void>(() => {})
   const placeRef = useRef<(id: string) => void>(() => {})
   const selectRef = useRef<(id: string) => void>(() => {})
@@ -79,22 +75,16 @@ export function DiscoveryMap({
     setInspection(null)
   }
   useEffect(() => {
-    autoSearch.current = true
-  }, [city.data?.place.id])
-  useEffect(() => {
     viewRef.current = (next) => {
-      setView(next)
-      if (autoSearch.current) {
-        setArea(next.bounds)
-        autoSearch.current = false
-      }
+      if (viewTimer.current) clearTimeout(viewTimer.current)
+      viewTimer.current = setTimeout(() => setView(next), 200)
     }
     return () => {
+      if (viewTimer.current) clearTimeout(viewTimer.current)
       if (leaveTimer.current) clearTimeout(leaveTimer.current)
     }
   }, [])
   const bbox = view ? boundsKey(view.bounds) : ""
-  const areaBbox = area ? boundsKey(area) : ""
   const places = useQuery({
     queryKey: ["map-places", bbox, (view?.zoom ?? 5) >= 9],
     enabled: !!bbox,
@@ -107,13 +97,14 @@ export function DiscoveryMap({
       ),
   })
   const browsing = useQuery({
-    queryKey: ["map-stations", areaBbox, filterTopic],
-    enabled: !!areaBbox,
+    queryKey: ["map-stations", bbox, filterTopic],
+    enabled: !!bbox,
     staleTime: 30_000,
+    placeholderData: keepPreviousData,
     refetchInterval: 60_000,
     queryFn: ({ signal }) =>
       discoveryRequest<MapStations>(
-        `/map/stations?bbox=${areaBbox}&topic=${filterTopic}`,
+        `/map/stations?bbox=${bbox}&topic=${filterTopic}`,
         signal
       ),
   })
@@ -149,13 +140,6 @@ export function DiscoveryMap({
       matchesTopic(station, filterTopic)
     )
   }, [browsing.data, candidates, detail.data, filterTopic, sourceTopic])
-  const visible = useMemo(
-    () =>
-      stations
-        .filter((station) => view && inBounds(station, view.bounds))
-        .sort((a, b) => a.name.localeCompare(b.name)),
-    [stations, view]
-  )
   const previewStation = stations.find((station) => station.id === preview?.id)
   const activeId = preview?.pinned
     ? preview.id
@@ -164,7 +148,7 @@ export function DiscoveryMap({
       : manual?.place === cityId
         ? manual.id
         : search.station
-  const { container, map, mapError, recenter } = useDiscoveryMap({
+  const { container, map, mapError } = useDiscoveryMap({
     selected: cityId,
     city,
     stations,
@@ -281,60 +265,23 @@ export function DiscoveryMap({
               resetScroll: false,
             })
           }}
-          places={places.data?.places ?? []}
-          selectPlace={selectPlace}
-          selectedName={city.data?.place.name}
-          recenter={recenter}
           unavailable={places.isError}
           previewOpen={!!previewStation}
-          stations={visible}
-          preview={pinPreview}
-          germany={() =>
-            map.current?.fitBounds(GERMANY_BOUNDS, {
-              padding: 65,
-              duration: 700,
-              essential: false,
-            })
-          }
         >
-          <div className="flex flex-col items-start gap-2">
-            {view && areaBbox !== bbox && (
-              <Button
-                className="pointer-events-auto shadow-sm"
-                variant="secondary"
-                onClick={() => {
-                  setInspection(null)
-                  setPreview(null)
-                  setArea(view.bounds)
-                }}
-                disabled={browsing.isFetching}
-              >
-                {t("mapSearchArea")}
-              </Button>
-            )}
+          {browsing.isError && (
             <p
               role="status"
-              className="max-w-72 rounded-lg bg-card px-3 py-2 text-xs text-muted-foreground shadow-sm"
+              className="pointer-events-auto rounded-lg border bg-card px-3 py-2 text-xs"
             >
-              {browsing.isError
-                ? t("mapStationsError")
-                : browsing.isFetching
-                  ? t("mapStationsLoading")
-                  : browsing.data?.truncated
-                    ? t("mapStationsLimited", {
-                        count: number(browsing.data.limit),
-                      })
-                    : t("mapStationCount", { count: number(visible.length) })}
-              {browsing.isError && (
-                <button
-                  className="pointer-events-auto ml-2 min-h-8 underline"
-                  onClick={() => void browsing.refetch()}
-                >
-                  {t("retry")}
-                </button>
-              )}
+              {t("mapStationsError")}
+              <button
+                className="ml-2 min-h-8 underline"
+                onClick={() => void browsing.refetch()}
+              >
+                {t("retry")}
+              </button>
             </p>
-          </div>
+          )}
         </MapControls>
         {mapError && (
           <p

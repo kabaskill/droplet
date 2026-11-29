@@ -598,15 +598,5 @@ export function useDiscoveryMap({
     observer.observe(container.current)
     return () => observer.disconnect()
   }, [])
-  const recenter = () => {
-    const place = city.data?.place
-    if (!place || !map.current) return
-    map.current.easeTo({
-      center: [place.longitude, place.latitude],
-      zoom: 10,
-      duration: 700,
-      essential: false,
-    })
-  }
-  return { container, map, mapError, recenter }
+  return { container, map, mapError }
 }
