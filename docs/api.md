@@ -62,7 +62,7 @@ No history does not mean a measured zero. First/last coverage dates do not prove
 - `GET /api/discovery/stations/{station_id}`: active discovery station and readings.
 - `GET /api/discovery/stations/{station_id}/air-history`: bounded compatibility air history, not a substitute for the general observation API.
 - `GET /api/discovery/basemap.pmtiles`: map archive with HTTP range support.
-- `GET /api/auth/config`: public Keycloak URL, realm, client and configured provider aliases.
+- `GET /api/auth/config`: public auth mode, Keycloak URL, realm and client for email sign-in.
 - `GET /api/auth/me`: current authenticated account.
 - `GET /api/water/places`: the current user's saved places.
 - `PUT /api/water/places/{place_id}`: save a place; `{"isDefault":true}` also makes it the default. False unpins it. An empty body object preserves an existing default state.
