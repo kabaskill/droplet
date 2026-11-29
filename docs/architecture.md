@@ -29,7 +29,7 @@ flowchart LR
 
 **Redis:** Supplies the Celery broker/result backend and an optional city snapshot cache. Redis is not the permanent measurement store.
 
-**Identity:** Keycloak handles accounts, credentials and external sign-in providers. Droplet stores saved places under the authenticated Keycloak subject.
+**Identity:** Keycloak handles accounts and email/password credentials. Droplet stores saved places under the authenticated Keycloak subject.
 
 ## Code layout
 

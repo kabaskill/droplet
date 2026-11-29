@@ -8,7 +8,6 @@ const config = {
   clientId: "droplet-frontend",
   realm: "droplet",
   url: "https://identity.example/auth",
-  providers: ["github", "unknown"],
 }
 afterEach(() => {
   globalThis.fetch = originalFetch
@@ -21,12 +20,9 @@ function respond(payload: unknown, status = 200) {
   }
 }
 
-test("uses runtime configuration and only supported providers", async () => {
+test("uses runtime configuration for email sign-in", async () => {
   respond(config)
-  assert.deepEqual(await fetchAuthConfig(), {
-    ...config,
-    providers: ["github"],
-  })
+  assert.deepEqual(await fetchAuthConfig(), config)
 })
 test("preserves explicitly configured demo mode", async () => {
   respond({ ...config, authMode: "demo" })

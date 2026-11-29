@@ -10,7 +10,6 @@ import {
   fetchAuthConfig,
   type AuthConfig,
   type AuthMode,
-  type SocialProvider,
 } from "@/features/auth/auth-config"
 import type {
   AuthStatus,
@@ -24,7 +23,7 @@ type AuthState = {
   error: MessageKey | null
   initialize: () => Promise<void>
   pendingSave: PlaceSaveIntent | null
-  login: (provider?: SocialProvider, intent?: LoginIntent) => Promise<void>
+  login: (intent?: LoginIntent) => Promise<void>
   logout: () => Promise<void>
   mode: AuthMode
   rejectSession: (message: MessageKey) => void
@@ -68,7 +67,7 @@ export const useAuthStore = create<AuthState>((set, get) => ({
       })
     }
   },
-  login: async (provider, intent) => {
+  login: async (intent) => {
     try {
       const config = get().config ?? (await fetchAuthConfig())
       set({ config, mode: config.authMode, error: null })
@@ -84,7 +83,7 @@ export const useAuthStore = create<AuthState>((set, get) => ({
       }
 
       await initializeKeycloakSession(config)
-      await loginWithKeycloak(config, provider, intent)
+      await loginWithKeycloak(config, intent)
     } catch {
       set({ error: "loginFailed" })
     }

@@ -15,16 +15,13 @@ const classes = {
   kcHeaderClass: "hidden",
   kcButtonPrimaryClass: buttonVariants({ size: "lg" }),
   kcButtonDefaultClass: buttonVariants({ size: "lg", variant: "outline" }),
-  kcFormSocialAccountListButtonClass: buttonVariants({
-    size: "lg",
-    variant: "outline",
-  }),
 }
 
 function FormTemplate(props: ComponentProps<typeof Template>) {
   return (
     <Template
       {...props}
+      socialProvidersNode={null}
       i18n={{ ...props.i18n, enabledLanguages: [] }}
       displayRequiredFields={
         props.kcContext.pageId !== "register.ftl" && props.displayRequiredFields

@@ -2,20 +2,17 @@ import { useState, type RefObject } from "react"
 import { Button } from "@/components/ui/button"
 import { useI18n } from "@/i18n/use-i18n"
 import { useAuthStore } from "./auth-store"
-import { socialProviders, type SocialProvider } from "./auth-config"
 
 import type { LoginIntent } from "./types"
 
-const providerNames = { google: "Google", github: "GitHub" }
-
 export function SignInOptions({ intent }: { intent?: LoginIntent }) {
   const { t } = useI18n()
-  const { login, mode, status, config, error } = useAuthStore()
+  const { login, mode, status, error } = useAuthStore()
   const [busy, setBusy] = useState(false)
-  async function choose(provider?: SocialProvider) {
+  async function choose() {
     setBusy(true)
     try {
-      await login(provider, intent)
+      await login(intent)
     } finally {
       setBusy(false)
     }
@@ -34,29 +31,8 @@ export function SignInOptions({ intent }: { intent?: LoginIntent }) {
         disabled={disabled}
         onClick={() => void choose()}
       >
-        {t(mode === "demo" ? "signIn" : "dropletAccount")}
+        {t(mode === "demo" ? "signIn" : "emailSignIn")}
       </Button>
-      {mode === "keycloak" &&
-        socialProviders.map((provider) => {
-          const enabled = config?.providers.includes(provider) ?? false
-          return (
-            <Button
-              key={provider}
-              variant="outline"
-              size="lg"
-              className="h-10 justify-between"
-              disabled={disabled || !enabled}
-              onClick={() => void choose(provider)}
-            >
-              {t("continueWith", { provider: providerNames[provider] })}
-              {!enabled && (
-                <span className="text-xs font-normal">
-                  {t("providerUnavailable")}
-                </span>
-              )}
-            </Button>
-          )
-        })}
     </div>
   )
 }

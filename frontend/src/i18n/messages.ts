@@ -276,9 +276,7 @@ export const en = {
   unavailable: "Unavailable",
   retry: "Retry",
   signIn: "Sign in",
-  dropletAccount: "Continue with a Droplet account",
-  continueWith: "Continue with {provider}",
-  providerUnavailable: "Coming soon",
+  emailSignIn: "Continue with email",
   keepExploring: "Keep exploring",
   signInExplanation:
     "Sign in to keep your saved places. You can explore city readings without an account.",
@@ -730,9 +728,7 @@ export const de: Record<MessageKey, string> = {
   unavailable: "Nicht verfügbar",
   retry: "Erneut versuchen",
   signIn: "Anmelden",
-  dropletAccount: "Mit Droplet-Konto fortfahren",
-  continueWith: "Mit {provider} fortfahren",
-  providerUnavailable: "Demnächst",
+  emailSignIn: "Mit E-Mail fortfahren",
   keepExploring: "Weiter erkunden",
   signInExplanation:
     "Melde dich an, um Orte zu speichern. Die Messwerte kannst du auch ohne Konto ansehen.",

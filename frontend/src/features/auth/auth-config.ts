@@ -1,12 +1,8 @@
-export const socialProviders = ["google", "github"] as const
-export type SocialProvider = (typeof socialProviders)[number]
-
 export type AuthMode = "demo" | "keycloak"
 
 export type AuthConfig = {
   authMode: AuthMode
   clientId: string
-  providers: SocialProvider[]
   realm: string
   url: string
 }
@@ -43,10 +39,6 @@ function normalizeAuthConfig(payload: unknown): AuthConfig {
   return {
     authMode: config.authMode,
     clientId: stringValue(config.clientId),
-    providers: socialProviders.filter(
-      (provider) =>
-        Array.isArray(config.providers) && config.providers.includes(provider)
-    ),
     realm: stringValue(config.realm),
     url: url,
   }

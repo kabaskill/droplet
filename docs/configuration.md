@@ -18,7 +18,6 @@ The frontend calls the same-origin `/api` path. Sign-in settings come from `/api
 
 ## Optional settings
 
-- `KEYCLOAK_SOCIAL_PROVIDERS`: comma-separated enabled aliases (`google`, `github`), after configuring those providers in Keycloak.
 - `CORS_ORIGINS`: comma-separated browser origins; defaults to `http://localhost:5173`.
 - `CELERY_BROKER_URL` and `CELERY_RESULT_BACKEND`: override `REDIS_URL` only when separate Redis connections are needed.
 - `DROPLET_PEGELONLINE_SCHEDULE`, `DROPLET_DWD_SCHEDULE`, `DROPLET_UBA_SCHEDULE`: minute, hour and day-of-week fields in Europe/Berlin. Defaults are in the root template.

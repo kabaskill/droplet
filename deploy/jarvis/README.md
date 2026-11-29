@@ -27,6 +27,6 @@ Start from [backend.env.example](backend.env.example), [postgres.env.example](po
 2. Restore the old image tags, service definitions and gateway routing. Use the frozen original volume for a direct rollback, or restore the pre-cutover backup into a clean PostgreSQL 16 volume if needed. Verify old API behavior and account access before reopening writes.
 3. Keep the new database backup for recovery of saved-place changes and normalized observations written after cutover. Reconcile those separately before a later migration. Legacy tables are retained by design. A destructive Alembic downgrade is unnecessary.
 
-## Keycloak login theme and providers
+## Keycloak email sign-in theme
 
-Build or load the image tagged `localhost/droplet-keycloak:v2` before starting the Keycloak Quadlet. Select the Droplet login theme on the existing realm and configure each registered provider using [Droplet sign-in](../../docs/sign-in.md).
+Build or load the image tagged `localhost/droplet-keycloak:v2` before starting the Keycloak Quadlet. Select the Droplet login theme on the existing realm and keep external identity providers disabled. See [Droplet sign-in](../../docs/sign-in.md).

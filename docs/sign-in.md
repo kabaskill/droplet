@@ -29,16 +29,9 @@ A pending save is retained in session storage with its login state and applied o
 
 Account reads editable profile fields and their permissions from Keycloak, then submits changes using the user's session. Keycloak controls which fields can change. Password and security opens Keycloak's credential settings. Credentials are not stored in Droplet's observation database.
 
-## Google and GitHub
+## Email sign-in
 
-Configure separate development and production provider applications. In Keycloak, add identity providers with aliases exactly `google` and `github`. Copy the callback URL from Keycloak to the provider registration. Local examples are:
-
-```text
-google: http://localhost:18080/realms/droplet/broker/google/endpoint
-github: http://localhost:18080/realms/droplet/broker/github/endpoint
-```
-
-Store provider secrets in Keycloak. Set `KEYCLOAK_SOCIAL_PROVIDERS=google,github` only for configured providers, then restart the API. This setting controls advertised buttons; it does not configure the providers. Test account linking and the return-to-place/save flow before enabling a provider for users.
+Users sign in with their email and password through Keycloak. Registration and password reset use the same login theme. External sign-in providers are not offered. Keep identity providers disabled in the realm for this release.
 
 ## Login theme
 

@@ -1,7 +1,7 @@
 import { useLocaleStore } from "@/i18n/locale-store"
 import Keycloak from "keycloak-js"
 
-import type { AuthConfig, SocialProvider } from "@/features/auth/auth-config"
+import type { AuthConfig } from "@/features/auth/auth-config"
 import type {
   AuthUser,
   LoginIntent,
@@ -112,11 +112,9 @@ function sessionFromToken(client: Keycloak) {
 
 export async function loginWithKeycloak(
   config: AuthConfig,
-  provider?: SocialProvider,
   intent?: LoginIntent
 ) {
   const url = await getClient(config).createLoginUrl({
-    idpHint: provider,
     redirectUri: intent?.destination
       ? new URL(intent.destination, window.location.origin).href
       : window.location.href,

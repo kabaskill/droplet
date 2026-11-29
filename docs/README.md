@@ -21,7 +21,7 @@ These pages describe the code on `droplet-v2`, reviewed on 29 November 2026. Loc
 - [Water and weather](measured-water-weather.md): measurement meanings and aggregation.
 - [Sources](environmental-source-register.md): enabled providers, attribution and coverage limits.
 - [Map discovery](map-discovery.md): place search, station selection and map assets.
-- [Sign-in](sign-in.md): Keycloak, private data, providers and the login theme.
+- [Sign-in](sign-in.md): Keycloak, email sign-in, private data and the login theme.
 - [Localization and appearance](localization.md): language, formatting and theme conventions.
 - [Testing](testing.md): frontend, backend and database checks.
 - [Migration status](architecture-assessment.md): what changed and what remains from the earlier design.

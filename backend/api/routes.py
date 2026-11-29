@@ -12,7 +12,6 @@ api_router = APIRouter(prefix="/api")
 class AuthConfig(BaseModel):
     authMode: str
     clientId: str
-    providers: list[str]
     realm: str
     url: str
 

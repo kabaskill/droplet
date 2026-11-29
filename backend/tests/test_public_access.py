@@ -25,12 +25,10 @@ class PublicAccessTest(unittest.TestCase):
         self.assertEqual("unauthenticated", response.json()["code"])
         self.assertEqual("private, no-store", response.headers["Cache-Control"])
 
-    def test_public_config_only_advertises_available_social_providers(self):
-        for configured, expected in [("", []), ("github, unknown, google, github", ["google", "github"])]:
-            with self.subTest(configured=configured), patch.dict("os.environ", {"KEYCLOAK_SOCIAL_PROVIDERS": configured}):
-                response = self.client.get("/api/auth/config")
-                self.assertEqual(200, response.status_code)
-                self.assertEqual(expected, response.json()["providers"])
+    def test_public_config_has_only_email_sign_in_settings(self):
+        response = self.client.get("/api/auth/config")
+        self.assertEqual(200, response.status_code)
+        self.assertEqual({"authMode", "clientId", "realm", "url"}, set(response.json()))
 
     def test_demo_identity_has_no_roles(self):
         self.assertNotIn("roles", demo_user())
