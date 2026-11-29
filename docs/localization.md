@@ -32,7 +32,7 @@ Relative ages update as the views render and refetch. Assessment expiry also has
 
 ## Theme and layout
 
-The app uses Geist, semantic CSS tokens and one green accent. Light and dark surfaces are defined in `frontend/src/index.css`. The theme provider supports the system preference, a stored browser choice and a manual toggle. Press **D** outside editable controls to switch theme.
+The app uses Geist and semantic CSS tokens. Green identifies general navigation. Dark mode uses brighter neutral charcoal surfaces rather than green-tinted backgrounds. Light and dark surfaces are defined in `frontend/src/index.css`. The theme provider supports the system preference, a stored browser choice and a manual toggle. Press **D** outside editable controls to switch theme.
 
 Keep focus indicators, error states and readable contrast in both themes. Keep explanatory text behind labelled disclosures when it is not needed for the first read. The map sidebar owns its vertical scrolling; station lists expand naturally. Daily tables may scroll horizontally on small screens but do not trap vertical page scrolling.
 

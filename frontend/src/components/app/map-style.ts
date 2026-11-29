@@ -6,13 +6,19 @@ export const GERMANY_BOUNDS: LngLatBoundsLike = [
   [15.1, 55.1],
 ]
 
-// A quiet geographic context: waterways and towns, without roads, POIs or land-use clutter.
+export function mapSurfaceColors(dark: boolean) {
+  return {
+    land: dark ? "#292e35" : "#f3f5f4",
+    water: dark ? "#354f60" : "#c4dce1",
+    river: dark ? "#7aafc5" : "#a5cbd3",
+    boundary: dark ? "#727c89" : "#cbd5d1",
+    label: dark ? "#c5cbd3" : "#65766e",
+  }
+}
+
+// Quiet geographic context: waterways and towns, without roads or POIs.
 export function stationBasemap(locale: string, dark: boolean) {
-  const land = dark ? "#182625" : "#f3f5f4"
-  const water = dark ? "#244c60" : "#c4dce1"
-  const river = dark ? "#5493aa" : "#a5cbd3"
-  const boundary = dark ? "#48615c" : "#cbd5d1"
-  const label = dark ? "#b1c7c0" : "#65766e"
+  const { land, water, river, boundary, label } = mapSurfaceColors(dark)
   const keep = new Set([
     "background",
     "earth",

@@ -11,7 +11,7 @@ import * as maplibregl from "maplibre-gl"
 import workerUrl from "maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url"
 import type { GeoJSONSource } from "maplibre-gl"
 import { Protocol } from "pmtiles"
-import { GERMANY_BOUNDS, stationBasemap } from "./map-style"
+import { GERMANY_BOUNDS, mapSurfaceColors, stationBasemap } from "./map-style"
 import { airClassKeys } from "./discovery-topics"
 import "maplibre-gl/dist/maplibre-gl.css"
 import { stationColor, type MapView, type MapTopic } from "./map-data"
@@ -401,6 +401,7 @@ export function useDiscoveryMap({
     const instance = map.current
     if (!ready || !instance?.getLayer("station-labels")) return
     const dark = resolvedTheme === "dark"
+    const surface = mapSurfaceColors(dark)
     // Restyle the existing map so the camera, pins and selected station survive.
     for (const layer of stationBasemap(locale, dark)) {
       if (!("paint" in layer)) continue
@@ -414,32 +415,24 @@ export function useDiscoveryMap({
     instance.setPaintProperty(
       "place-labels",
       "text-color",
-      dark ? "#b1c7c0" : "#475e55"
+      dark ? surface.label : "#475e55"
     )
-    instance.setPaintProperty(
-      "place-labels",
-      "text-halo-color",
-      dark ? "#182625" : "#f3f5f4"
-    )
-    instance.setPaintProperty(
-      "place-points",
-      "circle-color",
-      dark ? "#b1c7c0" : "#65766e"
-    )
+    instance.setPaintProperty("place-labels", "text-halo-color", surface.land)
+    instance.setPaintProperty("place-points", "circle-color", surface.label)
     instance.setPaintProperty(
       "location-point",
       "circle-color",
-      dark ? "#b1c7c0" : "#183a34"
+      dark ? surface.label : "#183a34"
     )
     instance.setPaintProperty(
       "station-labels",
       "text-color",
-      dark ? "#e3f1eb" : "#183a34"
+      dark ? "#eceef1" : "#183a34"
     )
     instance.setPaintProperty(
       "station-labels",
       "text-halo-color",
-      dark ? "#182625" : "#ffffff"
+      dark ? surface.land : "#ffffff"
     )
     instance.setPaintProperty(
       "area-line",
