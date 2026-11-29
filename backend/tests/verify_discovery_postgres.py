@@ -1,4 +1,4 @@
-"""Opt-in verification on a checkpoint-5 snapshot clone, never the app database.
+"""Opt-in verification on a geographic snapshot clone, never the app database.
 
 CHECKPOINT_RESTORE_DATABASE_URL must end in _restore. Test changes roll back.
 """
@@ -45,7 +45,7 @@ def verify(engine):
     migrate_geography(engine)
     migrate_geography(engine)
     assert counts() == before
-    assert import_places(engine, ".local-data/checkpoint-5")["status"] == "unchanged"
+    assert import_places(engine, ".local-data/geography")["status"] == "unchanged"
     with tempfile.TemporaryDirectory() as directory:
         Path(directory, "GN250.csv").write_text("OBA;STAAT;VIRTUELL\n")
         Path(directory, "bkg-gem.json").write_text(

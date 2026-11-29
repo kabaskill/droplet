@@ -12,7 +12,7 @@ The frontend calls the same-origin `/api` path. Sign-in settings come from `/api
 - `KEYCLOAK_URL`: Keycloak address reachable by the backend.
 - `KEYCLOAK_PUBLIC_URL`: Keycloak address reachable by the browser and expected token issuer. Include `/auth` when deployed with that relative path.
 - `KEYCLOAK_REALM` and `KEYCLOAK_CLIENT_ID`: existing realm and frontend client.
-- `GERMANY_PMTILES_PATH`: readable Germany tile archive. The local default is `.local-data/checkpoint-5/germany.pmtiles`; the Jarvis Quadlet sets the mounted path.
+- `GERMANY_PMTILES_PATH`: readable Germany tile archive. The local default is `.local-data/maps/germany.pmtiles`; the Jarvis Quadlet sets the mounted path.
 
 `POSTGRES_PASSWORD` and `KEYCLOAK_ADMIN_PASSWORD` in the local template configure Compose containers. They are separate from the application's connection and sign-in settings. Changing bootstrap passwords does not reset existing accounts or volumes.
 

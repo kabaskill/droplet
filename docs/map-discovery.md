@@ -39,15 +39,15 @@ This is a nearby-station selection rule, not interpolation or a measured city av
 
 MapLibre reads a local Protomaps PMTiles extract through `/api/discovery/basemap.pmtiles`. The browser requests only needed file ranges. The map keeps waterways, boundaries and place labels visible; markers represent stations and clusters count stations. Source inspection highlights the station behind a reading.
 
-The default archive path is `.local-data/checkpoint-5/germany.pmtiles`, overridden by `GERMANY_PMTILES_PATH`. Fonts and sprites use Protomaps assets, so the map is not fully offline. Missing tiles do not remove search or stored readings.
+The default archive path is `.local-data/maps/germany.pmtiles`, overridden by `GERMANY_PMTILES_PATH`. Fonts and sprites use Protomaps assets, so the map is not fully offline. Missing tiles do not remove search or stored readings.
 
 ## Prepare geographic assets
 
 After [local setup](local-development.md) and migrations:
 
 ```sh
-.venv/bin/python -m backend.services.discovery_download .local-data/checkpoint-5
-.venv/bin/python -m backend.services.place_import .local-data/checkpoint-5
+.venv/bin/python -m backend.services.discovery_download .local-data/geography
+.venv/bin/python -m backend.services.place_import .local-data/geography
 ```
 
 The import validates inputs, records hashes and promotes the geographic release transactionally. Review unexpected source/count changes before accepting a new release.
@@ -55,10 +55,11 @@ The import validates inputs, records hashes and promotes the geographic release 
 Install `pmtiles` separately. Choose an available dated Protomaps build and replace `YYYYMMDD` below; old builds may no longer be hosted.
 
 ```sh
+mkdir -p .local-data/maps
 build_date=YYYYMMDD
-pmtiles extract "https://build.protomaps.com/$build_date.pmtiles" .local-data/checkpoint-5/germany.pmtiles --bbox=5.8,47.2,15.1,55.1 --maxzoom=12 --dry-run
-pmtiles extract "https://build.protomaps.com/$build_date.pmtiles" .local-data/checkpoint-5/germany.pmtiles --bbox=5.8,47.2,15.1,55.1 --maxzoom=12 --download-threads=2
-pmtiles verify .local-data/checkpoint-5/germany.pmtiles
+pmtiles extract "https://build.protomaps.com/$build_date.pmtiles" .local-data/maps/germany.pmtiles --bbox=5.8,47.2,15.1,55.1 --maxzoom=12 --dry-run
+pmtiles extract "https://build.protomaps.com/$build_date.pmtiles" .local-data/maps/germany.pmtiles --bbox=5.8,47.2,15.1,55.1 --maxzoom=12 --download-threads=2
+pmtiles verify .local-data/maps/germany.pmtiles
 ```
 
 The bounding box includes border context and is not polygon-clipped to Germany. Higher zooms overzoom the extract. Tile size varies by build; review the dry run and available disk space first.

@@ -105,7 +105,7 @@ def air_history(station_id: str):
 @discovery_router.get("/basemap.pmtiles")
 def basemap():
     path = Path(
-        os.getenv("GERMANY_PMTILES_PATH", ".local-data/checkpoint-5/germany.pmtiles")
+        os.getenv("GERMANY_PMTILES_PATH", ".local-data/maps/germany.pmtiles")
     ).resolve()
     if not path.is_file():
         fail(503, "basemap_unavailable")

@@ -67,8 +67,8 @@ set -a
 . ./.env.local
 set +a
 .venv/bin/alembic upgrade head
-.venv/bin/python -m backend.services.discovery_download .local-data/checkpoint-5
-.venv/bin/python -m backend.services.place_import .local-data/checkpoint-5
+.venv/bin/python -m backend.services.discovery_download .local-data/geography
+.venv/bin/python -m backend.services.place_import .local-data/geography
 .venv/bin/python -m backend.cli sync --source all
 .venv/bin/python -m backend.cli status
 ```
@@ -94,3 +94,9 @@ Default schedules use Europe/Berlin: PEGELONLINE hourly at :15, UBA hourly at :3
 - Cache unavailable: city reads bypass Redis, but queued jobs still need the broker.
 
 Keep PostgreSQL backups and Keycloak backups outside the service volumes. Restore into a separate database and verify it before replacing live data. Never reset volumes as a normal startup step. See [testing](testing.md) and the [migration runbook](../deploy/jarvis/README.md).
+
+## Local files
+
+`.local-data/maps/` holds the PMTiles archive. `.local-data/geography/` holds the two BKG import inputs (`GN250.csv` and `bkg-gem.json`). `.local-data/dev/` holds process state and logs. PostgreSQL and Keycloak data remain in their named container volumes.
+
+`.local-backups/database/` holds earlier database snapshots named for the evidence, weather and geography migrations. Environment backups are separate. These ignored backups are recovery material; they are not needed to start the app.
