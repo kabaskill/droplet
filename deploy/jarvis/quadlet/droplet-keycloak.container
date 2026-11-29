@@ -4,7 +4,7 @@ Requires=projects-network.service
 After=projects-network.service
 
 [Container]
-Image=localhost/droplet-keycloak:v2
+Image=localhost/droplet-keycloak:0.2.0
 ContainerName=droplet-keycloak
 Pull=never
 Network=projects.network

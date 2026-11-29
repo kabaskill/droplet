@@ -4,7 +4,7 @@ Requires=projects-network.service droplet-backend.service
 After=projects-network.service droplet-backend.service
 
 [Container]
-Image=localhost/droplet-frontend:latest
+Image=localhost/droplet-frontend:0.2.0
 ContainerName=droplet-frontend
 Pull=never
 Network=projects.network

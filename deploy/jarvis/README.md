@@ -1,5 +1,9 @@
 # Jarvis migration runbook
 
+For the deployed 0.2.0 layout, initial backfills and checks, see [Jarvis operations](operations.md).
+
+See [operations](operations.md) for the deployed 0.2.0 services and initial backfills.
+
 This is an operator procedure for a separately authorized deployment. Rehearse with a copy of the data in local Podman and record the image tags, backup checksums and row counts before scheduling cutover.
 
 ## Environment files
@@ -29,4 +33,16 @@ Start from [backend.env.example](backend.env.example), [postgres.env.example](po
 
 ## Keycloak email sign-in theme
 
-Build or load the image tagged `localhost/droplet-keycloak:v2` before starting the Keycloak Quadlet. Select the Droplet login theme on the existing realm and keep external identity providers disabled. See [Droplet sign-in](../../docs/sign-in.md).
+Build or load the image tagged `localhost/droplet-keycloak:0.2.0` before starting the Keycloak Quadlet. Select the Droplet login theme on the existing realm and keep external identity providers disabled. See [Droplet sign-in](../../docs/sign-in.md).
+
+## Build the pinned images
+
+Run from the project root on Jarvis:
+
+```sh
+podman build -f deploy/jarvis/backend.Dockerfile -t localhost/droplet-backend:0.2.0 .
+podman build -f deploy/jarvis/frontend.Dockerfile -t localhost/droplet-frontend:0.2.0 .
+podman build -f infrastructure/keycloak.Dockerfile -t localhost/droplet-keycloak:0.2.0 .
+```
+
+Quadlets use these exact tags. Update tags together for a later release.

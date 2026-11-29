@@ -4,7 +4,7 @@ Requires=projects-network.service droplet-redis.service droplet-worker.service
 After=projects-network.service droplet-redis.service droplet-worker.service
 
 [Container]
-Image=localhost/droplet-backend:latest
+Image=localhost/droplet-backend:0.2.0
 ContainerName=droplet-scheduler
 Pull=never
 Network=projects.network
