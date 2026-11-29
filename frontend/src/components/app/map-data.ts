@@ -24,3 +24,18 @@ export function matchesTopic(station: NearbyStation, topic: MapTopic) {
 export function boundsKey(bounds: MapBounds) {
   return bounds.map((value) => value.toFixed(4)).join(",")
 }
+
+export type MapStations = {
+  stations: NearbyStation[]
+  truncated: boolean
+  limit: number
+}
+
+export function inBounds(station: NearbyStation, bounds: MapBounds) {
+  return (
+    station.longitude >= bounds[0] &&
+    station.longitude <= bounds[2] &&
+    station.latitude >= bounds[1] &&
+    station.latitude <= bounds[3]
+  )
+}

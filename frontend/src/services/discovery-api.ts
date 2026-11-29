@@ -98,3 +98,14 @@ export function cityOverviewQuery(place: string) {
       ),
   }
 }
+
+export function stationQuery(station: string) {
+  return {
+    queryKey: ["discovery-station", station],
+    queryFn: ({ signal }: { signal: AbortSignal }) =>
+      discoveryRequest<{ station: NearbyStation }>(
+        `/stations/${encodeURIComponent(station)}`,
+        signal
+      ),
+  }
+}

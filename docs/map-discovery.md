@@ -6,6 +6,10 @@ Topic controls filter station markers and select the corresponding sidebar readi
 
 Droplet searches a local German place index. It does not send typed place names to an external geocoder.
 
+Stations load for the initial map area without a selected city. Panning keeps the existing results until Search this area is pressed. A response contains at most 1,000 stations and reports truncation; zoom in and search again for dense areas. Clusters count loaded stations, not all stations in Germany.
+
+Hover a marker for a preview. Click, tap or use Stations in view to pin it. View station opens details; View trends keeps that exact station, including when no city is selected. On narrow screens the preview appears below the map. Provider colours do not indicate environmental conditions; previews keep reading times and mark old readings.
+
 ## Geographic data
 
 BKG GN250 supplies place names, aliases and points. VG250 supplies generalized municipality boundaries. GN250 source coordinates are transformed from EPSG:25832 to EPSG:4326. AGS codes retain leading zeroes. Place IDs are `bkg:<NNID>`; map tile IDs are not observation identities.

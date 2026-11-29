@@ -1,4 +1,17 @@
 export const en = {
+  mapSearchArea: "Search this area",
+  mapStationsInView: "Stations in view",
+  mapStationsLoading: "Loading stations…",
+  mapStationsError: "Stations could not be loaded.",
+  mapStationError: "This station could not be loaded.",
+  mapStationCount: "{count} stations in view",
+  mapStationsLimited: "Showing up to {count} stations. Zoom in for more.",
+  mapViewStation: "View station",
+  mapClosePreview: "Close station preview",
+  mapRain: "Rain",
+  mapTemperature: "Temperature",
+  mapAir: "Air",
+
   mapAll: "All",
   mapPlacesInView: "Places in view",
   mapBackToPlace: "Back to {place}",
@@ -443,6 +456,20 @@ export const en = {
 
 export type MessageKey = keyof typeof en
 export const de: Record<MessageKey, string> = {
+  mapSearchArea: "Dieses Gebiet durchsuchen",
+  mapStationsInView: "Stationen im Ausschnitt",
+  mapStationsLoading: "Stationen werden geladen…",
+  mapStationsError: "Stationen konnten nicht geladen werden.",
+  mapStationError: "Diese Station konnte nicht geladen werden.",
+  mapStationCount: "{count} Stationen im Ausschnitt",
+  mapStationsLimited:
+    "Bis zu {count} Stationen sichtbar. Für weitere hineinzoomen.",
+  mapViewStation: "Station ansehen",
+  mapClosePreview: "Stationsvorschau schließen",
+  mapRain: "Regen",
+  mapTemperature: "Temperatur",
+  mapAir: "Luft",
+
   mapAll: "Alle",
   mapPlacesInView: "Orte im Kartenausschnitt",
   mapBackToPlace: "Zurück zu {place}",

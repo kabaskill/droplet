@@ -5,6 +5,7 @@ import { useI18n } from "@/i18n/use-i18n"
 import {
   cityOverviewQuery,
   placeContext,
+  stationQuery,
   type Topic,
 } from "@/services/discovery-api"
 import type { RenderPlaceActions } from "./PlaceActions"
@@ -34,6 +35,12 @@ export function TrendsPage({
     enabled: !!placeId,
     refetchInterval: 60_000,
   })
+  const requestedStation = useQuery({
+    ...stationQuery(search.station ?? ""),
+    enabled: !!search.station,
+    refetchInterval: 60_000,
+  })
+  const requested = requestedStation.data?.station
   const overview = city.data
   const group = overview?.topics[topic]
   const candidates =
@@ -41,15 +48,20 @@ export function TrendsPage({
       (station) =>
         group?.stationIds.includes(station.id) && station.readings[topic]
     ) ?? []
-  const station =
-    candidates.find((item) => item.id === search.station) ??
-    candidates.find((item) => item.id === group?.primaryId) ??
-    candidates[0]
+  if (
+    requested?.products.includes(topic) &&
+    !candidates.some((item) => item.id === requested.id)
+  )
+    candidates.push(requested)
+  // A direct station link must never silently substitute a city's primary.
+  const station = search.station
+    ? candidates.find((item) => item.id === search.station)
+    : (candidates.find((item) => item.id === group?.primaryId) ?? candidates[0])
   const reading = station?.readings[topic]
   useEffect(() => {
     heading.current?.focus({ preventScroll: true })
   }, [placeId, topic])
-  if (!placeId)
+  if (!placeId && !search.station)
     return (
       <main className="min-h-0 flex-1 overflow-auto p-6 sm:p-10">
         <h1 className="text-3xl font-semibold">{t("trends")}</h1>
@@ -68,7 +80,7 @@ export function TrendsPage({
         <header>
           <Link
             to="/"
-            search={{ place: placeId, topic }}
+            search={{ place: placeId ?? "", topic, station: search.station }}
             className="inline-flex min-h-9 items-center text-sm text-primary underline"
           >
             {t("trendsBackToMap")}
@@ -80,7 +92,7 @@ export function TrendsPage({
               tabIndex={-1}
               className="mt-4 text-3xl font-semibold tracking-tight focus-visible:outline-2 focus-visible:outline-ring sm:text-4xl"
             >
-              {overview?.place.name ?? t("loadingPlaces")}
+              {overview?.place.name ?? requested?.name ?? t("loadingPlaces")}
             </h1>
             {overview && renderActions(overview.place, "overview")}
           </div>
@@ -90,7 +102,18 @@ export function TrendsPage({
             </p>
           )}
         </header>
-        {city.isError && (
+        {requestedStation.isError && search.station && (
+          <p role="status">
+            {t("mapStationError")}{" "}
+            <button
+              className="min-h-9 underline"
+              onClick={() => void requestedStation.refetch()}
+            >
+              {t("retry")}
+            </button>
+          </p>
+        )}
+        {placeId && city.isError && (
           <p role="alert">
             {t("citySearchError")}{" "}
             <button
@@ -105,20 +128,31 @@ export function TrendsPage({
           aria-label={t("trendsTopics")}
           className="flex flex-wrap gap-x-5 gap-y-1 border-b"
         >
-          {(Object.keys(topicKeys) as Topic[]).map((item) => (
-            <Link
-              key={item}
-              to="/trends"
-              search={{ place: placeId, topic: item }}
-              aria-current={topic === item ? "page" : undefined}
-              className={`inline-flex min-h-11 items-center border-b-2 px-0.5 py-2 text-sm ${topic === item ? "border-primary font-semibold text-foreground" : "border-transparent text-muted-foreground hover:text-foreground"}`}
-            >
-              {t(topicKeys[item])}
-            </Link>
-          ))}
+          {(Object.keys(topicKeys) as Topic[])
+            .filter((item) => !!placeId || requested?.products.includes(item))
+            .map((item) => (
+              <Link
+                key={item}
+                to="/trends"
+                search={{
+                  place: placeId ?? "",
+                  topic: item,
+                  station: requested?.products.includes(item)
+                    ? search.station
+                    : undefined,
+                }}
+                aria-current={topic === item ? "page" : undefined}
+                className={`inline-flex min-h-11 items-center border-b-2 px-0.5 py-2 text-sm ${topic === item ? "border-primary font-semibold text-foreground" : "border-transparent text-muted-foreground hover:text-foreground"}`}
+              >
+                {t(topicKeys[item])}
+              </Link>
+            ))}
         </nav>
-        {city.isPending && <p>{t("loadingPlaces")}</p>}
-        {overview && (
+        {((placeId && city.isPending) ||
+          (search.station && requestedStation.isPending)) && (
+          <p>{t("loadingPlaces")}</p>
+        )}
+        {(overview || requested) && (
           <>
             <div className="flex flex-wrap items-end justify-between gap-4">
               <div>
@@ -140,7 +174,7 @@ export function TrendsPage({
                       void navigate({
                         to: "/trends",
                         search: {
-                          place: placeId,
+                          place: placeId ?? "",
                           topic,
                           station: station?.id,
                           pollutant: event.target
@@ -166,7 +200,7 @@ export function TrendsPage({
                       void navigate({
                         to: "/trends",
                         search: {
-                          place: placeId,
+                          place: placeId ?? "",
                           topic,
                           station: event.target.value,
                           pollutant: search.pollutant,

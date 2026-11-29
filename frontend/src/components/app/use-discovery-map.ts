@@ -1,5 +1,6 @@
 import { useTheme } from "@/components/theme-provider"
-import { useEffect, useRef, useState } from "react"
+import { useEffect, useMemo, useRef, useState } from "react"
+import { formatters } from "@/i18n/core"
 import { useI18n } from "@/i18n/use-i18n"
 import type {
   Discovery,
@@ -11,8 +12,9 @@ import workerUrl from "maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url"
 import type { GeoJSONSource } from "maplibre-gl"
 import { Protocol } from "pmtiles"
 import { GERMANY_BOUNDS, stationBasemap } from "./map-style"
+import { airClassKeys } from "./discovery-topics"
 import "maplibre-gl/dist/maplibre-gl.css"
-import { stationColor, type MapView } from "./map-data"
+import { stationColor, type MapView, type MapTopic } from "./map-data"
 maplibregl.setWorkerUrl(workerUrl)
 const protocol = new Protocol()
 maplibregl.addProtocol("pmtiles", protocol.tile)
@@ -26,6 +28,9 @@ export function useDiscoveryMap({
   places,
   placeRef,
   viewRef,
+  hoverRef,
+  topic,
+  focusStation,
 }: {
   selected: string | null
   city: { data?: Discovery }
@@ -36,14 +41,19 @@ export function useDiscoveryMap({
   places: Location[]
   placeRef: React.RefObject<(id: string) => void>
   viewRef: React.RefObject<(view: MapView) => void>
+  hoverRef: React.RefObject<(id: string | null) => void>
+  topic: MapTopic
+  focusStation?: NearbyStation
 }) {
   const { locale } = useI18n()
+  const { number, t } = useMemo(() => formatters(locale, "UTC"), [locale])
   const { resolvedTheme } = useTheme()
   const [mapError, setMapError] = useState(false)
   const [ready, setReady] = useState(false)
   const container = useRef<HTMLDivElement>(null)
   const map = useRef<maplibregl.Map | null>(null)
   const lastFlown = useRef<string | null>(null)
+  const lastPlace = useRef<string | null>(null)
   useEffect(() => {
     if (!container.current) return
     let m: maplibregl.Map
@@ -273,7 +283,13 @@ export function useDiscoveryMap({
         minzoom: 7,
         filter: ["!", ["has", "point_count"]],
         layout: {
-          "text-field": ["get", "label"],
+          "text-field": [
+            "step",
+            ["zoom"],
+            ["get", "name"],
+            10,
+            ["get", "label"],
+          ],
           "text-font": ["Noto Sans Regular"],
           "text-size": 12,
           "text-offset": [0, 1.6],
@@ -337,7 +353,16 @@ export function useDiscoveryMap({
           "circle-stroke-width": 3,
         },
       })
-      for (const layer of ["station-points", "reading-points"]) {
+      for (const layer of [
+        "station-points",
+        "station-labels",
+        "reading-points",
+      ]) {
+        m.on("mouseenter", layer, (e) => {
+          const id = e.features?.[0]?.properties?.id
+          if (id) hoverRef.current(id)
+        })
+        m.on("mouseleave", layer, () => hoverRef.current(null))
         m.on("click", layer, (e) => {
           const id = e.features?.[0]?.properties?.id
           if (id) selectRef.current(id)
@@ -371,7 +396,7 @@ export function useDiscoveryMap({
       m.remove()
       map.current = null
     }
-  }, [locale, selectRef, placeRef, viewRef])
+  }, [locale, selectRef, placeRef, viewRef, hoverRef])
   useEffect(() => {
     const instance = map.current
     if (!ready || !instance?.getLayer("station-labels")) return
@@ -436,7 +461,11 @@ export function useDiscoveryMap({
           id: station.id,
           selected: station.id === activeId,
           source: station.id === sourceId,
-          label: station.name,
+          name: station.name,
+          label:
+            topic !== "all" && station.readings[topic]
+              ? `${station.name} · ${topic === "air" ? t(airClassKeys[station.readings[topic]!.value] ?? "unavailable") : `${number(station.readings[topic]!.value)} ${station.readings[topic]!.unit}`}`
+              : station.name,
           color: stationColor(station),
         },
       })),
@@ -475,7 +504,7 @@ export function useDiscoveryMap({
         ? [{ type: "Feature", geometry: city.data.boundary, properties: {} }]
         : [],
     })
-  }, [ready, stations, city.data, activeId, sourceId])
+  }, [ready, stations, city.data, activeId, sourceId, topic, locale, number, t])
   useEffect(() => {
     if (!ready || !map.current) return
     ;(map.current.getSource("places") as GeoJSONSource).setData({
@@ -492,18 +521,21 @@ export function useDiscoveryMap({
         })),
     })
   }, [ready, places, selected])
-  const lat = city.data?.place.latitude
-  const lon = city.data?.place.longitude
+  const lat = focusStation?.latitude ?? city.data?.place.latitude
+  const lon = focusStation?.longitude ?? city.data?.place.longitude
   useEffect(() => {
     if (!map.current?.getSource("stations")) return
-    if (ready && !selected) {
-      if (lastFlown.current)
+    if (ready && !selected && !focusStation) {
+      if (lastPlace.current)
         map.current?.fitBounds(GERMANY_BOUNDS, { padding: 65, duration: 700 })
       lastFlown.current = null
+      lastPlace.current = null
       return
     }
+    lastPlace.current = selected
     const destination = [
       selected,
+      focusStation?.id,
       lat,
       lon,
       sourceId,
@@ -522,7 +554,11 @@ export function useDiscoveryMap({
           bounds.extend([station.longitude, station.latitude])
       }
       const area = city.data?.boundary
-      if (area && (area.type === "Polygon" || area.type === "MultiPolygon")) {
+      if (
+        !focusStation &&
+        area &&
+        (area.type === "Polygon" || area.type === "MultiPolygon")
+      ) {
         const polygons =
           area.type === "Polygon" ? [area.coordinates] : area.coordinates
         for (const polygon of polygons)
@@ -554,6 +590,7 @@ export function useDiscoveryMap({
     sourceId,
     activeId,
     city.data?.boundary,
+    focusStation,
   ])
   useEffect(() => {
     if (!container.current) return
@@ -562,9 +599,10 @@ export function useDiscoveryMap({
     return () => observer.disconnect()
   }, [])
   const recenter = () => {
-    if (lat === undefined || lon === undefined || !map.current) return
+    const place = city.data?.place
+    if (!place || !map.current) return
     map.current.easeTo({
-      center: [lon, lat],
+      center: [place.longitude, place.latitude],
       zoom: 10,
       duration: 700,
       essential: false,

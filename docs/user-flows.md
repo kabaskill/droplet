@@ -13,6 +13,8 @@ flowchart LR
     City --> Marker[Select a map station]
 ```
 
+Places can also be selected directly from map labels or Places in view. Stations load without a search; pan and choose Search this area to browse elsewhere. Topic filters narrow the markers. Hover for a preview, or tap/select a station to pin it; View station opens details and View trends opens its history.
+
 Search covers cities, towns, villages and other names in the imported German place index. Results include administrative context to distinguish duplicate names. The map and topic overview show nearby station readings, not a city-wide average.
 
 A topic detail shows the reading, a short assessment, station and age. Supporting explanations and other stations expand on request. History is on Trends. Expanding other stations adds content to the sidebar without a nested scroll list.
@@ -31,7 +33,7 @@ flowchart LR
     Chart --> Evidence[Inspect coverage and source details]
 ```
 
-Trends keeps the selected place. Station and pollutant choices are included in the URL. The period control changes the requested history. Rainfall offers rolling 24-hour values or hourly observations with complete daily totals.
+Trends keeps the selected place when present. A station link also works without a selected place and keeps the exact station. Station and pollutant choices are included in the URL. The period control changes the requested history. Rainfall offers rolling 24-hour values or hourly observations with complete daily totals.
 
 Daily and weekly comparisons are independent. A reading can be down since yesterday and up since last week. Seasonal and record context appears only when there is enough compatible history. Missing days remain gaps.
 

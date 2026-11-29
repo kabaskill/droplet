@@ -1,24 +1,29 @@
-import { GERMANY_BOUNDS } from "./map-style"
-import { useDiscoveryMap } from "./use-discovery-map"
-import { CityDetails } from "./CityDetails"
 import { useEffect, useMemo, useRef, useState } from "react"
-import { useQuery } from "@tanstack/react-query"
+import { useQuery, keepPreviousData } from "@tanstack/react-query"
+import { useNavigate, useSearch } from "@tanstack/react-router"
 import { useI18n } from "@/i18n/use-i18n"
 import {
   cityOverviewQuery,
   discoveryRequest,
+  stationQuery,
   type Topic,
 } from "@/services/discovery-api"
-
-import { useNavigate, useSearch } from "@tanstack/react-router"
+import { Button } from "@/components/ui/button"
+import { GERMANY_BOUNDS } from "./map-style"
+import { useDiscoveryMap } from "./use-discovery-map"
+import { CityDetails } from "./CityDetails"
 import { MapControls } from "./MapControls"
+import { MapStationPreview } from "./MapStationPreview"
+import { MapStationDetails } from "./MapStationDetails"
 import {
   boundsKey,
   matchesTopic,
+  inBounds,
+  type MapBounds,
   type MapPlaces,
   type MapView,
+  type MapStations,
 } from "./map-data"
-
 import type { RenderPlaceActions } from "./PlaceActions"
 
 export function DiscoveryMap({
@@ -30,56 +35,87 @@ export function DiscoveryMap({
   renderActions: RenderPlaceActions
   close: () => void
 }) {
-  const { t } = useI18n()
+  const { t, number } = useI18n()
   const navigate = useNavigate()
-  const filterTopic = useSearch({
-    strict: false,
-    select: (search) => search.topic ?? ("all" as const),
+  const search = useSearch({ strict: false })
+  const filterTopic = search.topic ?? "all"
+  const cityId = selected?.startsWith("bkg:") ? selected : null
+  const city = useQuery({
+    ...cityOverviewQuery(cityId ?? ""),
+    enabled: !!cityId,
+    refetchInterval: 60_000,
+  })
+  const detail = useQuery({
+    ...stationQuery(search.station ?? ""),
+    enabled: !!search.station,
+    refetchInterval: 60_000,
   })
   const [view, setView] = useState<MapView | null>(null)
+  const [area, setArea] = useState<MapBounds | null>(null)
+  const autoSearch = useRef(true)
   const viewRef = useRef<(view: MapView) => void>(() => {})
   const placeRef = useRef<(id: string) => void>(() => {})
+  const selectRef = useRef<(id: string) => void>(() => {})
+  const hoverRef = useRef<(id: string | null) => void>(() => {})
+  const leaveTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
+  const [preview, setPreview] = useState<{
+    id: string
+    pinned: boolean
+  } | null>(null)
+  const [manual, setManual] = useState<{ place: string; id: string } | null>(
+    null
+  )
+  const [inspection, setInspection] = useState<{
+    place: string
+    topic: Topic
+    nearbyId?: string
+  } | null>(null)
+  const context = `${cityId}:${filterTopic}`
+  const [previousContext, setPreviousContext] = useState(context)
+  if (previousContext !== context) {
+    setPreviousContext(context)
+    setPreview(null)
+    setManual(null)
+    setInspection(null)
+  }
   useEffect(() => {
-    viewRef.current = setView
+    autoSearch.current = true
+  }, [city.data?.place.id])
+  useEffect(() => {
+    viewRef.current = (next) => {
+      setView(next)
+      if (autoSearch.current) {
+        setArea(next.bounds)
+        autoSearch.current = false
+      }
+    }
+    return () => {
+      if (leaveTimer.current) clearTimeout(leaveTimer.current)
+    }
   }, [])
   const bbox = view ? boundsKey(view.bounds) : ""
+  const areaBbox = area ? boundsKey(area) : ""
   const places = useQuery({
     queryKey: ["map-places", bbox, (view?.zoom ?? 5) >= 9],
     enabled: !!bbox,
     staleTime: 60_000,
+    placeholderData: keepPreviousData,
     queryFn: ({ signal }) =>
       discoveryRequest<MapPlaces>(
         `/map/places?bbox=${bbox}&zoom=${view?.zoom ?? 5}`,
         signal
       ),
   })
-  const selectPlace = (id: string) => {
-    if (id)
-      void navigate({
-        to: "/",
-        search: {
-          place: id,
-          topic: filterTopic === "all" ? undefined : filterTopic,
-        },
-      })
-  }
-  useEffect(() => {
-    placeRef.current = selectPlace
-  })
-  const [manual, setManual] = useState<{ place: string; id: string } | null>(
-    null
-  )
-  const cityId = selected?.startsWith("bkg:") ? selected : null
-  const [inspection, setInspection] = useState<{
-    place: string
-    topic: Topic
-    nearbyId?: string
-  } | null>(null)
-  if (inspection && inspection.place !== cityId) setInspection(null)
-  const city = useQuery({
-    ...cityOverviewQuery(cityId ?? ""),
-    enabled: !!cityId,
+  const browsing = useQuery({
+    queryKey: ["map-stations", areaBbox, filterTopic],
+    enabled: !!areaBbox,
+    staleTime: 30_000,
     refetchInterval: 60_000,
+    queryFn: ({ signal }) =>
+      discoveryRequest<MapStations>(
+        `/map/stations?bbox=${areaBbox}&topic=${filterTopic}`,
+        signal
+      ),
   })
   const topic = inspection?.place === cityId ? inspection.topic : undefined
   const group = topic && city.data?.topics[topic]
@@ -87,37 +123,47 @@ export function DiscoveryMap({
     (station) => station.id === group?.primaryId
   )
   const sourceTopic = topic && source?.readings[topic] ? topic : undefined
-  const activeId = sourceTopic
-    ? inspection?.nearbyId
-    : manual?.place === cityId
-      ? manual.id
-      : undefined
-  const stations = useMemo(() => {
+  const candidates = useMemo(() => {
     if (!city.data) return []
     if (sourceTopic && group && source) {
-      const riverTopic = sourceTopic === "water" || sourceTopic === "discharge"
-      const candidates = new Set(group.stationIds)
+      const river = sourceTopic === "water" || sourceTopic === "discharge"
       return city.data.stations.filter(
         (station) =>
           station.id === source.id ||
-          (candidates.has(station.id) &&
+          (group.stationIds.includes(station.id) &&
             station.readings[sourceTopic] &&
-            (!riverTopic || (source.river && station.river === source.river)))
+            (!river || (source.river && station.river === source.river)))
       )
     }
-    const mapIds = new Set(
-      Object.values(city.data.topics).flatMap(({ primaryId, stationIds }) =>
-        primaryId
-          ? [primaryId, ...stationIds.slice(0, 5)]
-          : stationIds.slice(0, 3)
-      )
+    return city.data.stations
+  }, [city.data, sourceTopic, group, source])
+  const stations = useMemo(() => {
+    if (sourceTopic) return candidates
+    const combined = new Map(
+      (browsing.data?.stations ?? []).map((station) => [station.id, station])
     )
-    if (activeId) mapIds.add(activeId)
-    return city.data.stations.filter(
-      (station) => mapIds.has(station.id) && matchesTopic(station, filterTopic)
+    for (const station of candidates) combined.set(station.id, station)
+    if (detail.data?.station)
+      combined.set(detail.data.station.id, detail.data.station)
+    return [...combined.values()].filter((station) =>
+      matchesTopic(station, filterTopic)
     )
-  }, [city.data, activeId, sourceTopic, group, source, filterTopic])
-  const selectRef = useRef<(id: string) => void>(() => {})
+  }, [browsing.data, candidates, detail.data, filterTopic, sourceTopic])
+  const visible = useMemo(
+    () =>
+      stations
+        .filter((station) => view && inBounds(station, view.bounds))
+        .sort((a, b) => a.name.localeCompare(b.name)),
+    [stations, view]
+  )
+  const previewStation = stations.find((station) => station.id === preview?.id)
+  const activeId = preview?.pinned
+    ? preview.id
+    : sourceTopic
+      ? inspection?.nearbyId
+      : manual?.place === cityId
+        ? manual.id
+        : search.station
   const { container, map, mapError, recenter } = useDiscoveryMap({
     selected: cityId,
     city,
@@ -125,32 +171,94 @@ export function DiscoveryMap({
     activeId,
     sourceId: sourceTopic ? source?.id : undefined,
     selectRef,
+    hoverRef,
     places: places.data?.places ?? [],
     placeRef,
     viewRef,
+    topic: filterTopic,
+    focusStation: search.station ? detail.data?.station : undefined,
   })
+  const keepPreview = () => {
+    if (leaveTimer.current) clearTimeout(leaveTimer.current)
+  }
+  const leavePreview = () => {
+    keepPreview()
+    leaveTimer.current = setTimeout(
+      () => setPreview((old) => (old?.pinned ? old : null)),
+      300
+    )
+  }
+  const pinPreview = (id: string) => {
+    keepPreview()
+    setPreview({ id, pinned: true })
+    const station = stations.find((item) => item.id === id)
+    if (station && map.current && !sourceTopic)
+      map.current.easeTo({
+        center: [station.longitude, station.latitude],
+        zoom: Math.max(9, map.current.getZoom()),
+        duration: 600,
+        essential: false,
+      })
+  }
+  const closePreview = () => {
+    keepPreview()
+    setPreview(null)
+    map.current?.getCanvas().focus({ preventScroll: true })
+  }
+  const selectPlace = (id: string) => {
+    if (!id) return
+    setPreview(null)
+    setManual(null)
+    void navigate({
+      to: "/",
+      search: {
+        place: id,
+        topic: filterTopic === "all" ? undefined : filterTopic,
+      },
+    })
+  }
+  const selectDetail = (id?: string) => {
+    setPreview(null)
+    setInspection(null)
+    void navigate({
+      to: "/",
+      search: { place: cityId ?? "", topic: search.topic, station: id },
+      resetScroll: false,
+    })
+  }
+  const selectSidebarStation = (id: string) => {
+    if (!cityId) return
+    if (sourceTopic)
+      setInspection({ place: cityId, topic: sourceTopic, nearbyId: id })
+    else {
+      setManual({ place: cityId, id })
+      pinPreview(id)
+    }
+  }
   useEffect(() => {
-    selectRef.current = (id) => {
-      if (!cityId) return
-      if (sourceTopic) {
-        setInspection({ place: cityId, topic: sourceTopic, nearbyId: id })
+    placeRef.current = selectPlace
+    selectRef.current = pinPreview
+    hoverRef.current = (id) => {
+      if (!id) {
+        leavePreview()
         return
       }
-      setManual({ place: cityId, id })
-      const station = city.data?.stations.find((item) => item.id === id)
-      const instance = map.current
-      if (station && instance)
-        instance.easeTo({
-          center: [station.longitude, station.latitude],
-          zoom: Math.max(instance.getZoom(), 9),
-          duration: 600,
-        })
+      keepPreview()
+      setPreview((old) => (old?.pinned ? old : { id, pinned: false }))
     }
-  }, [cityId, city.data, map, sourceTopic])
+  })
   return (
-    <div className="relative flex h-full min-h-0 flex-col overflow-hidden md:flex-row">
+    <div
+      className="relative flex h-full min-h-0 flex-col overflow-hidden md:flex-row"
+      onKeyDown={(event) => {
+        if (event.key === "Escape" && preview) {
+          event.stopPropagation()
+          closePreview()
+        }
+      }}
+    >
       <div
-        className={`relative min-h-0 min-w-0 flex-1 ${cityId ? "max-md:h-[42%] max-md:min-h-72 max-md:flex-none" : ""}`}
+        className={`relative min-h-0 min-w-0 flex-1 ${cityId || search.station ? "max-md:h-[52%] max-md:min-h-96 max-md:flex-none" : ""}`}
       >
         <div
           ref={container}
@@ -162,6 +270,7 @@ export function DiscoveryMap({
           filter={(next) => {
             setInspection(null)
             setManual(null)
+            setPreview(null)
             void navigate({
               to: "/",
               search: {
@@ -177,6 +286,9 @@ export function DiscoveryMap({
           selectedName={city.data?.place.name}
           recenter={recenter}
           unavailable={places.isError}
+          previewOpen={!!previewStation}
+          stations={visible}
+          preview={pinPreview}
           germany={() =>
             map.current?.fitBounds(GERMANY_BOUNDS, {
               padding: 65,
@@ -184,39 +296,119 @@ export function DiscoveryMap({
               essential: false,
             })
           }
-        />
+        >
+          <div className="flex flex-col items-start gap-2">
+            {view && areaBbox !== bbox && (
+              <Button
+                className="pointer-events-auto shadow-sm"
+                variant="secondary"
+                onClick={() => {
+                  setInspection(null)
+                  setPreview(null)
+                  setArea(view.bounds)
+                }}
+                disabled={browsing.isFetching}
+              >
+                {t("mapSearchArea")}
+              </Button>
+            )}
+            <p
+              role="status"
+              className="max-w-72 rounded-lg bg-card px-3 py-2 text-xs text-muted-foreground shadow-sm"
+            >
+              {browsing.isError
+                ? t("mapStationsError")
+                : browsing.isFetching
+                  ? t("mapStationsLoading")
+                  : browsing.data?.truncated
+                    ? t("mapStationsLimited", {
+                        count: number(browsing.data.limit),
+                      })
+                    : t("mapStationCount", { count: number(visible.length) })}
+              {browsing.isError && (
+                <button
+                  className="pointer-events-auto ml-2 min-h-8 underline"
+                  onClick={() => void browsing.refetch()}
+                >
+                  {t("retry")}
+                </button>
+              )}
+            </p>
+          </div>
+        </MapControls>
         {mapError && (
           <p
-            className="absolute inset-x-3 bottom-20 bg-amber-100 p-2.5 text-xs text-amber-950 dark:bg-amber-950 dark:text-amber-100"
             role="status"
+            className="absolute inset-x-3 bottom-20 bg-amber-100 p-2.5 text-xs text-amber-950 dark:bg-amber-950 dark:text-amber-100"
           >
             {t("basemapError")}
           </p>
         )}
       </div>
-      <CityDetails
-        key={cityId}
-        selected={cityId}
-        city={city}
-        active={city.data?.stations.find((station) => station.id === activeId)}
-        sourceTopic={sourceTopic}
-        source={source}
-        candidates={stations}
-        inspect={(topic) => {
-          if (cityId) {
+      {previewStation && preview && (
+        <MapStationPreview
+          station={previewStation}
+          pinned={preview.pinned}
+          topic={filterTopic}
+          placeId={cityId}
+          view={() => selectDetail(previewStation.id)}
+          close={closePreview}
+          keep={keepPreview}
+          leave={leavePreview}
+        />
+      )}
+      {search.station ? (
+        detail.data?.station ? (
+          <MapStationDetails
+            station={detail.data.station}
+            placeId={cityId}
+            close={() => selectDetail()}
+          />
+        ) : (
+          <aside className="min-h-0 flex-1 border-l bg-background p-5 md:max-w-96">
+            <p role="status">
+              {t(detail.isError ? "mapStationError" : "loadingPlaces")}
+            </p>
+            <Button variant="link" onClick={() => selectDetail()}>
+              {t("backToReadings")}
+            </Button>
+            {detail.isError && (
+              <Button variant="link" onClick={() => void detail.refetch()}>
+                {t("retry")}
+              </Button>
+            )}
+          </aside>
+        )
+      ) : (
+        <CityDetails
+          key={cityId}
+          selected={cityId}
+          city={city}
+          active={city.data?.stations.find(
+            (station) =>
+              station.id === (manual?.place === cityId ? manual.id : undefined)
+          )}
+          sourceTopic={sourceTopic}
+          source={source}
+          candidates={candidates}
+          inspect={(next) => {
+            if (cityId) {
+              setManual(null)
+              setPreview(null)
+              setInspection({ place: cityId, topic: next })
+            }
+          }}
+          exitInspection={() => setInspection(null)}
+          select={selectSidebarStation}
+          dismiss={() => setManual(null)}
+          close={() => {
             setManual(null)
-            setInspection({ place: cityId, topic })
-          }
-        }}
-        exitInspection={() => setInspection(null)}
-        select={(id) => selectRef.current(id)}
-        dismiss={() => setManual(null)}
-        close={() => {
-          setManual(null)
-          close()
-        }}
-        actions={city.data && renderActions(city.data.place, "overview")}
-      />
+            setPreview(null)
+            close()
+          }}
+          actions={city.data && renderActions(city.data.place, "overview")}
+        />
+      )}
     </div>
   )
 }

@@ -499,7 +499,7 @@ export function SelectedStation({
   placeId,
 }: {
   station: NearbyStation
-  placeId: string
+  placeId: string | null
 }) {
   const { t, time } = useI18n()
   return (
@@ -524,7 +524,7 @@ export function SelectedStation({
             const reading = station.readings[topic]
             return (
               <li key={topic} className="py-3">
-                <h4 className="text-xs font-semibold">{t(topicKeys[topic])}</h4>
+                <h3 className="text-xs font-semibold">{t(topicKeys[topic])}</h3>
 
                 {reading ? (
                   <>
@@ -549,7 +549,7 @@ export function SelectedStation({
                 )}
                 <Link
                   to="/trends"
-                  search={{ place: placeId, topic, station: station.id }}
+                  search={{ place: placeId ?? "", topic, station: station.id }}
                   className="mt-3 inline-flex min-h-9 items-center text-sm font-medium text-primary hover:underline"
                 >
                   {t("trendsView")}
