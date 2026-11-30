@@ -4,12 +4,14 @@ Droplet 0.2.0 was deployed on 29 November 2026. The measurement database and Red
 
 ## Files and services
 
-- Project: `~/services/droplet`.
+- Project: `~/projects/droplet`.
 - Configuration: `~/services/config/droplet/{backend,postgres,keycloak}.env`.
 - Maps and import inputs: `~/services/data/droplet/{maps,geography}`.
 - Build logs: `~/services/data/droplet/operations`.
 - Podman Quadlets: `~/.config/containers/systemd/droplet-*`.
 - Backfill unit: `~/.config/systemd/user/droplet-backfill@.service`.
+
+The source checkout is `~/projects/droplet`; `~/services/` holds configuration, persistent assets and operation logs. There is no second application checkout under `services`.
 
 The backend, frontend and Keycloak images use the `0.2.0` tag. PostgreSQL uses PostGIS 16; Redis supports the cache and Celery broker. Containers share the existing `projects` network. The regular scheduler imports recent readings on the configured source schedules.
 

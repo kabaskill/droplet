@@ -18,7 +18,7 @@ Maps and geographic import files are under `~/services/data/droplet/`. The backe
 
 ## Build images
 
-Run from `~/services/droplet` on Jarvis:
+Run from `~/projects/droplet` on Jarvis:
 
 ```sh
 podman build -f deploy/jarvis/backend.Dockerfile -t localhost/droplet-backend:0.2.0 .
@@ -32,7 +32,12 @@ These are the current release tags. Use new tags for a later release and update 
 
 Normal updates preserve the database, Redis and Keycloak volumes. Review schema changes and take any required recovery copies before applying them.
 
-1. Copy the reviewed project to `~/services/droplet` and build the release images with Podman.
+1. Sync the reviewed release in `~/projects/droplet` and build its images with Podman. For the latest `main`, first confirm the checkout has no local changes, then run:
+
+```sh
+git -C ~/projects/droplet switch main
+git -C ~/projects/droplet pull --ff-only origin main
+```
 2. Stop application writes before applying schema changes:
 
 ```sh
