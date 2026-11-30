@@ -93,7 +93,7 @@ Default schedules use Europe/Berlin: PEGELONLINE hourly at :15, UBA hourly at :3
 - Failed sign-in: check Keycloak health, realm/client configuration and public issuer URL.
 - Cache unavailable: city reads bypass Redis, but queued jobs still need the broker.
 
-Keep PostgreSQL backups and Keycloak backups outside the service volumes. Restore into a separate database and verify it before replacing live data. Never reset volumes as a normal startup step. See [testing](testing.md) and the [migration runbook](../deploy/jarvis/README.md).
+Keep PostgreSQL backups and Keycloak backups outside the service volumes. Restore into a separate database and verify it before replacing live data. Never reset volumes as a normal startup step. See [testing](testing.md) and the [deployment guide](../deploy/jarvis/README.md).
 
 ## Local files
 

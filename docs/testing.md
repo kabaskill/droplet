@@ -49,7 +49,7 @@ DATABASE_URL="$DROPLET_TEST_DATABASE_URL" .venv/bin/alembic upgrade head
 
 These tests exercise real queries, idempotent writes, revisions, complete rainfall totals, cache invalidation, failed/resumed windows and assessment responses. The test fixtures use transactions and rollback; database creation and cleanup remain the operator's responsibility.
 
-## Migration and recovery
+## Schema and recovery checks
 
 ```mermaid
 flowchart LR
@@ -60,8 +60,8 @@ flowchart LR
     Verify --> Decide[Decide whether to release]
 ```
 
-Rehearse both an empty installation and an upgrade from a representative dump. Compare saved/default places, observation history and source metadata. Verify a later sync advances coverage. Preserve a backup of new writes before any rollback.
+For future schema changes, verify both an empty installation and an upgrade from a representative dump. Compare saved/default places, observation history and source metadata. Verify a later sync advances coverage. Preserve a backup of new writes before any rollback.
 
 Older geographic verification scripts use their own `CHECKPOINT_RESTORE_DATABASE_URL` guard and local BKG inputs. Read the script before running it; it is not the same fixture setup as the normalized-store suite.
 
-Deployment is separate from testing. See the [migration runbook](../deploy/jarvis/README.md).
+Deployment is separate from testing. See the [deployment guide](../deploy/jarvis/README.md).

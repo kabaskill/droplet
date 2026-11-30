@@ -1,6 +1,6 @@
 # Architecture
 
-Droplet has a browser application, an API, background import jobs, a database and an identity service. Browsing measurements does not require an account.
+Droplet 0.2.0 runs on Jarvis using Podman, behind Caddy and Cloudflare. It has a browser application, an API, background import jobs, a database and an identity service. Browsing measurements does not require an account.
 
 ```mermaid
 flowchart LR
@@ -43,6 +43,6 @@ flowchart LR
 - `backend/migrations`: schema creation and upgrades.
 - `backend/tasks` and `backend/workers`: scheduled source imports.
 - `scripts/dev.py`: local service lifecycle.
-- `deploy/jarvis`: deployment artifacts and the separate migration runbook.
+- `deploy/jarvis`: production images, service definitions, backfill units and operations guides.
 
-Read [system design](system-design.md) for runtime behavior and [migration status](architecture-assessment.md) for the legacy boundary.
+Read [system design](system-design.md) for runtime behavior and [architecture history and compatibility](architecture-assessment.md) for the legacy boundary.

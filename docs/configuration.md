@@ -27,6 +27,6 @@ Restart application processes after changing settings. An existing frontend buil
 
 ## Jarvis
 
-Use the [backend](../deploy/jarvis/backend.env.example), [PostgreSQL](../deploy/jarvis/postgres.env.example) and [Keycloak](../deploy/jarvis/keycloak.env.example) templates. Copy them to the paths referenced by the Quadlets under `~/services/config/droplet/`, replace placeholders and restrict access. Preserve existing Keycloak identity and storage settings during migration. Follow the [migration runbook](../deploy/jarvis/README.md) before changing services.
+Use the [backend](../deploy/jarvis/backend.env.example), [PostgreSQL](../deploy/jarvis/postgres.env.example) and [Keycloak](../deploy/jarvis/keycloak.env.example) templates. The deployed files live under `~/services/config/droplet/`; use the templates when adding settings, with real values kept private. Preserve existing Keycloak identity and storage settings during updates. Follow the [deployment guide](../deploy/jarvis/README.md) when changing services.
 
 Environment files are ignored by Git and container builds. Commit only examples without credentials. Old local environment files removed during the 0.2 cleanup were archived under ignored `.local-backups/pre-merge-env-20261129/`; they are not used by the app.

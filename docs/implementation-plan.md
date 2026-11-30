@@ -1,22 +1,21 @@
 # Development scope
 
-This page replaces the old checkpoint execution plan. It describes the current local implementation and open work, not an instruction to deploy or a promise of future features.
+Droplet 0.2.0 is deployed on Jarvis. The architecture transition and initial source backfills are complete. This page describes the available app and work that can be evaluated next.
 
 ## Available now
 
-Users can search German places, inspect nearby water/weather/air readings, open station sources and explore history on Trends. Accounts can save places, choose a default and edit permitted profile fields. The interface supports English/German and light/dark themes.
+Users can search German places, inspect nearby water/weather/air readings, open station sources and explore history on Trends. Email sign-in enables saved/default places and permitted profile edits. The interface supports English/German and light/dark themes.
 
-The backend stores observations and revisions, tracks import coverage, schedules source updates and computes evidence-based comparisons. Read [architecture](architecture.md), [user flows](user-flows.md) and [assessment rules](condition-assessments.md) for details.
+The backend stores observations and revisions, tracks coverage, schedules source updates and computes evidence-based comparisons. Read [architecture](architecture.md), [user flows](user-flows.md) and [assessment rules](condition-assessments.md) for details. [Jarvis operations](../deploy/jarvis/operations.md) describes the running services.
 
 ## Work to evaluate separately
 
 - Longer compatible history where supported, with explicit coverage and station metadata.
 - Performance of national imports and repeated historical assessment queries under measured load.
-- Further reduction of migration-only code after restore compatibility is established.
-- EEA reports, drinking-water reports and drought models only after source rights, schemas and place matching are reviewed.
-- Production migration using the deployment runbook and verified backups.
+- Further reduction of compatibility code after checking schema initialization, upgrade and restore dependencies.
+- EEA reports, drinking-water reports and drought models after reviewing source rights, schemas and place matching.
 
-There is no active implementation of forecasts, a combined environmental score, professional entitlements or billing. Earlier plans for those must not be read as existing capabilities.
+Forecasts, a combined environmental score, professional entitlements and billing are not implemented.
 
 ## Change workflow
 
@@ -25,9 +24,9 @@ flowchart LR
     Inspect[Inspect current code and Git changes] --> Change[Make a focused change]
     Change --> Verify[Run relevant checks]
     Verify --> Document[Update affected documentation]
-    Document --> Commit[Make a logical local commit]
+    Document --> Commit[Make a logical commit]
 ```
 
-Current work stays on `droplet-v2`; do not switch to or modify `main` as part of that work. Preserve unrelated changes. Commit subjects use forms such as `add(frontend): create trends route` or `fix(backend): adjust source refresh schedule`.
+`main` contains the released architecture; `droplet-v2` has been merged. Use focused branches for new development and preserve unrelated changes. Commit subjects use forms such as `add(frontend): create trends route` or `fix(backend): adjust source refresh schedule`.
 
-A local commit is not a deployment. Pushing, publishing and production changes need their own task scope. Use [testing](testing.md) for verification and [local development](local-development.md) for service commands.
+Use [testing](testing.md) for verification, [local development](local-development.md) for local services and [deployment](../deploy/jarvis/README.md) for production updates.

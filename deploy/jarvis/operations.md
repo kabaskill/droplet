@@ -49,6 +49,6 @@ curl -fsS https://droplet.oguzkabasakal.com/api/v1/coverage
 curl -fsS -H 'Range: bytes=0-15' -D - https://droplet.oguzkabasakal.com/api/discovery/basemap.pmtiles
 ```
 
-The archive request should return `206`. Check search, a city's readings, Trends and email sign-in in the browser. Backfills populate history gradually; a healthy container does not mean ingestion has finished.
+The archive request should return `206`. Check search, a city's readings, Trends and email sign-in in the browser. The initial backfills are complete. For any later import, inspect its source-run status; container health alone does not prove completion.
 
-A future database reset requires an explicit decision to discard data. Normal image updates keep volumes and run Alembic migrations. See the [migration runbook](README.md) for upgrades that preserve data.
+A future database reset requires an explicit decision to discard data. Normal image updates keep volumes and run Alembic migrations. See the [deployment guide](README.md) for upgrades that preserve data.

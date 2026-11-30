@@ -1,6 +1,21 @@
 # Changelog
 
-## 0.2.0
+## 0.2.0 — 29 November 2026
+
+### Deployment
+
+- Merged `droplet-v2` into `main` and deployed to Jarvis with Podman, using the existing Caddy and Cloudflare routes.
+- Started a fresh PostgreSQL/PostGIS database and Redis store. Old measurements and saved places were not imported; Keycloak accounts were preserved. No database backup was created for this reset.
+- Imported 45,858 German places, installed the Germany map archive and removed the local development containers.
+- Launched email/password sign-in without Google or GitHub options.
+
+### 30 November 2026
+
+- Confirmed successful initial PEGELONLINE, DWD and UBA backfills. Weather and air imports requested one year; PEGELONLINE supplied its available recent window. Provider gaps remain explicit.
+- Fixed the backfill cleanup command so an already-removed container does not trigger a failed service and redundant retries. Stopped the redundant runs and disabled all three initial backfill services; regular source synchronization continues.
+- Updated documentation to describe the completed deployment, current operations and retained schema compatibility code.
+
+### Application changes
 
 - Use FastAPI and a normalized station observation store, with resumable source imports and retained migration compatibility.
 - Add a dedicated Trends route, condition assessments, map station previews and measurement filters.
@@ -8,6 +23,8 @@
 - Consolidate environment configuration, remove retired ingestion jobs and update application documentation.
 
 ## Development history
+
+The entries below record earlier implementations and verification checkpoints. They do not describe the current deployment status.
 
 ### City measurements and local verification · November 2026
 

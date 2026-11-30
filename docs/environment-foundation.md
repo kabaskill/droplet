@@ -66,8 +66,8 @@ The two station tables use the same provider-qualified ID but serve different re
 
 `saved_places` uses the composite key `(user_subject, region_id)`. The API keeps the historical field name `regionId` for city IDs. Updates are serialized per subject in PostgreSQL so setting a default clears that user's previous default. Keycloak stores credentials; the application database stores place choices.
 
-## Migration boundary
+## Schema compatibility
 
 Alembic revisions create the baseline, import the normalized store, add explicit backfill tracking and add station cache generations. Older typed evidence and water/weather tables remain for migration compatibility. New public observation queries and scheduled imports use `backend/platform`, not the old read models.
 
-See [migration status](architecture-assessment.md) before changing or removing legacy tables.
+The architecture transition is deployed. See [architecture history and compatibility](architecture-assessment.md) before changing or removing legacy tables.

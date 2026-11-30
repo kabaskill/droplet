@@ -2,7 +2,7 @@
 
 Droplet shows environmental measurements near places in Germany. It explains recent changes, shows the station behind each reading, and provides history when records are available.
 
-These pages describe the code on `droplet-v2`, reviewed on 29 November 2026. Local implementation does not mean production deployment.
+These pages describe Droplet 0.2.0 on `main`, deployed on Jarvis on 29 November 2026. The initial source backfills completed by 30 November 2026.
 
 ## Start here
 
@@ -24,8 +24,10 @@ These pages describe the code on `droplet-v2`, reviewed on 29 November 2026. Loc
 - [Sign-in](sign-in.md): Keycloak, email sign-in, private data and the login theme.
 - [Localization and appearance](localization.md): language, formatting and theme conventions.
 - [Testing](testing.md): frontend, backend and database checks.
-- [Migration status](architecture-assessment.md): what changed and what remains from the earlier design.
+- [Architecture history and compatibility](architecture-assessment.md): the completed transition and retained upgrade helpers.
 - [Development scope](implementation-plan.md): implemented features and open work.
+- [Jarvis deployment](../deploy/jarvis/README.md): release images and application updates.
+- [Jarvis operations](../deploy/jarvis/operations.md): service monitoring and completed backfills.
 
 Relationships and flows use Mermaid diagrams. Lists describe individual settings and fields.
 
