@@ -8,7 +8,7 @@ StartLimitIntervalSec=0
 Type=exec
 ExecStartPre=-/usr/bin/podman rm --force --ignore droplet-backfill-%i
 ExecStart=/usr/bin/podman run --rm --name droplet-backfill-%i --network projects --env-file %h/services/config/droplet/backend.env --memory 1536m --cpus 1 --read-only --tmpfs /tmp:rw,nodev,nosuid,size=256m localhost/droplet-backend:0.2.0 sh -c "python -m backend.cli sync --source %i; exec python -m backend.cli backfill --source %i --years 1"
-ExecStop=/usr/bin/podman stop --time 30 droplet-backfill-%i
+ExecStop=/usr/bin/podman stop --ignore --time 30 droplet-backfill-%i
 Restart=on-failure
 RestartSec=10min
 TimeoutStopSec=45

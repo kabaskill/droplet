@@ -15,6 +15,8 @@ The backend, frontend and Keycloak images use the `0.2.0` tag. PostgreSQL uses P
 
 ## Initial backfills
 
+All three initial source backfills completed successfully by 30 November 2026. Their services are now disabled. A cleanup error caused redundant reruns after successful container removal; the service now uses `podman stop --ignore` so an already-removed container does not trigger a retry. The regular worker and scheduler remain active.
+
 Each source service first imports recent readings, then requests one year of history. Jobs run independently of SSH, retry failures after ten minutes and resume committed backfill windows. PEGELONLINE only supplies its available recent window, approximately 31 days. Upstream gaps remain missing data.
 
 ```sh
