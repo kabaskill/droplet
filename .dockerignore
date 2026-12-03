@@ -25,3 +25,5 @@ frontend/theme/public/keycloakify-dev-resources
 **/.env.*
 **/*.env
 **/*.env.*
+
+auth/node_modules

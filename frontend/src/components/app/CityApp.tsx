@@ -7,7 +7,6 @@ import { useAuthStore } from "@/features/auth/auth-store"
 import type { LoginIntent } from "@/features/auth/types"
 import { SignInDialog } from "@/features/auth/SignInOptions"
 import { AccountProfile } from "@/features/auth/AccountProfile"
-import { accountSecurityUrl } from "@/features/auth/keycloak"
 import { Button } from "@/components/ui/button"
 import {
   cityOverviewQuery,
@@ -357,11 +356,10 @@ function Account({
       {auth.status === "authenticated" ? (
         <>
           <div className="my-[30px] rounded-xl border border-border bg-card p-[25px] [&_h2]:mb-3 [&_h2]:text-lg">
-            {auth.mode === "keycloak" && auth.user && auth.config ? (
+            {auth.mode === "better-auth" && auth.user && auth.config ? (
               <AccountProfile
                 key={auth.user.subject}
                 subject={auth.user.subject}
-                securityUrl={accountSecurityUrl(auth.config)}
               />
             ) : (
               <>

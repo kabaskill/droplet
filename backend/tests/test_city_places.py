@@ -25,7 +25,7 @@ class CityPlaceTests(WaterDatabaseCase):
             yield self.session
         self.stack = []
         for p in [patch('backend.api.water_routes.session_scope', sessions),
-                  patch.dict(os.environ, {'AUTH_MODE':'keycloak'}),
+                  patch.dict(os.environ, {'AUTH_MODE':'better-auth'}),
                   patch('backend.auth.dependencies.validate_access_token', side_effect=lambda token: {'subject':token})]:
             p.start()
             self.stack.append(p)

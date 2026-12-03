@@ -1,0 +1,71 @@
+import assert from 'node:assert/strict'
+import test from 'node:test'
+
+const base = process.env.AUTH_TEST_URL
+const mailBase = process.env.AUTH_TEST_MAIL_URL
+
+test('account lifecycle, API tokens, CSRF, recovery and private places', { skip: !base || !mailBase }, async () => {
+  const origin = base!
+  const password = 'Test-only password 93847'
+  const nextPassword = 'Changed test password 93847'
+  const email = `trial-${Date.now()}@droplet.test`
+  async function request(path: string, body?: unknown, cookie = '', token = '', headers: Record<string, string> = {}) {
+    return fetch(origin + path, { method: body === undefined ? 'GET' : 'POST', headers: {
+      ...(body === undefined ? {} : { 'Content-Type': 'application/json', Origin: origin }),
+      ...(cookie ? { Cookie: cookie } : {}), ...(token ? { Authorization: `Bearer ${token}` } : {}), ...headers,
+    }, body: body === undefined ? undefined : JSON.stringify(body), redirect: 'manual' })
+  }
+  const signup = await request('/auth/sign-up/email', { name: 'Trial User', email, password })
+  assert.equal(signup.status, 200, await signup.clone().text())
+  const account = await signup.json()
+  const cookie = signup.headers.getSetCookie().map(value => value.split(';')[0]).join('; ')
+  assert.ok(cookie)
+  assert.match(signup.headers.getSetCookie().join(';'), /HttpOnly/i)
+  const session = await request('/auth/get-session', undefined, cookie)
+  assert.equal((await session.json()).user.id, account.user.id)
+  const unauthorized = await request('/api/water/places')
+  assert.equal(unauthorized.status, 401)
+  const tokenResult = await request('/auth/token', undefined, cookie)
+  assert.equal(tokenResult.status, 200, await tokenResult.clone().text())
+  const { token } = await tokenResult.json()
+  const me = await request('/api/auth/me', undefined, '', token)
+  assert.equal(me.status, 200, await me.clone().text())
+  assert.equal((await me.json()).subject, account.user.id)
+  const csrf = await request('/auth/update-user', { name: 'Unwanted change' }, cookie, '', { Origin: 'https://other.example' })
+  assert.equal(csrf.status, 403)
+  const update = await request('/auth/update-user', { name: 'Updated User' }, cookie)
+  assert.equal(update.status, 200)
+  assert.equal((await (await request('/auth/get-session', undefined, cookie)).json()).user.name, 'Updated User')
+  const places = await (await request('/api/discovery/search?q=M%C3%BCnchen')).json()
+  // The endpoint contract uses "places"; a real city is copied to the isolated database.
+  const place = places.places[0].id
+  const saved = await fetch(origin + '/api/water/places/' + encodeURIComponent(place), { method: 'PUT', headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' }, body: JSON.stringify({ isDefault: true }) })
+  assert.equal(saved.status, 200, await saved.clone().text())
+  assert.equal((await (await request('/api/water/places', undefined, '', token)).json()).length, 1)
+  const second = await request('/auth/sign-up/email', { name: 'Other User', email: 'other-' + email, password })
+  assert.equal(second.status, 200)
+  const secondCookie = second.headers.getSetCookie().map(value => value.split(';')[0]).join('; ')
+  const secondToken = (await (await request('/auth/token', undefined, secondCookie)).json()).token
+  assert.deepEqual(await (await request('/api/water/places', undefined, '', secondToken)).json(), [])
+  const change = await request('/auth/change-password', { currentPassword: password, newPassword: nextPassword, revokeOtherSessions: true }, cookie)
+  assert.equal(change.status, 200, await change.clone().text())
+  assert.equal((await request('/auth/sign-in/email', { email, password })).status, 401)
+  const login = await request('/auth/sign-in/email', { email, password: nextPassword })
+  assert.equal(login.status, 200)
+  const loginCookie = login.headers.getSetCookie().map(value => value.split(';')[0]).join('; ')
+  assert.equal((await request('/auth/sign-out', {}, loginCookie)).status, 200)
+  assert.equal(await (await request('/auth/get-session', undefined, loginCookie)).json(), null)
+  assert.equal((await request('/auth/request-password-reset', { email, redirectTo: origin + '/login' })).status, 200)
+  const messages = await (await fetch(mailBase! + '/api/v1/messages')).json()
+  const message = messages.messages.find((item: { To: { Address: string }[] }) => item.To.some(to => to.Address === email))
+  assert.ok(message, 'Reset email was captured')
+  const mail = await (await fetch(mailBase! + '/api/v1/message/' + message.ID)).json()
+  const resetURL = mail.Text.match(/https?:\/\/[^\s]+/)?.[0]
+  assert.ok(resetURL)
+  const callback = await fetch(resetURL, { redirect: 'manual' })
+  const resetToken = new URL(callback.headers.get('location')!).searchParams.get('token')
+  assert.ok(resetToken)
+  assert.equal((await request('/auth/reset-password', { token: resetToken, newPassword: password })).status, 200)
+  assert.equal((await request('/auth/reset-password', { token: resetToken, newPassword: nextPassword })).status, 400)
+  assert.equal((await request('/auth/sign-in/email', { email, password })).status, 200)
+})

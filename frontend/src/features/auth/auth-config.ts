@@ -1,52 +1,29 @@
-export type AuthMode = "demo" | "keycloak"
-
+export type AuthMode = "demo" | "better-auth"
 export type AuthConfig = {
   authMode: AuthMode
-  clientId: string
-  realm: string
   url: string
+  emailEnabled: boolean
 }
 
-export async function fetchAuthConfig() {
+export async function fetchAuthConfig(): Promise<AuthConfig> {
   const response = await fetch("/api/auth/config", {
-    headers: {
-      Accept: "application/json",
-    },
+    headers: { Accept: "application/json" },
+    cache: "no-store",
   })
-
-  if (!response.ok) {
-    throw new Error(`Auth config returned ${response.status}`)
-  }
-
-  return normalizeAuthConfig(await response.json())
-}
-
-function normalizeAuthConfig(payload: unknown): AuthConfig {
-  if (!payload || typeof payload !== "object") {
+  if (!response.ok) throw new Error(`Auth config returned ${response.status}`)
+  const config: unknown = await response.json()
+  if (!config || typeof config !== "object")
     throw new Error("Invalid authentication configuration")
-  }
-
-  const config = payload as Partial<Record<keyof AuthConfig, unknown>>
-
-  if (config.authMode !== "demo" && config.authMode !== "keycloak") {
-    throw new Error("Invalid authentication mode")
-  }
-  const url = stringValue(config.url)
-  if (!["http:", "https:"].includes(new URL(url).protocol)) {
-    throw new Error("Invalid authentication URL")
-  }
-
+  const value = config as Partial<AuthConfig>
+  if (
+    (value.authMode !== "demo" && value.authMode !== "better-auth") ||
+    value.url !== "/auth" ||
+    typeof value.emailEnabled !== "boolean"
+  )
+    throw new Error("Invalid authentication configuration")
   return {
-    authMode: config.authMode,
-    clientId: stringValue(config.clientId),
-    realm: stringValue(config.realm),
-    url: url,
+    authMode: value.authMode,
+    url: value.url,
+    emailEnabled: value.emailEnabled,
   }
-}
-
-function stringValue(value: unknown) {
-  if (typeof value !== "string" || !value.trim()) {
-    throw new Error("Missing authentication setting")
-  }
-  return value
 }

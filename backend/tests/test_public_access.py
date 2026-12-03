@@ -4,21 +4,21 @@ from unittest.mock import patch
 from fastapi.testclient import TestClient
 
 from backend.api.app import create_app
-from backend.auth.keycloak import demo_user
+from backend.auth.session import demo_user
 
 
 class PublicAccessTest(unittest.TestCase):
     def setUp(self):
         self.client = TestClient(create_app())
 
-    @patch.dict("os.environ", {"AUTH_MODE": "keycloak"})
+    @patch.dict("os.environ", {"AUTH_MODE": "better-auth"})
     def test_public_health_and_openapi_do_not_require_a_token(self):
         self.assertEqual(200, self.client.get("/healthz").status_code)
         document = self.client.get("/api/openapi.json").json()
         self.assertIn("/api/v1/observations", document["paths"])
         self.assertIn("/api/v1/trends", document["paths"])
 
-    @patch.dict("os.environ", {"AUTH_MODE": "keycloak"})
+    @patch.dict("os.environ", {"AUTH_MODE": "better-auth"})
     def test_private_actions_require_an_account(self):
         response = self.client.get("/api/water/places")
         self.assertEqual(401, response.status_code)
@@ -28,7 +28,7 @@ class PublicAccessTest(unittest.TestCase):
     def test_public_config_has_only_email_sign_in_settings(self):
         response = self.client.get("/api/auth/config")
         self.assertEqual(200, response.status_code)
-        self.assertEqual({"authMode", "clientId", "realm", "url"}, set(response.json()))
+        self.assertEqual({"authMode", "url", "emailEnabled"}, set(response.json()))
 
     def test_demo_identity_has_no_roles(self):
         self.assertNotIn("roles", demo_user())

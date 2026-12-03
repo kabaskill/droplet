@@ -17,6 +17,7 @@ sys.path.insert(0, str(ROOT))
 from backend.schedules import DEFAULT_SCHEDULES, calendar
 COMPOSE = ['podman', 'compose', '-f', str(ROOT / 'compose.yml'), '--env-file', str(ROOT / '.env.local')]
 SERVICES = {
+    'auth': (['node', '--env-file=' + str(ROOT / '.env.local'), 'src/server.ts'], ROOT / 'auth'),
     'api': ([sys.executable, '-m', 'uvicorn', 'backend.asgi:app', '--host', '127.0.0.1', '--port', '15000'], ROOT),
     'frontend': (['vp', 'dev', '--host', '127.0.0.1', '--port', '5173', '--strictPort'], ROOT / 'frontend'),
 }
@@ -57,6 +58,7 @@ def timers(action):
 def start():
     subprocess.run(COMPOSE + ['up', '-d', '--wait'], cwd=ROOT, check=True)
     subprocess.run([sys.executable, '-m', 'alembic', 'upgrade', 'head'], cwd=ROOT, check=True)
+    subprocess.run(['node', '--env-file=' + str(ROOT / '.env.local'), 'src/migrate.ts'], cwd=ROOT / 'auth', check=True)
     env = {**os.environ, 'VITE_API_PROXY_TARGET': 'http://127.0.0.1:15000'}
     for name, (command, cwd) in SERVICES.items():
         if running(name):

@@ -4,16 +4,15 @@ from fastapi import APIRouter
 from pydantic import BaseModel
 
 from backend.auth.dependencies import CurrentUser
-from backend.auth.keycloak import auth_config as build_auth_config
+from backend.auth.session import auth_config as build_auth_config
 
 api_router = APIRouter(prefix="/api")
 
 
 class AuthConfig(BaseModel):
     authMode: str
-    clientId: str
-    realm: str
     url: str
+    emailEnabled: bool
 
 
 class Account(BaseModel):

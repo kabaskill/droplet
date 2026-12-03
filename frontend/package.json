@@ -13,8 +13,6 @@
     "test:history": "node tests/history-chart.test.ts",
     "test:i18n": "node tests/i18n.test.ts",
     "api:types": "openapi-typescript --output src/services/generated-schema.d.ts",
-    "build:theme": "cd theme && bun install --frozen-lockfile && bun run build",
-    "test:theme": "node tests/theme.test.ts",
     "test:auth": "node tests/auth-config.test.ts"
   },
   "dependencies": {
@@ -25,9 +23,9 @@
     "@tailwindcss/vite": "^4.2.1",
     "@tanstack/react-query": "^5.100.14",
     "@tanstack/react-router": "^1.170.8",
+    "better-auth": "1.7.29",
     "class-variance-authority": "^0.7.1",
     "clsx": "^2.1.1",
-    "keycloak-js": "^26.2.4",
     "maplibre-gl": "^6.16.0",
     "openapi-fetch": "^0.17.0",
     "pmtiles": "^4.5.0",
