@@ -1,5 +1,5 @@
 import { createServer } from 'node:http'
-import { toNodeHandler } from 'better-auth/node'
+import { fromNodeHeaders, toNodeHandler } from 'better-auth/node'
 import { auth, emailEnabled, pool } from './auth.ts'
 
 const handle = toNodeHandler(auth)
@@ -17,6 +17,19 @@ const server = createServer(async (request, response) => {
     } catch {
       response.writeHead(503).end('{"status":"unavailable"}')
     }
+    return
+  }
+  if (request.url === '/auth/admin/audit' && request.method === 'GET') {
+    try {
+      const session = await auth.api.getSession({ headers: fromNodeHeaders(request.headers) })
+      if (!session?.user.role?.split(',').includes('admin') || session.user.banned) {
+        response.writeHead(403).end('{"error":"Administrator access required"}')
+        return
+      }
+      const result = await pool.query('SELECT id,actor_id,action,target_id,outcome,created_at FROM auth_admin_audit ORDER BY created_at DESC LIMIT 100')
+      response.setHeader('Content-Type', 'application/json')
+      response.end(JSON.stringify(result.rows))
+    } catch { response.writeHead(503).end('{"error":"Audit log unavailable"}') }
     return
   }
   try {

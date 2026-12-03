@@ -1,12 +1,12 @@
 import { createAuthClient } from "better-auth/react"
-import { jwtClient } from "better-auth/client/plugins"
+import { adminClient, jwtClient } from "better-auth/client/plugins"
 
 import type { LoginIntent } from "./types"
 
 // Same-origin cookies belong to Better Auth; API JWTs stay in memory.
 export const authClient = createAuthClient({
   basePath: "/auth",
-  plugins: [jwtClient()],
+  plugins: [jwtClient(), adminClient()],
 })
 let accessToken: { value: string; validUntil: number } | null = null
 let refreshing: Promise<string | null> | null = null
@@ -56,6 +56,7 @@ export async function readSession() {
       subject: data.user.id,
       name: data.user.name,
       email: data.user.email,
+      role: data.user.role ?? "user",
     },
     pendingSave: null,
   }

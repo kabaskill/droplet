@@ -1,6 +1,7 @@
 import { betterAuth } from 'better-auth'
-import { jwt } from 'better-auth/plugins'
+import { admin, jwt } from 'better-auth/plugins'
 import { Pool } from 'pg'
+import { adminHooks } from './admin-hooks.ts'
 import nodemailer from 'nodemailer'
 
 const baseURL = process.env.BETTER_AUTH_URL ?? 'http://localhost:5173'
@@ -46,14 +47,15 @@ export const auth = betterAuth({
   emailVerification: {
     sendVerificationEmail: async ({ user, url }) => sendLink(user.email, url, 'Verify your Droplet email'),
   },
+  hooks: adminHooks(pool),
   rateLimit: { enabled: true, window: 60, max: 60 },
-  plugins: [jwt({
+  plugins: [admin(), jwt({
     jwks: { keyPairConfig: { alg: 'EdDSA', crv: 'Ed25519' }, rotationInterval: 60 * 60 * 24 * 30 },
     jwt: {
       issuer: baseURL.replace(/\/$/, '') + '/auth',
       audience: 'droplet-api',
       expirationTime: '5m',
-      definePayload: ({ user }) => ({ name: user.name, email: user.email }),
+      definePayload: ({ user, session }) => ({ name: user.name, email: user.email, sid: session.id }),
     },
     schema: { jwks: { modelName: 'auth_jwks' } },
   })],

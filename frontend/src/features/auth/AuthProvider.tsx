@@ -30,7 +30,13 @@ function SessionSync() {
     if (session.isPending || session.error) return
     const state = useAuthStore.getState()
     const user = session.data?.user
-    if (user?.id === state.user?.subject) return
+    if (
+      user?.id === state.user?.subject &&
+      user?.role === state.user?.role &&
+      user?.name === state.user?.name &&
+      user?.email === state.user?.email
+    )
+      return
     clearAccessToken()
     if (!user) {
       useAuthStore.setState({
@@ -41,10 +47,15 @@ function SessionSync() {
       })
     } else {
       useAuthStore.setState({
-        user: { subject: user.id, name: user.name, email: user.email },
+        user: {
+          subject: user.id,
+          name: user.name,
+          email: user.email,
+          role: user.role ?? "user",
+        },
         token: null,
         status: "authenticated",
-        pendingSave: null,
+        pendingSave: user.id === state.user?.subject ? state.pendingSave : null,
         error: null,
       })
     }
