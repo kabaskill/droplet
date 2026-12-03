@@ -13,6 +13,7 @@ export function AccountProfile({ subject }: { subject: string }) {
   const id = useId()
   const client = useQueryClient()
   const [draft, setDraft] = useState<string | null>(null)
+  const [emailDraft, setEmailDraft] = useState<string | null>(null)
   const [emailNotice, setEmailNotice] = useState(false)
   const queryKey = ["account-profile", subject]
   const emailEnabled = useAuthStore((state) => state.config?.emailEnabled)
@@ -61,102 +62,135 @@ export function AccountProfile({ subject }: { subject: string }) {
       <p role="status">{t("profileLoading")}</p>
     )
   return (
-    <div className="grid gap-8">
-      <form
-        method="post"
-        action="/auth/update-user"
-        aria-labelledby={id + "-profile"}
-        onSubmit={(event) => {
-          event.preventDefault()
-          save.mutate(draft ?? details.name)
-        }}
-      >
+    <div className="divide-y divide-border">
+      <section aria-labelledby={id + "-profile"} className="pb-6">
         <h2 id={id + "-profile"}>{t("profileDetails")}</h2>
-        <label htmlFor={id + "-name"} className="mb-1 block text-sm">
-          {t("displayName")} *
-        </label>
-        <Input
-          id={id + "-name"}
-          name="name"
-          autoComplete="name"
-          value={draft ?? details.name}
-          required
-          maxLength={100}
-          className="min-h-12 text-base md:text-base"
-          onChange={(event) => {
-            setDraft(event.currentTarget.value)
-            save.reset()
-          }}
-        />
-        <p className="mt-3 text-sm">{details.email}</p>
-        <Button
-          type="submit"
-          size="lg"
-          className="mt-4 min-h-12"
-          disabled={save.isPending}
-        >
-          {t(save.isPending ? "profileSaving" : "profileSave")}
-        </Button>
-        {save.isSuccess && (
-          <p role="status" className="mt-2 text-sm">
-            {t("profileSaved")}
-          </p>
-        )}
-        {save.isError && (
-          <p role="alert" className="mt-2 text-sm text-destructive">
-            {t("profileSaveFailed")}
-          </p>
-        )}
-      </form>
-      {emailEnabled && (
-        <form
-          method="post"
-          action="/auth/change-email"
-          aria-labelledby={id + "-email-title"}
-          onSubmit={(event) => {
-            event.preventDefault()
-            changeEmail.mutate(
-              String(new FormData(event.currentTarget).get("newEmail"))
-            )
-          }}
-        >
-          <h2 id={id + "-email-title"}>{t("changeEmail")}</h2>
-          <label htmlFor={id + "-email"} className="mb-1 block text-sm">
-            {t("email")} *
-          </label>
-          <Input
-            id={id + "-email"}
-            name="newEmail"
-            type="email"
-            autoComplete="email"
-            required
-            spellCheck={false}
-            className="min-h-12 text-base md:text-base"
-            onChange={() => {
-              changeEmail.reset()
-              setEmailNotice(false)
+        <div className="grid gap-5 sm:grid-cols-2">
+          <form
+            method="post"
+            action="/auth/update-user"
+            aria-label={t("displayName")}
+            onSubmit={(event) => {
+              event.preventDefault()
+              if (!save.isPending) save.mutate(draft ?? details.name)
             }}
-          />
-          <Button
-            type="submit"
-            className="mt-4 min-h-12"
-            disabled={changeEmail.isPending}
           >
-            {t("changeEmail")}
-          </Button>
-          {emailNotice && (
-            <p role="status" className="mt-2 text-sm">
-              {t("emailChangeSent")}
-            </p>
+            <label
+              htmlFor={id + "-name"}
+              className="mb-1.5 block text-sm font-medium"
+            >
+              {t("displayName")}
+            </label>
+            <Input
+              id={id + "-name"}
+              name="name"
+              autoComplete="name"
+              value={draft ?? details.name}
+              required
+              maxLength={100}
+              className="h-10 text-base md:text-sm [@media(pointer:coarse)]:min-h-12"
+              onChange={(event) => {
+                setDraft(event.currentTarget.value)
+                save.reset()
+              }}
+            />
+            <Button
+              type="submit"
+              className="mt-3 h-9 px-3 [@media(pointer:coarse)]:min-h-12"
+              disabled={save.isPending}
+            >
+              {t(save.isPending ? "profileSaving" : "profileSave")}
+            </Button>
+            {save.isSuccess && (
+              <p role="status" className="mt-2 text-sm">
+                {t("profileSaved")}
+              </p>
+            )}
+            {save.isError && (
+              <p role="alert" className="mt-2 text-sm text-destructive">
+                {t("profileSaveFailed")}
+              </p>
+            )}
+          </form>
+          {emailEnabled ? (
+            <form
+              method="post"
+              action="/auth/change-email"
+              aria-label={t("email")}
+              onSubmit={(event) => {
+                event.preventDefault()
+                if (!changeEmail.isPending)
+                  changeEmail.mutate(emailDraft ?? details.email)
+              }}
+            >
+              <label
+                htmlFor={id + "-email"}
+                className="mb-1.5 block text-sm font-medium"
+              >
+                {t("email")}
+              </label>
+              <Input
+                id={id + "-email"}
+                name="newEmail"
+                type="email"
+                autoComplete="email"
+                required
+                spellCheck={false}
+                autoCapitalize="none"
+                autoCorrect="off"
+                value={emailDraft ?? details.email}
+                className="h-10 text-base md:text-sm [@media(pointer:coarse)]:min-h-12"
+                onChange={(event) => {
+                  setEmailDraft(event.currentTarget.value)
+                  changeEmail.reset()
+                  setEmailNotice(false)
+                }}
+              />
+              <Button
+                type="submit"
+                className="mt-3 h-9 px-3 [@media(pointer:coarse)]:min-h-12"
+                disabled={
+                  changeEmail.isPending ||
+                  (emailDraft ?? details.email) === details.email
+                }
+              >
+                {t("changeEmail")}
+              </Button>
+              {emailNotice && (
+                <p role="status" className="mt-2 text-sm">
+                  {t("emailChangeSent")}
+                </p>
+              )}
+              {changeEmail.isError && (
+                <p role="alert" className="mt-2 text-sm text-destructive">
+                  {t("profileSaveFailed")}
+                </p>
+              )}
+            </form>
+          ) : (
+            <div>
+              <label
+                htmlFor={id + "-email"}
+                className="mb-1.5 block text-sm font-medium"
+              >
+                {t("email")}
+              </label>
+              <Input
+                id={id + "-email"}
+                name="email"
+                type="email"
+                autoComplete="email"
+                value={details.email}
+                readOnly
+                className="h-10 text-base text-muted-foreground md:text-sm"
+              />
+            </div>
           )}
-          {changeEmail.isError && (
-            <p role="alert" className="mt-2 text-sm text-destructive">
-              {t("profileSaveFailed")}
-            </p>
-          )}
-        </form>
-      )}
-      <AccountSecurity subject={subject} />
+        </div>
+      </section>
+      <div className="pt-6">
+        <AccountSecurity subject={subject} />
+      </div>
     </div>
   )
 }

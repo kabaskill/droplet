@@ -262,13 +262,7 @@ export function DiscoveryMap({
           }}
           unavailable={places.isError}
           previewOpen={!!previewStation}
-        >
-          {!cityId && !search.station && (
-            <p className="pointer-events-auto rounded-lg border bg-card px-3 py-2 text-xs text-muted-foreground">
-              {t("mapSelectCity")}
-            </p>
-          )}
-        </MapControls>
+        />
         {mapError && (
           <p
             role="status"

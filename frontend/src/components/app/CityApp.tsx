@@ -355,7 +355,7 @@ function Account({
       {auth.error && <p role="alert">{t(auth.error)}</p>}
       {auth.status === "authenticated" ? (
         <>
-          <div className="my-[30px] rounded-xl border border-border bg-card p-[25px] [&_h2]:mb-3 [&_h2]:text-lg">
+          <div className="my-[30px] rounded-xl border border-border bg-card p-5 sm:p-6 [&_h2]:mb-3 [&_h2]:text-lg">
             {auth.mode === "better-auth" && auth.user && auth.config ? (
               <AccountProfile
                 key={auth.user.subject}

@@ -42,34 +42,38 @@ export function AccountSecurity({ subject }: { subject: string }) {
       }}
     >
       <h2 id={id + "-title"}>{t("changePassword")}</h2>
-      <div>
-        <label htmlFor={id + "-current"} className="mb-1 block text-sm">
-          {t("currentPassword")} *
-        </label>
-        <PasswordInput
-          id={id + "-current"}
-          name="currentPassword"
-          autoComplete="current-password"
-          required
-          maxLength={128}
-        />
-      </div>
-      <div>
-        <label htmlFor={id + "-new"} className="mb-1 block text-sm">
-          {t("newPassword")} *
-        </label>
-        <PasswordInput
-          id={id + "-new"}
-          name="newPassword"
-          autoComplete="new-password"
-          required
-          minLength={12}
-          maxLength={128}
-        />
+      <div className="grid gap-4 sm:grid-cols-2">
+        <div>
+          <label htmlFor={id + "-current"} className="mb-1 block text-sm">
+            {t("currentPassword")} *
+          </label>
+          <PasswordInput
+            compact
+            id={id + "-current"}
+            name="currentPassword"
+            autoComplete="current-password"
+            required
+            maxLength={128}
+          />
+        </div>
+        <div>
+          <label htmlFor={id + "-new"} className="mb-1 block text-sm">
+            {t("newPassword")} *
+          </label>
+          <PasswordInput
+            compact
+            id={id + "-new"}
+            name="newPassword"
+            autoComplete="new-password"
+            required
+            minLength={12}
+            maxLength={128}
+          />
+        </div>
       </div>
       <Button
         type="submit"
-        className="min-h-12 justify-self-start"
+        className="h-9 justify-self-start px-3 [@media(pointer:coarse)]:min-h-12"
         disabled={status === "busy"}
       >
         {t("changePassword")}

@@ -1,6 +1,5 @@
 import { useI18n } from "@/i18n/use-i18n"
 import { DisplayPreferences } from "@/i18n/DisplayPreferences"
-import { useAuthStore } from "@/features/auth/auth-store"
 import { useState, type ReactNode } from "react"
 import { Link } from "@tanstack/react-router"
 import {
@@ -64,15 +63,6 @@ export function AppSidebar({
   children: ReactNode
 }) {
   const { t } = useI18n()
-  const admin = useAuthStore((state) =>
-    state.user?.role?.split(",").includes("admin")
-  )
-  const items = admin
-    ? [
-        ...navigation,
-        { to: "/admin", label: "admin", icon: UserShieldIcon } as const,
-      ]
-    : navigation
   const [placesOpen, setPlacesOpen] = useState(true)
   const { setOpen, setOpenMobile, state } = useSidebar()
   return (
@@ -99,7 +89,7 @@ export function AppSidebar({
         <SidebarGroup>
           <nav aria-label={t("mainNavigation")}>
             <SidebarMenu>
-              {items.map(({ to, label, icon }) => (
+              {navigation.map(({ to, label, icon }) => (
                 <SidebarMenuItem key={to}>
                   <SidebarMenuButton
                     className="h-auto min-h-8 whitespace-normal [&>span:last-child]:overflow-visible [&>span:last-child]:whitespace-normal"
@@ -110,9 +100,7 @@ export function AppSidebar({
                     <Link
                       to={to}
                       search={
-                        to === "/account" || to === "/admin"
-                          ? {}
-                          : { place: place ?? undefined }
+                        to === "/account" ? {} : { place: place ?? undefined }
                       }
                       aria-current={path === to ? "page" : undefined}
                       onClick={(event) => {
