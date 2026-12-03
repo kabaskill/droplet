@@ -1,3 +1,8 @@
-droplet.oguzkabasakal.com {
-	reverse_proxy droplet-frontend:8080
+# Import inside Jarvis's existing HTTP site, replacing its Droplet handler.
+@droplet host droplet.oguzkabasakal.com
+handle @droplet {
+	reverse_proxy droplet-frontend:8080 {
+		header_up X-Forwarded-Proto https
+		header_up X-Forwarded-Host {host}
+	}
 }
