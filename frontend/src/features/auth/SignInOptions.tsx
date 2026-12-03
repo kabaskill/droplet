@@ -164,16 +164,7 @@ export function SignInOptions({ intent }: { intent?: LoginIntent }) {
                   screen === "login" ? "current-password" : "new-password"
                 }
                 enterKeyHint="done"
-                aria-describedby={screen === "login" ? undefined : id + "-hint"}
               />
-              {screen !== "login" && (
-                <p
-                  id={id + "-hint"}
-                  className="mt-1 text-sm text-muted-foreground"
-                >
-                  {t("passwordHint")}
-                </p>
-              )}
             </div>
           )}
         </>

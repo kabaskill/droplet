@@ -65,12 +65,8 @@ export function AccountSecurity({ subject }: { subject: string }) {
           required
           minLength={12}
           maxLength={128}
-          aria-describedby={id + "-hint"}
         />
       </div>
-      <p id={id + "-hint"} className="text-sm text-muted-foreground">
-        {t("passwordHint")}
-      </p>
       <Button
         type="submit"
         className="min-h-12 justify-self-start"
