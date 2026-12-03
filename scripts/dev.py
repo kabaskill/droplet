@@ -69,7 +69,7 @@ def stop_legacy_workers():
 
 def start():
     stop_legacy_workers()
-    subprocess.run(COMPOSE + ['up', '-d', '--wait'], cwd=ROOT, check=True)
+    subprocess.run(COMPOSE + ['up', '-d', '--wait', '--remove-orphans'], cwd=ROOT, check=True)
     subprocess.run([sys.executable, '-m', 'alembic', 'upgrade', 'head'], cwd=ROOT, check=True)
     subprocess.run(['node', '--env-file=' + str(ROOT / '.env.local'), 'src/migrate.ts'], cwd=ROOT / 'auth', check=True)
     env = {**os.environ, 'VITE_API_PROXY_TARGET': 'http://127.0.0.1:15000'}
