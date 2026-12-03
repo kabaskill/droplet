@@ -7,6 +7,7 @@ After=projects-network.service
 Image=docker.io/postgis/postgis:16-3.5-alpine
 ContainerName=droplet-postgres
 Pull=never
+Exec=postgres -c max_connections=30 -c shared_buffers=128MB -c work_mem=4MB -c maintenance_work_mem=32MB -c autovacuum_work_mem=32MB
 Network=projects.network
 EnvironmentFile=%h/services/config/droplet/postgres.env
 Volume=droplet-postgres.volume:/var/lib/postgresql/data:Z

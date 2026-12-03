@@ -1,5 +1,0 @@
-[Unit]
-Description=Droplet Redis data
-
-[Volume]
-VolumeName=droplet-redis
