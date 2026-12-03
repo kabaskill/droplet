@@ -1,7 +1,24 @@
 import type { Geometry } from "geojson"
 import type { Evidence } from "./water-api"
 export type Topic = "water" | "discharge" | "rainfall" | "temperature" | "air"
+export type CityStatus =
+  | "low"
+  | "normal"
+  | "high"
+  | "good"
+  | "moderate"
+  | "poor"
+  | "unknown"
+  | "stale"
+  | "missing"
 export type Location = {
+  summary?: {
+    kind: CityStatus
+    topic: Topic
+    stationId: string | null
+    stationName: string | null
+    observedAt: string | null
+  }
   id: string
   name: string
   municipality: string
