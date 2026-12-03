@@ -13,12 +13,12 @@ ROOT = Path(__file__).resolve().parents[1]
 STATE = ROOT / '.local-data' / 'dev'
 STATE.mkdir(parents=True, exist_ok=True)
 load_dotenv(ROOT / '.env.local')
+sys.path.insert(0, str(ROOT))
+from backend.schedules import DEFAULT_SCHEDULES, calendar
 COMPOSE = ['podman', 'compose', '-f', str(ROOT / 'compose.yml'), '--env-file', str(ROOT / '.env.local')]
 SERVICES = {
     'api': ([sys.executable, '-m', 'uvicorn', 'backend.asgi:app', '--host', '127.0.0.1', '--port', '15000'], ROOT),
     'frontend': (['vp', 'dev', '--host', '127.0.0.1', '--port', '5173', '--strictPort'], ROOT / 'frontend'),
-    'worker': ([sys.executable, '-m', 'celery', '-A', 'backend.workers.celery_app.celery_app', 'worker', '--loglevel=INFO', '--concurrency=2'], ROOT),
-    'scheduler': ([sys.executable, '-m', 'celery', '-A', 'backend.workers.celery_app.celery_app', 'beat', '--loglevel=INFO', '--schedule=' + str(STATE / 'beat')], ROOT),
 }
 
 def running(name):
@@ -35,6 +35,25 @@ def running(name):
         pass
     return None
 
+def timers(action):
+    for source in DEFAULT_SCHEDULES:
+        unit = f'droplet-dev-sync-{source}'
+        if action == 'start':
+            exists = subprocess.run(['systemctl', '--user', 'is-active', '--quiet', unit + '.timer']).returncode == 0
+            if exists:
+                continue
+            subprocess.run([
+                'systemd-run', '--user', '--collect', '--unit=' + unit,
+                '--on-calendar=' + calendar(source), '--timer-property=Persistent=true',
+                '--property=Type=oneshot', '--property=Restart=on-failure',
+                '--property=RestartSec=10min', '--property=TimeoutStartSec=6h',
+                '--working-directory=' + str(ROOT), sys.executable, '-m', 'backend.cli',
+                '--env-file', str(ROOT / '.env.local'), 'sync', '--source', source,
+            ], check=True)
+        else:
+            subprocess.run(['systemctl', '--user', action, unit + '.timer', unit + '.service'], check=False)
+
+
 def start():
     subprocess.run(COMPOSE + ['up', '-d', '--wait'], cwd=ROOT, check=True)
     subprocess.run([sys.executable, '-m', 'alembic', 'upgrade', 'head'], cwd=ROOT, check=True)
@@ -50,9 +69,15 @@ def start():
     failed = [name for name in SERVICES if not running(name)]
     if failed:
         raise SystemExit(f'Services failed: {failed}. See {STATE}/*.log')
+    timers('start')
     print('Droplet: http://localhost:5173/ — logs:', STATE)
 
 def stop():
+    timers('stop')
+    # Stop legacy launchers too when moving an existing local setup to timers.
+    for name in ('scheduler', 'worker'):
+        if pid := running(name):
+            os.killpg(pid, signal.SIGTERM)
     for name in reversed(SERVICES):
         if pid := running(name):
             os.killpg(pid, signal.SIGTERM)
@@ -65,6 +90,7 @@ if __name__ == '__main__':
     elif action == 'stop':
         stop()
     elif action == 'status':
+        timers('status')
         for name in SERVICES:
             print(name, 'running' if running(name) else 'stopped')
     else:

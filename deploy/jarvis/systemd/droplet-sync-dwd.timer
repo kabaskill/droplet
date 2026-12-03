@@ -1,0 +1,11 @@
+[Unit]
+Description=Droplet scheduled dwd ingestion
+
+[Timer]
+OnCalendar=*-*-* 03,15:45:00 Europe/Berlin
+Persistent=true
+RandomizedDelaySec=30
+Unit=droplet-sync@dwd.service
+
+[Install]
+WantedBy=timers.target
