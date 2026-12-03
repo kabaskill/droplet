@@ -1,4 +1,4 @@
-import { useId, useRef, useState, type RefObject } from "react"
+import { useEffect, useId, useRef, useState, type RefObject } from "react"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { useI18n } from "@/i18n/use-i18n"
@@ -29,6 +29,9 @@ export function SignInOptions({ intent }: { intent?: LoginIntent }) {
         : screen === "reset"
           ? "resetPassword"
           : "signIn"
+  useEffect(() => {
+    if (error) errorRef.current?.focus()
+  }, [error])
   function changeScreen(next: Screen) {
     setScreen(next)
     setError(null)
@@ -85,9 +88,9 @@ export function SignInOptions({ intent }: { intent?: LoginIntent }) {
           )
           return
         }
-        await login(intent)
+        const dialog = form.closest("dialog")
+        await login(dialog && !dialog.open ? undefined : intent)
         form.reset()
-        form.closest("dialog")?.close()
       }
     } catch {
       setError(screen === "forgot" ? "resetFailed" : "credentialsFailed")
@@ -103,7 +106,7 @@ export function SignInOptions({ intent }: { intent?: LoginIntent }) {
       className="grid gap-4"
       onSubmit={(event) => {
         event.preventDefault()
-        void submit(event.currentTarget).then(() => errorRef.current?.focus())
+        void submit(event.currentTarget)
       }}
       onInput={() => setError(null)}
     >
@@ -239,6 +242,7 @@ export function SignInDialog({
   return (
     <dialog
       ref={dialog}
+      onClose={() => dialog.current?.querySelector("form")?.reset()}
       aria-labelledby="signin-title"
       aria-describedby="signin-description"
       className="fixed inset-0 m-auto max-h-[90svh] w-[min(28rem,calc(100%-2rem))] max-w-full overflow-y-auto rounded-xl border bg-card p-6 text-card-foreground shadow-xl backdrop:bg-black/50"

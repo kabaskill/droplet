@@ -1,0 +1,3 @@
+droplet.oguzkabasakal.com {
+	reverse_proxy droplet-frontend:8080
+}

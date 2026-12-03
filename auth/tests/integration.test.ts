@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
+import { setTimeout as delay } from 'node:timers/promises'
 
 const base = process.env.AUTH_TEST_URL
 const mailBase = process.env.AUTH_TEST_MAIL_URL
@@ -9,11 +10,18 @@ test('account lifecycle, API tokens, CSRF, recovery and private places', { skip:
   const password = 'Test-only password 93847'
   const nextPassword = 'Changed test password 93847'
   const email = `trial-${Date.now()}@droplet.test`
-  async function request(path: string, body?: unknown, cookie = '', token = '', headers: Record<string, string> = {}) {
-    return fetch(origin + path, { method: body === undefined ? 'GET' : 'POST', headers: {
+  async function request(path: string, body?: unknown, cookie = '', token = '', headers: Record<string, string> = {}, retries = 2): Promise<Response> {
+    const response = await fetch(origin + path, { method: body === undefined ? 'GET' : 'POST', headers: {
       ...(body === undefined ? {} : { 'Content-Type': 'application/json', Origin: origin }),
       ...(cookie ? { Cookie: cookie } : {}), ...(token ? { Authorization: `Bearer ${token}` } : {}), ...headers,
     }, body: body === undefined ? undefined : JSON.stringify(body), redirect: 'manual' })
+    // Exercise production rate limits without turning a rapid test sequence into failures.
+    if (response.status === 429 && retries > 0) {
+      const seconds = Number(response.headers.get('retry-after') ?? 10)
+      await delay((Number.isFinite(seconds) ? Math.min(Math.max(seconds, 1), 60) : 10) * 1000 + 100)
+      return request(path, body, cookie, token, headers, retries - 1)
+    }
+    return response
   }
   const signup = await request('/auth/sign-up/email', { name: 'Trial User', email, password })
   assert.equal(signup.status, 200, await signup.clone().text())
@@ -67,5 +75,18 @@ test('account lifecycle, API tokens, CSRF, recovery and private places', { skip:
   assert.ok(resetToken)
   assert.equal((await request('/auth/reset-password', { token: resetToken, newPassword: password })).status, 200)
   assert.equal((await request('/auth/reset-password', { token: resetToken, newPassword: nextPassword })).status, 400)
-  assert.equal((await request('/auth/sign-in/email', { email, password })).status, 200)
+  const recoveredLogin = await request('/auth/sign-in/email', { email, password })
+  assert.equal(recoveredLogin.status, 200)
+  const recoveredCookie = recoveredLogin.headers.getSetCookie().map(value => value.split(';')[0]).join('; ')
+  const newEmail = 'changed-' + email
+  assert.equal((await request('/auth/change-email', { newEmail, callbackURL: origin + '/account' }, recoveredCookie)).status, 200)
+  const emailMessages = await (await fetch(mailBase! + '/api/v1/messages')).json()
+  const verification = emailMessages.messages.find((item: { To: { Address: string }[] }) => item.To.some(to => to.Address === newEmail))
+  assert.ok(verification, 'Email change verification was captured')
+  const verificationMail = await (await fetch(mailBase! + '/api/v1/message/' + verification.ID)).json()
+  const verificationURL = verificationMail.Text.match(/https?:\/\/[^\s]+/)?.[0]
+  assert.ok(verificationURL)
+  const verified = await fetch(verificationURL, { redirect: 'manual' })
+  assert.ok([200, 302].includes(verified.status), await verified.clone().text())
+  assert.equal((await request('/auth/sign-in/email', { email: newEmail, password })).status, 200)
 })

@@ -10,6 +10,7 @@ const connectionString = process.env.AUTH_DATABASE_URL
 if (!connectionString) throw new Error('AUTH_DATABASE_URL is required')
 
 export const pool = new Pool({ connectionString, max: 2, idleTimeoutMillis: 10_000, connectionTimeoutMillis: 5_000 })
+pool.on('error', () => console.error('Authentication database connection lost'))
 const mail = process.env.SMTP_URL ? nodemailer.createTransport(process.env.SMTP_URL) : null
 export const emailEnabled = mail !== null && Boolean(process.env.AUTH_EMAIL_FROM)
 

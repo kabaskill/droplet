@@ -18,11 +18,12 @@ def main():
     args = parser.parse_args()
     if args.env_file:
         load_dotenv(args.env_file, override=True)
+    calendars = {source: calendar(source) for source in DEFAULT_SCHEDULES}
     args.output.mkdir(parents=True, exist_ok=True)
     for source in DEFAULT_SCHEDULES:
         (args.output / f'droplet-sync-{source}.timer').write_text(
             f'[Unit]\nDescription=Droplet scheduled {source} ingestion\n\n'
-            f'[Timer]\nOnCalendar={calendar(source)}\nPersistent=true\n'
+            f'[Timer]\nOnCalendar={calendars[source]}\nPersistent=true\n'
             f'RandomizedDelaySec=30\nUnit=droplet-sync@{source}.service\n\n'
             '[Install]\nWantedBy=timers.target\n'
         )
