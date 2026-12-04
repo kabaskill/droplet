@@ -93,3 +93,17 @@ class AdapterTests(unittest.TestCase):
         batch, = plan("dwd", adapter, [station], {key: [failed]}, {key: start},
                       start, NOW, earlier, False)
         self.assertEqual((earlier, NOW), batch[2:4])
+
+    def test_air_sync_shares_daily_fetches_and_fetches_newest_first(self):
+        adapter = Uba()
+        stations = [Mock(provider_id=str(i), active=True, datasets={'uba.airquality.v4': ()})
+                    for i in range(2)]
+        checkpoints = {('uba:0', 'uba.airquality.v4'): NOW,
+                       ('uba:1', 'uba.airquality.v4'): NOW - timedelta(hours=2)}
+        batches = list(plan('uba', adapter, stations, {}, checkpoints,
+                            NOW - timedelta(days=3), NOW, NOW - timedelta(days=365), False))
+        self.assertEqual(4, len(batches))
+        self.assertEqual(NOW, batches[0][3])
+        self.assertEqual({'0', '1'}, {station.provider_id for station in batches[0][1]})
+        self.assertEqual(sorted([batch[3] for batch in batches], reverse=True),
+                         [batch[3] for batch in batches])

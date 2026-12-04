@@ -55,20 +55,7 @@ def timers(action):
             subprocess.run(['systemctl', '--user', action, unit + '.timer', unit + '.service'], check=False)
 
 
-def stop_legacy_workers():
-    for name in ('scheduler', 'worker'):
-        if pid := running(name):
-            os.killpg(pid, signal.SIGTERM)
-            deadline = time.monotonic() + 30
-            while running(name) and time.monotonic() < deadline:
-                time.sleep(0.1)
-            if running(name):
-                raise SystemExit(f'{name} is still stopping; retry after its current job finishes')
-        (STATE / (name + '.pid')).unlink(missing_ok=True)
-
-
 def start():
-    stop_legacy_workers()
     subprocess.run(COMPOSE + ['up', '-d', '--wait', '--remove-orphans'], cwd=ROOT, check=True)
     subprocess.run([sys.executable, '-m', 'alembic', 'upgrade', 'head'], cwd=ROOT, check=True)
     subprocess.run(['node', '--env-file=' + str(ROOT / '.env.local'), 'src/migrate.ts'], cwd=ROOT / 'auth', check=True)
@@ -89,7 +76,6 @@ def start():
 
 def stop():
     timers('stop')
-    stop_legacy_workers()
     for name in reversed(SERVICES):
         if pid := running(name):
             os.killpg(pid, signal.SIGTERM)

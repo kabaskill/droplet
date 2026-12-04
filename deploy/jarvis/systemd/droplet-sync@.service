@@ -7,7 +7,7 @@ StartLimitIntervalSec=0
 [Service]
 Type=oneshot
 ExecStartPre=-/usr/bin/podman rm --force --ignore droplet-sync-%i
-ExecStart=/usr/bin/podman run --rm --name droplet-sync-%i --network projects --env-file %h/services/config/droplet/backend.env --memory 1536m --cpus 1 --read-only --tmpfs /tmp:rw,nodev,nosuid,size=256m localhost/droplet-backend:optimized-v2 python -m backend.cli sync --source %i
+ExecStart=/usr/bin/podman run --rm --name droplet-sync-%i --network projects --env-file %h/services/config/droplet/backend.env --memory 768m --cpus 1 --read-only --tmpfs /tmp:rw,nodev,nosuid,size=128m localhost/droplet-backend:optimized-v2 python -m backend.cli sync --source %i
 ExecStop=-/usr/bin/podman stop --ignore --time 30 droplet-sync-%i
 ExecStopPost=-/usr/bin/podman rm --force --ignore droplet-sync-%i
 Restart=on-failure

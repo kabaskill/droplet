@@ -2,7 +2,7 @@
 import os
 import re
 
-DEFAULT_SCHEDULES = {"pegelonline": "15 * *", "uba": "35 * *", "dwd": "45 3,15 *"}
+DEFAULT_SCHEDULES = {"pegelonline": "*/15 * *", "uba": "5/15 * *", "dwd": "45 3,15 *"}
 DAYS = ("Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat")
 
 
