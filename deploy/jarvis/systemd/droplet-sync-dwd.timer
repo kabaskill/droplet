@@ -2,7 +2,7 @@
 Description=Droplet scheduled dwd ingestion
 
 [Timer]
-OnCalendar=*-*-* 03,15:45:00 Europe/Berlin
+OnCalendar=*-*-* 11,15:30:00 Europe/Berlin
 Persistent=true
 RandomizedDelaySec=30
 Unit=droplet-sync@dwd.service

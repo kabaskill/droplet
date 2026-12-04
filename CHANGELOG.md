@@ -1,5 +1,10 @@
 # Changelog
 
+## Weather schedule correction — 4 December 2026
+
+- Moved DWD archive checks from 03:45/15:45 to 11:30/15:30 Europe/Berlin. The early-morning check ran before the daily weather files were published, leaving newer observations uncollected until the afternoon.
+- Kept the twice-daily job count and existing resource limits. Weather timestamps still reflect the daily source product rather than implying real-time measurements.
+
 ## Main release — 4 December 2026
 
 - Preserved pre-merge `main` (`c8fa75fe`) on `legacy`, including the previous worker and identity implementation. Merged the optimized runtime into `main`.

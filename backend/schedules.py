@@ -2,7 +2,9 @@
 import os
 import re
 
-DEFAULT_SCHEDULES = {"pegelonline": "*/15 * *", "uba": "5/15 * *", "dwd": "45 3,15 *"}
+# Check daily weather archives after the observed morning UTC publication
+# window, with a second afternoon check for delayed files.
+DEFAULT_SCHEDULES = {"pegelonline": "*/15 * *", "uba": "5/15 * *", "dwd": "30 11,15 *"}
 DAYS = ("Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat")
 
 

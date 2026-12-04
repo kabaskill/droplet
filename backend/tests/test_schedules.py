@@ -7,7 +7,7 @@ from backend.schedules import calendar, values
 class ScheduleTests(unittest.TestCase):
     def test_defaults_poll_rivers_and_air_every_fifteen_minutes(self):
         with patch.dict('os.environ', {}, clear=True):
-            self.assertTrue(calendar('dwd').endswith('03,15:45:00 Europe/Berlin'))
+            self.assertTrue(calendar('dwd').endswith('11,15:30:00 Europe/Berlin'))
             self.assertIn(':00,15,30,45:00 ', calendar('pegelonline'))
             self.assertIn(':05,20,35,50:00 ', calendar('uba'))
 

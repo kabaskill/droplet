@@ -6,7 +6,7 @@ Systemd user timers start one short-lived Podman container per source. There is 
 | --- | --- | --- |
 | PEGELONLINE | :00, :15, :30, :45 each hour | River levels and flow |
 | UBA | :05, :20, :35, :50 each hour | Air quality |
-| DWD | 03:45 and 15:45 | Hourly temperature and precipitation archives |
+| DWD | 11:30 and 15:30 | Hourly temperature and precipitation archives |
 
 Timers add up to 30 seconds of jitter. `Persistent=true` catches up after downtime; it does not enqueue a separate job for every missed tick. A source's systemd service cannot overlap itself, and a PostgreSQL session advisory lock also prevents overlap with manual runs or backfills. Different sources may run concurrently.
 
@@ -27,6 +27,8 @@ The memory limit is a ceiling, not a reservation. The systemd service itself run
 ## Freshness
 
 A browser refresh reloads stored observations and never starts an import. A successful job does not guarantee a newer observation: the provider may publish late or omit a station. The DWD `recent` archives used here can end at the previous day's final hour. Polling those same files every 15 minutes would not create newer weather observations; a more timely weather product is separate work.
+
+Weather checks run after the observed morning publication window, with an afternoon check for delayed files. On 4 December 2026, Darmstadt's temperature and rain archives were updated at 09:40 and 10:05 Berlin time with observations through the previous day's 23:00 UTC. The former 03:45 check preceded publication and left the new files waiting until the afternoon; the morning check was moved to 11:30. Publication times can vary, so source timestamps and stale warnings remain authoritative.
 
 Current UI freshness thresholds are two hours for river data, three hours for air and 36 hours for weather. All readings retain their actual measurement time. These thresholds describe product eligibility, not the last successful job time.
 
