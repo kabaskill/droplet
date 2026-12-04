@@ -1,10 +1,10 @@
 [Unit]
 Description=Droplet production frontend
-Requires=projects-network.service droplet-backend.service
-After=projects-network.service droplet-backend.service
+Requires=droplet-auth.service droplet-backend.service projects-network.service
+After=droplet-auth.service droplet-backend.service projects-network.service
 
 [Container]
-Image=localhost/droplet-frontend:0.2.0
+Image=localhost/droplet-frontend:main
 ContainerName=droplet-frontend
 Pull=never
 Network=projects.network

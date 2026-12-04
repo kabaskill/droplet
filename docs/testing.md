@@ -11,7 +11,6 @@ bun run typecheck
 bun run lint
 bun run test:i18n
 bun run test:history
-bun run test:theme
 bun run test:auth
 bun run build
 ```
@@ -19,8 +18,6 @@ bun run build
 The localization tests check message/parameter parity, preferences and formatting. The history tests check full calendar ranges, missing versus zero rainfall and UTC day boundaries. These scripts use Node's native TypeScript execution; use a compatible Node version.
 
 The auth tests check runtime configuration and invalid/unavailable responses.
-
-The theme tests check text and button contrast for every measurement in both modes, distinguish metric colours, and verify mixed-station map colouring.
 
 For UI work, check light/dark modes, English/German, keyboard focus and narrow screens. Verify map selection, source inspection, trends navigation, station/pollutant selection, saved-place actions and scrolling. Automated accessibility checks supplement, rather than replace, that review.
 
@@ -48,6 +45,32 @@ DATABASE_URL="$DROPLET_TEST_DATABASE_URL" .venv/bin/alembic upgrade head
 ```
 
 These tests exercise real queries, idempotent writes, revisions, complete rainfall totals, cache invalidation, failed/resumed windows and assessment responses. The test fixtures use transactions and rollback; database creation and cleanup remain the operator's responsibility.
+
+## Better Auth integration
+
+The auth service requires Node 24 and its own dependencies. Run its type checks from `auth/`:
+
+```sh
+(cd auth && bun run typecheck)
+```
+
+The integration suite creates disposable accounts and cleans them up when `AUTH_DATABASE_URL` is set. Its admin suite uses database access to bootstrap a synthetic administrator, then checks HTTP authorization, role changes, immediate JWT revocation on disable, audit outcomes, self-lockout and the last-admin database guard.
+
+For the deployed public runtime, run from `~/projects/droplet` on Jarvis with its private auth database configuration. These operator tests create temporary accounts/roles and remove their own fixtures:
+
+```sh
+podman run --rm --network projects --env-file ~/services/config/droplet/auth.env --read-only --tmpfs /tmp:size=32m -v "$PWD/auth/tests:/app/tests:ro,Z" -e AUTH_TEST_URL=https://droplet.oguzkabasakal.com localhost/droplet-auth:main node --test tests/integration.test.ts tests/admin.test.ts
+```
+
+The temporary Jarvis trial/Mailpit stack has been retired. For email recovery tests, use a separate development database/auth instance configured with capture SMTP and set `AUTH_TEST_MAIL_URL` to that capture server. Do not enable public outbound email just to run these tests.
+
+`AUTH_TEST_URL` is the browser origin; the optional request URL routes container requests internally without changing CSRF/callback expectations. The lifecycle suite exercises registration, session restoration, private-place isolation, profile/password changes, CSRF, sign-out and API JWTs. With `AUTH_TEST_MAIL_URL`, it also consumes captured reset/email-change links, checks reset-token reuse fails and verifies old API tokens stop after recovery. Without that URL, email steps are omitted; a passing public smoke test alone does not establish real inbox delivery.
+
+## Scheduled job verification
+
+Run the adapter/schedule regressions and the opt-in PostgreSQL suite. The latter checks that recent jobs exclude historical backfill rows, failed incremental work is retained, no-data checks advance the checked-through position and adjacent historical ranges compact while backfill resume still skips completed work.
+
+After deployment, verify real runs for all three sources using the installed services, record source-run results and inspect timer-triggered execution. Measure container memory with `podman stats`; confirm the container disappears after completion. Timer configuration alone is not proof of working ingestion. See [runtime validation](runtime-validation.md) and [operations](../deploy/jarvis/operations.md).
 
 ## Schema and recovery checks
 

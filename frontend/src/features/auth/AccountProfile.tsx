@@ -1,167 +1,196 @@
-import { useState } from "react"
+import { useId, useState } from "react"
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { useI18n } from "@/i18n/use-i18n"
 import { useAuthStore } from "./auth-store"
-import {
-  profileFields,
-  ProfileValidationError,
-  readProfile,
-  saveProfile,
-  type ProfileValues,
-} from "./profile-api"
+import { authClient, clearAccessToken } from "./auth-client"
+import { readProfile, saveProfile } from "./profile-api"
+import { AccountSecurity } from "./AccountSecurity"
 
-const autocomplete = {
-  username: "username",
-  firstName: "given-name",
-  lastName: "family-name",
-  email: "email",
-}
-
-export function AccountProfile({
-  subject,
-  securityUrl,
-}: {
-  subject: string
-  securityUrl: string
-}) {
+export function AccountProfile({ subject }: { subject: string }) {
   const { t } = useI18n()
+  const id = useId()
   const client = useQueryClient()
-  const [draft, setDraft] = useState<ProfileValues>({})
+  const [draft, setDraft] = useState<string | null>(null)
+  const [emailDraft, setEmailDraft] = useState<string | null>(null)
+  const [emailNotice, setEmailNotice] = useState(false)
   const queryKey = ["account-profile", subject]
+  const emailEnabled = useAuthStore((state) => state.config?.emailEnabled)
   const profile = useQuery({
     queryKey,
-    queryFn: ({ signal }) => readProfile(subject, signal),
+    queryFn: () => readProfile(subject),
     gcTime: 0,
     staleTime: 0,
     retry: false,
-    refetchOnWindowFocus: false,
   })
   const save = useMutation({
-    mutationFn: (changes: ProfileValues) => saveProfile(subject, changes),
+    mutationFn: (name: string) => saveProfile(subject, name),
     retry: false,
     onSuccess: (saved) => {
       const { user } = useAuthStore.getState()
       if (user?.subject !== subject) return
+      clearAccessToken()
       client.setQueryData(queryKey, saved)
-      setDraft({})
+      setDraft(null)
       useAuthStore.setState({
-        user: {
-          ...user,
-          email: saved.email,
-          name:
-            [saved.firstName, saved.lastName].filter(Boolean).join(" ") ||
-            saved.username ||
-            user.name,
-        },
+        user: { ...user, name: saved.name, email: saved.email },
       })
-      void client.invalidateQueries({ queryKey })
     },
   })
+  const changeEmail = useMutation({
+    mutationFn: async (newEmail: string) => {
+      await readProfile(subject)
+      const { error } = await authClient.changeEmail({
+        newEmail,
+        callbackURL: window.location.origin + "/account",
+      })
+      if (error) throw new Error("Email change failed")
+    },
+    onSuccess: () => setEmailNotice(true),
+  })
   const details = profile.data
-  const securityLink = (
-    <Button asChild variant="outline" className="mt-5" size="lg">
-      <a href={securityUrl} target="_blank" rel="noopener noreferrer">
-        {t("securitySettings")}
-      </a>
-    </Button>
-  )
-  if (!details) {
-    return (
-      <>
-        {profile.isError ? (
-          <div role="alert">
-            {t("accountFailed")}{" "}
-            <Button variant="link" onClick={() => void profile.refetch()}>
-              {t("retry")}
-            </Button>
-          </div>
-        ) : (
-          <p role="status">{t("profileLoading")}</p>
-        )}
-        {securityLink}
-      </>
+  if (!details)
+    return profile.isError ? (
+      <div role="alert">
+        {t("accountFailed")}{" "}
+        <Button variant="link" onClick={() => void profile.refetch()}>
+          {t("retry")}
+        </Button>
+      </div>
+    ) : (
+      <p role="status">{t("profileLoading")}</p>
     )
-  }
-
-  const changes: ProfileValues = {}
-  for (const field of profileFields) {
-    if (draft[field] !== undefined && draft[field] !== (details[field] ?? ""))
-      changes[field] = draft[field]
-  }
-  const error =
-    save.error instanceof ProfileValidationError ? save.error : undefined
   return (
-    <form
-      aria-labelledby="profile-title"
-      onSubmit={(event) => {
-        event.preventDefault()
-        if (!save.isPending && Object.keys(changes).length) save.mutate(changes)
-      }}
-    >
-      <h2 id="profile-title">{t("profileDetails")}</h2>
-      <fieldset disabled={save.isPending} className="grid gap-4 sm:grid-cols-2">
-        {profileFields.map((field) => {
-          const metadata = details.userProfileMetadata.attributes.find(
-            (attr) => attr.name === field
-          )
-          if (!metadata) return null
-          return (
+    <div className="divide-y divide-border">
+      <section aria-labelledby={id + "-profile"} className="pb-6">
+        <h2 id={id + "-profile"}>{t("profileDetails")}</h2>
+        <div className="grid gap-5 sm:grid-cols-2">
+          <form
+            method="post"
+            action="/auth/update-user"
+            aria-label={t("displayName")}
+            onSubmit={(event) => {
+              event.preventDefault()
+              if (!save.isPending) save.mutate(draft ?? details.name)
+            }}
+          >
             <label
-              key={field}
-              className={
-                field === "email" || field === "username" ? "sm:col-span-2" : ""
-              }
+              htmlFor={id + "-name"}
+              className="mb-1.5 block text-sm font-medium"
             >
-              <span className="mb-1 block text-sm font-medium">{t(field)}</span>
+              {t("displayName")}
+            </label>
+            <Input
+              id={id + "-name"}
+              name="name"
+              autoComplete="name"
+              value={draft ?? details.name}
+              required
+              maxLength={100}
+              className="h-10 text-base md:text-sm [@media(pointer:coarse)]:min-h-12"
+              onChange={(event) => {
+                setDraft(event.currentTarget.value)
+                save.reset()
+              }}
+            />
+            <Button
+              type="submit"
+              className="mt-3 h-9 px-3 [@media(pointer:coarse)]:min-h-12"
+              disabled={save.isPending}
+            >
+              {t(save.isPending ? "profileSaving" : "profileSave")}
+            </Button>
+            {save.isSuccess && (
+              <p role="status" className="mt-2 text-sm">
+                {t("profileSaved")}
+              </p>
+            )}
+            {save.isError && (
+              <p role="alert" className="mt-2 text-sm text-destructive">
+                {t("profileSaveFailed")}
+              </p>
+            )}
+          </form>
+          {emailEnabled ? (
+            <form
+              method="post"
+              action="/auth/change-email"
+              aria-label={t("email")}
+              onSubmit={(event) => {
+                event.preventDefault()
+                if (!changeEmail.isPending)
+                  changeEmail.mutate(emailDraft ?? details.email)
+              }}
+            >
+              <label
+                htmlFor={id + "-email"}
+                className="mb-1.5 block text-sm font-medium"
+              >
+                {t("email")}
+              </label>
               <Input
-                name={field}
-                autoComplete={autocomplete[field]}
-                type={field === "email" ? "email" : "text"}
-                value={draft[field] ?? details[field] ?? ""}
-                required={metadata.required}
-                readOnly={metadata.readOnly}
-                aria-invalid={error?.field === field || undefined}
-                aria-describedby={
-                  error?.field === field ? "profile-error" : undefined
-                }
-                className="h-10 read-only:bg-muted read-only:text-muted-foreground"
+                id={id + "-email"}
+                name="newEmail"
+                type="email"
+                autoComplete="email"
+                required
+                spellCheck={false}
+                autoCapitalize="none"
+                autoCorrect="off"
+                value={emailDraft ?? details.email}
+                className="h-10 text-base md:text-sm [@media(pointer:coarse)]:min-h-12"
                 onChange={(event) => {
-                  setDraft({ ...draft, [field]: event.currentTarget.value })
-                  save.reset()
+                  setEmailDraft(event.currentTarget.value)
+                  changeEmail.reset()
+                  setEmailNotice(false)
                 }}
               />
-            </label>
-          )
-        })}
-      </fieldset>
-      {securityLink}
-      <div className="mt-5 flex flex-wrap items-center gap-3">
-        <Button
-          type="submit"
-          size="lg"
-          disabled={save.isPending || !Object.keys(changes).length}
-        >
-          {t(save.isPending ? "profileSaving" : "profileSave")}
-        </Button>
-        <span role="status" className="text-sm">
-          {save.isSuccess && t("profileSaved")}
-        </span>
+              <Button
+                type="submit"
+                className="mt-3 h-9 px-3 [@media(pointer:coarse)]:min-h-12"
+                disabled={
+                  changeEmail.isPending ||
+                  (emailDraft ?? details.email) === details.email
+                }
+              >
+                {t("changeEmail")}
+              </Button>
+              {emailNotice && (
+                <p role="status" className="mt-2 text-sm">
+                  {t("emailChangeSent")}
+                </p>
+              )}
+              {changeEmail.isError && (
+                <p role="alert" className="mt-2 text-sm text-destructive">
+                  {t("profileSaveFailed")}
+                </p>
+              )}
+            </form>
+          ) : (
+            <div>
+              <label
+                htmlFor={id + "-email"}
+                className="mb-1.5 block text-sm font-medium"
+              >
+                {t("email")}
+              </label>
+              <Input
+                id={id + "-email"}
+                name="email"
+                type="email"
+                autoComplete="email"
+                value={details.email}
+                readOnly
+                className="h-10 text-base text-muted-foreground md:text-sm"
+              />
+            </div>
+          )}
+        </div>
+      </section>
+      <div className="pt-6">
+        <AccountSecurity subject={subject} />
       </div>
-      {save.isError && (
-        <p
-          id="profile-error"
-          role="alert"
-          className="mt-2 text-sm text-destructive"
-        >
-          {error?.emailTaken
-            ? t("profileEmailTaken")
-            : error?.field
-              ? t("profileFieldInvalid", { field: t(error.field) })
-              : t("profileSaveFailed")}
-        </p>
-      )}
-    </form>
+    </div>
   )
 }

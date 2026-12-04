@@ -7,13 +7,21 @@ from datetime import datetime
 
 from sqlalchemy import text
 
-from backend.models.database import session_scope
-from backend.platform.adapters import ADAPTERS
-from backend.platform.sync import run_source
 
 
 def main():
-    parser = argparse.ArgumentParser(description=__doc__)
+    # Load settings before importing the engine. Scheduled local jobs have no shell env.
+    bootstrap = argparse.ArgumentParser(add_help=False)
+    bootstrap.add_argument("--env-file")
+    settings, _ = bootstrap.parse_known_args()
+    if settings.env_file:
+        from dotenv import load_dotenv
+        load_dotenv(settings.env_file, override=True)
+    from backend.models.database import session_scope
+    from backend.platform.adapters import ADAPTERS
+    from backend.platform.sync import run_source
+
+    parser = argparse.ArgumentParser(description=__doc__, parents=[bootstrap])
     commands = parser.add_subparsers(dest="command", required=True)
     for name in ("backfill", "sync"):
         command = commands.add_parser(name)

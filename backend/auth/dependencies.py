@@ -4,7 +4,7 @@ from fastapi import Depends
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 
 from backend.api.errors import fail
-from backend.auth.keycloak import AuthError, auth_mode, demo_user, validate_access_token
+from backend.auth.session import AuthError, auth_mode, demo_user, validate_access_token
 
 
 def current_user(

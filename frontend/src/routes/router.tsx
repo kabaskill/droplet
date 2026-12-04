@@ -1,6 +1,7 @@
 import { ErrorScreen } from "@/components/app/AppErrorBoundary"
 import { NotFound } from "@/routes/NotFound"
 import {
+  lazyRouteComponent,
   createRootRoute,
   createRoute,
   createRouter,
@@ -17,6 +18,14 @@ const rootRoute = createRootRoute({
   notFoundComponent: NotFound,
 })
 const routeTree = rootRoute.addChildren([
+  createRoute({
+    getParentRoute: () => rootRoute,
+    path: "/admin",
+    component: lazyRouteComponent(
+      () => import("@/features/admin/AdminPage"),
+      "AdminPage"
+    ),
+  }),
   ...(["/", "/account", "/trends"] as const).map((path) =>
     createRoute({
       getParentRoute: () => rootRoute,

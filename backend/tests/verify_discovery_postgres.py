@@ -93,7 +93,7 @@ def verify(engine):
 
     try:
         with patch("backend.api.water_routes.session_scope", test_session), patch.dict(
-            os.environ, {"AUTH_MODE": "keycloak"}
+            os.environ, {"AUTH_MODE": "better-auth"}
         ), patch(
             "backend.auth.dependencies.validate_access_token",
             return_value={"subject": "checkpoint5-test-a"},

@@ -1,6 +1,6 @@
 # API
 
-The local API is `http://127.0.0.1:15000`. Interactive documentation is at `/api/docs`; `/api/openapi.json` describes the running routes. Environmental reads are public. Saved places and `/api/auth/me` require a session when `AUTH_MODE=keycloak`.
+The local API is `http://127.0.0.1:15000`. Interactive documentation is at `/api/docs`; `/api/openapi.json` describes the running routes. Environmental reads are public. Saved places and `/api/auth/me` require a session when `AUTH_MODE=better-auth`.
 
 ```mermaid
 flowchart LR
@@ -56,13 +56,13 @@ No history does not mean a measured zero. First/last coverage dates do not prove
 ## Discovery and account routes
 
 - `GET /api/discovery/map/stations?bbox=west,south,east,north&topic=all`: active stations and stored readings within a valid WGS84 rectangle. Up to 1,000 stations, with `truncated` when more exist; topic filtering happens before the limit. Results interleave providers so a dense weather catalogue cannot hide every river or air station. No provider requests.
-- `GET /api/discovery/map/places?bbox=west,south,east,north&zoom=5`: up to 200 active places in the visible bounds, ordered by population. Below zoom 9, one place per municipality. `truncated` means zooming can reveal more. Bounds must be finite, ordered WGS84 coordinates; queries have a five-second timeout.
+- `GET /api/discovery/map/places?bbox=west,south,east,north&zoom=5`: up to 200 active places in the visible bounds, ordered by population. Canonical municipality labels are selected independently of viewport/zoom; smaller districts remain searchable. An optional `topic` adds bounded, cached city status summaries. `truncated` means zooming can reveal more. Bounds must be finite, ordered WGS84 coordinates; queries have a five-second timeout.
 - `GET /api/discovery/search?q=...`: local place search; 2–100 characters, up to 12 results.
 - `GET /api/discovery/locations/{place_id}?topic=all`: place, stations, topic selection and boundary. A single topic is also supported; `metadata=1` returns the place only.
 - `GET /api/discovery/stations/{station_id}`: active discovery station and readings.
 - `GET /api/discovery/stations/{station_id}/air-history`: bounded compatibility air history, not a substitute for the general observation API.
 - `GET /api/discovery/basemap.pmtiles`: map archive with HTTP range support.
-- `GET /api/auth/config`: public auth mode, Keycloak URL, realm and client for email sign-in.
+- `GET /api/auth/config`: runtime auth mode, same-origin auth path and email capability flag.
 - `GET /api/auth/me`: current authenticated account.
 - `GET /api/water/places`: the current user's saved places.
 - `PUT /api/water/places/{place_id}`: save a place; `{"isDefault":true}` also makes it the default. False unpins it. An empty body object preserves an existing default state.
@@ -73,6 +73,8 @@ The saved-place response keeps the field name `regionId` for compatibility. Only
 Errors contain `code` and `error`, with `issues` for validation failures. Typical statuses are 400/422 for invalid requests, 401 for missing/invalid authentication, 404 for unknown entities and 503 for unavailable data. Private account/save responses use `private, no-store` and vary by Authorization.
 
 `GET /healthz` checks the API process. `GET /readyz` checks PostgreSQL, PostGIS and required migration columns. Neither proves providers are fresh.
+
+Account/session and administrator endpoints are served by Better Auth under `/auth`, not by FastAPI. `/auth/get-session`, `/auth/token`, email registration/sign-in and `/auth/admin/*` have independent session/CSRF/role checks; see [sign-in](sign-in.md).
 
 ## Generated frontend types
 

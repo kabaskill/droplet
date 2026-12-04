@@ -1,49 +1,48 @@
 # Sign-in and accounts
 
-The map, readings, history and assessments are public. Signing in enables saved/default places and account settings. There is no professional role or paid tier in the current app.
+Public browsing, readings, history and assessments do not require an account. Better Auth provides email/password registration, cookie sessions and account management through the same-origin `/auth` path. The React app owns the sign-in and account forms.
 
 ```mermaid
 sequenceDiagram
     participant Browser
-    participant API
-    participant Keycloak
-    Browser->>API: Read public auth configuration
-    Browser->>Keycloak: Sign in with PKCE S256
-    Keycloak-->>Browser: Validated callback and access token
-    Browser->>API: Saved-place request with bearer token
-    API->>API: Check signature, issuer, expiry and client identity
-    API-->>Browser: Data for token subject only
+    participant Auth as Better Auth
+    participant API as FastAPI
+    participant DB as PostgreSQL
+    Browser->>Auth: Register or sign in
+    Auth->>DB: Store user and session
+    Auth-->>Browser: HttpOnly session cookie
+    Browser->>Auth: Request short-lived API token
+    Auth-->>Browser: EdDSA JWT with session ID
+    Browser->>API: Private request with bearer token
+    API->>API: Validate signature, issuer, audience and expiry
+    API->>DB: Check active session and account
+    API-->>Browser: Data scoped to authenticated subject
 ```
 
-## Session and private data
+## Sessions and private data
 
-The defaults are realm `droplet` and public client `droplet-frontend`. `KEYCLOAK_PUBLIC_URL` is the browser-facing URL and token issuer base. `KEYCLOAK_URL` is the API's route to Keycloak keys. Both must refer to the same realm.
+Better Auth runs as a small Node 24 service with a two-connection PostgreSQL pool. Its tables are `auth_users`, `auth_accounts`, `auth_sessions`, `auth_verifications`, `auth_jwks` and `auth_admin_audit`. Passwords are hashed by Better Auth; passwords and session tokens are never written to audit entries.
 
-The browser uses Keycloak's JavaScript adapter, PKCE S256 and state validation. Access tokens are held in application memory. The API validates RS256 signatures, issuer, expiry, subject and the expected audience or authorized-party client. It does not trust a user ID supplied in a save request.
+Sessions expire after seven days and are renewed after one day of activity. The browser requests five-minute Ed25519 JWTs for private FastAPI requests. The API requires `sub`, `sid`, `iss`, `aud`, `iat` and `exp`, verifies the configured issuer and `droplet-api` audience, and checks the session/account in PostgreSQL on every private request. Disabling an account or revoking a session therefore invalidates its API access immediately, even before JWT expiry.
 
-A pending save is retained in session storage with its login state and applied only after the matching callback succeeds. Restricted browser storage can prevent this convenience without preventing sign-in. Full reloads do not run a separate silent SSO check; choosing Sign in can reuse a Keycloak session.
+Cookies are HttpOnly and Secure on the public HTTPS deployment. State-changing auth requests validate the trusted origin. The public proxy must preserve the external host and HTTPS scheme. Keep `BETTER_AUTH_URL` and `AUTH_ISSUER` consistent; `AUTH_JWKS_URL` is an internal address, not the browser-facing issuer. API tokens stay in application memory.
 
-`AUTH_MODE=demo` uses one shared demo identity. It is useful for local demonstrations, not per-user isolation. Unrecognized auth modes fall back to Keycloak.
+`AUTH_MODE=demo` uses a shared development identity and must not be used on public deployments. Other values select Better Auth. Saved places are keyed by the authenticated subject, never a user ID supplied by the browser.
 
-## Profile and credentials
+## Profile, passwords and email
 
-Account reads editable profile fields and their permissions from Keycloak, then submits changes using the user's session. Keycloak controls which fields can change. Password and security opens Keycloak's credential settings. Credentials are not stored in Droplet's observation database.
+Account has independent name and email fields and an embedded password visibility control. Users can change their password by providing the current one. Email changes and password recovery require a configured SMTP transport and sender, plus `AUTH_EMAIL_ENABLED=true` in the API configuration. Registration and ordinary password sign-in work without email delivery; registration does not currently require verification.
 
-## Email sign-in
+The public deployment currently has account email disabled. The isolated test environment sends recovery and email-change messages to Mailpit. Mailpit captures test messages; it is not production inbox delivery. SMTP delivery, recovery alternatives and monitoring remain future work.
 
-Users sign in with their email and password through Keycloak. Registration and password reset use the same login theme. External sign-in providers are not offered. Keep identity providers disabled in the realm for this release.
+## Administration
 
-## Login theme
+Administrators open `/admin` directly; the sidebar does not advertise it. Hiding navigation is only a presentation choice: server-side checks protect every administration endpoint. The panel supports user search, role changes, disabling/reactivating accounts and session revocation. Actions are audited, self-lockout is blocked and a database trigger protects the last active administrator. User deletion, impersonation and unrestricted password setting are disabled.
 
-`frontend/theme` builds the Keycloakify theme using Droplet's tokens, font and shared controls. It stays outside the map application bundle.
+Grant the first administrator only after the account exists:
 
 ```sh
-podman build -f infrastructure/keycloak.Dockerfile -t localhost/droplet-keycloak:v2 .
-podman compose --env-file .env.local up -d --force-recreate --no-deps keycloak
+podman exec droplet-auth node src/admin.ts existing-account@example.com
 ```
 
-A fresh realm import selects the theme. Existing realms are not overwritten by startup import: choose **droplet** under **Realm settings → Themes → Login theme**. Preserve the realm and user subjects when rebuilding; saved places depend on those subjects.
-
-For a standalone theme build, install the Node/Bun dependencies and Maven/Java toolchain, then run `bun run build:theme` in `frontend`. Output: `frontend/theme/dist_keycloak/droplet-login.jar`.
-
-See [local setup](local-development.md) and [authentication code](../frontend/src/features/auth/keycloak.ts).
+See [configuration](configuration.md), [testing](testing.md), [auth service](../auth/src/auth.ts) and [API verification](../backend/auth/session.py).

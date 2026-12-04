@@ -1,22 +1,18 @@
-import type { MessageKey } from "@/i18n/messages"
 import { create } from "zustand"
-
+import type { MessageKey } from "@/i18n/messages"
 import {
-  initializeKeycloakSession,
-  loginWithKeycloak,
-  logoutFromKeycloak,
-} from "@/features/auth/keycloak"
-import {
-  fetchAuthConfig,
-  type AuthConfig,
-  type AuthMode,
-} from "@/features/auth/auth-config"
+  readSession,
+  signedInSession,
+  signOut,
+  clearAccessToken,
+} from "./auth-client"
+import { fetchAuthConfig, type AuthConfig, type AuthMode } from "./auth-config"
 import type {
   AuthStatus,
   AuthUser,
   LoginIntent,
   PlaceSaveIntent,
-} from "@/features/auth/types"
+} from "./types"
 
 type AuthState = {
   config: AuthConfig | null
@@ -31,80 +27,85 @@ type AuthState = {
   token: string | null
   user: AuthUser | null
 }
-
-const demoUser: AuthUser = {
+const demoUser = {
   email: "demo@droplet.local",
   name: "Droplet Demo",
   subject: "demo-user",
 }
+let initialization: Promise<void> | null = null
 
 export const useAuthStore = create<AuthState>((set, get) => ({
   config: null,
   error: null,
   pendingSave: null,
-  initialize: async () => {
-    set({ error: null, status: "loading" })
-    try {
-      const config = await fetchAuthConfig()
-      set({ config, mode: config.authMode })
-      if (config.authMode === "demo") {
-        set({ status: "authenticated", token: "demo-token", user: demoUser })
-        return
-      }
-      const session = await initializeKeycloakSession(config)
-      set({
-        status: session.user ? "authenticated" : "unauthenticated",
-        pendingSave: session.pendingSave,
-        token: session.token,
-        user: session.user,
-      })
-    } catch {
-      set({
-        error: "authFailed",
-        status: "unauthenticated",
-        token: null,
-        user: null,
-      })
-    }
-  },
-  login: async (intent) => {
-    try {
-      const config = get().config ?? (await fetchAuthConfig())
-      set({ config, mode: config.authMode, error: null })
-      if (config.authMode === "demo") {
-        set({
-          error: null,
-          status: "authenticated",
-          pendingSave: intent?.savePlace ?? null,
-          token: "demo-token",
-          user: demoUser,
-        })
-        return
-      }
-
-      await initializeKeycloakSession(config)
-      await loginWithKeycloak(config, intent)
-    } catch {
-      set({ error: "loginFailed" })
-    }
-  },
-  logout: async () => {
-    if (get().mode === "keycloak") {
-      try {
-        await logoutFromKeycloak()
-      } catch {
-        set({ error: "logoutFailed" })
-        return
-      }
-    }
-
-    set({ error: null, status: "unauthenticated", token: null, user: null })
-  },
-  mode: "keycloak",
-  rejectSession: (message) => {
-    set({ error: message, status: "unauthenticated", token: null, user: null })
-  },
+  mode: "better-auth",
   status: "loading",
   token: null,
   user: null,
+  initialize: () => {
+    initialization ??= (async () => {
+      try {
+        const config = await fetchAuthConfig()
+        set({ config, mode: config.authMode })
+        if (config.authMode === "demo") {
+          set({ status: "authenticated", token: "demo-token", user: demoUser })
+          return
+        }
+        const session = await readSession()
+        set({
+          ...session,
+          status: session.user ? "authenticated" : "unauthenticated",
+          error: null,
+        })
+      } catch {
+        set({
+          status: "unauthenticated",
+          error: "authFailed",
+          token: null,
+          user: null,
+        })
+        initialization = null
+      }
+    })()
+    return initialization
+  },
+  // Called after Better Auth verifies credentials, or directly in demo mode.
+  login: async (intent) => {
+    if (get().mode === "demo") {
+      set({
+        status: "authenticated",
+        token: "demo-token",
+        user: demoUser,
+        pendingSave: intent?.savePlace ?? null,
+        error: null,
+      })
+    } else {
+      const session = await signedInSession(intent)
+      set({ ...session, status: "authenticated", error: null })
+    }
+  },
+  logout: async () => {
+    try {
+      if (get().mode === "better-auth") await signOut()
+      set({
+        status: "unauthenticated",
+        token: null,
+        user: null,
+        pendingSave: null,
+        error: null,
+      })
+    } catch {
+      set({ error: "logoutFailed" })
+    }
+  },
+  rejectSession: (error) => {
+    clearAccessToken()
+    set({
+      error,
+      status: "unauthenticated",
+      token: null,
+      user: null,
+      pendingSave: null,
+    })
+  },
 }))

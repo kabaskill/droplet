@@ -1,4 +1,4 @@
-import { refreshKeycloakToken } from "@/features/auth/keycloak"
+import { refreshAccessToken } from "@/features/auth/auth-client"
 import { useAuthStore } from "@/features/auth/auth-store"
 
 export const WATER_VIEW_VERSION = "water-weather/3"
@@ -37,9 +37,9 @@ export async function waterRequest<T>(
   if (privateRequest) {
     const auth = useAuthStore.getState()
     let token = auth.token
-    if (auth.mode === "keycloak") {
+    if (auth.mode === "better-auth") {
       try {
-        token = await refreshKeycloakToken()
+        token = await refreshAccessToken()
       } catch {
         token = null
       }

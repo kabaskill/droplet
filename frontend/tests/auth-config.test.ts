@@ -4,10 +4,9 @@ import { fetchAuthConfig } from "../src/features/auth/auth-config.ts"
 
 const originalFetch = globalThis.fetch
 const config = {
-  authMode: "keycloak",
-  clientId: "droplet-frontend",
-  realm: "droplet",
-  url: "https://identity.example/auth",
+  authMode: "better-auth",
+  url: "/auth",
+  emailEnabled: false,
 }
 afterEach(() => {
   globalThis.fetch = originalFetch
@@ -37,7 +36,7 @@ test("rejects incomplete and invalid runtime configuration", async () => {
     null,
     {},
     { ...config, authMode: "other" },
-    { ...config, realm: "" },
+    { ...config, emailEnabled: "yes" },
     { ...config, url: "javascript:alert(1)" },
   ]) {
     respond(payload)

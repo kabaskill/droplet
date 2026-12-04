@@ -13,7 +13,7 @@ flowchart LR
     City --> Marker[Select a map station]
 ```
 
-Places can also be selected directly from map labels or the sidebar search. Stations load without a search; pan or zoom to load stations in another area. Topic filters narrow the markers. Hover for a preview, or tap/select a station to pin it; View station opens details and View trends opens its history.
+Places can also be selected directly from map labels or the sidebar search. Station markers appear only after selecting a place, using its nearby candidates. Before selection, canonical municipality labels and topic status summaries keep the map useful without overlapping station labels. Topic filters narrow the markers. Hover for a preview, or tap/select a station to pin it; View station opens details and View trends opens its history.
 
 Search covers cities, towns, villages and other names in the imported German place index. Results include administrative context to distinguish duplicate names. The map and topic overview show nearby station readings, not a city-wide average.
 
@@ -55,7 +55,7 @@ Hover or keyboard focus reveals actions in desktop search results. Touchscreens 
 
 ## Account and preferences
 
-Account opens sign-in when needed. Signed-in users can edit profile fields allowed by Keycloak. Password and security opens Keycloak's credential settings.
+Account opens sign-in when needed. Signed-in users can edit their name and change their password in the app. Email changes and password recovery appear only when email capability is configured. Administrators open `/admin` directly for audited user/session management; there is no administration sidebar link.
 
 English/German and light/dark preferences are stored in the browser. Press **D** to switch theme when not editing a field. These preferences do not require an account.
 

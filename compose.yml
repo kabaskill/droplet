@@ -3,6 +3,7 @@ name: droplet-checkpoint-local
 services:
   postgres:
     image: docker.io/postgis/postgis:16-3.5-alpine
+    command: ["postgres", "-c", "max_connections=30", "-c", "shared_buffers=128MB", "-c", "work_mem=4MB", "-c", "maintenance_work_mem=32MB", "-c", "autovacuum_work_mem=32MB"]
     environment:
       POSTGRES_DB: droplet
       POSTGRES_USER: droplet
@@ -18,31 +19,14 @@ services:
       retries: 20
   redis:
     image: docker.io/library/redis:7-alpine
-    command: ["redis-server", "--appendonly", "yes"]
+    command: ["redis-server", "--appendonly", "no", "--save", "", "--maxmemory", "32mb", "--maxmemory-policy", "allkeys-lru"]
     ports:
       - "127.0.0.1:16379:6379"
-    volumes:
-      - redis_data:/data
     healthcheck:
       test: ["CMD", "redis-cli", "ping"]
       interval: 5s
       timeout: 5s
       retries: 20
-  keycloak:
-    image: localhost/droplet-keycloak:v2
-    build:
-      context: .
-      dockerfile: infrastructure/keycloak.Dockerfile
-    command: ["start-dev", "--import-realm"]
-    environment:
-      KC_BOOTSTRAP_ADMIN_USERNAME: local-admin
-      KC_BOOTSTRAP_ADMIN_PASSWORD: ${KEYCLOAK_ADMIN_PASSWORD:?Set a local development password}
-    ports:
-      - "127.0.0.1:18080:8080"
-    volumes:
-      - keycloak_data:/opt/keycloak/data
-      - ./infrastructure/keycloak:/opt/keycloak/data/import:ro,Z
+
 volumes:
   postgres_geo_data:
-  redis_data:
-  keycloak_data:

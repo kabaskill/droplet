@@ -12,7 +12,10 @@ export function LoginPage() {
   const mode = useAuthStore((state) => state.mode)
   const status = useAuthStore((state) => state.status)
 
-  if (status === "authenticated") {
+  if (
+    status === "authenticated" &&
+    !new URLSearchParams(window.location.search).has("token")
+  ) {
     return <Navigate to="/" />
   }
 

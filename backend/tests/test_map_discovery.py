@@ -79,6 +79,25 @@ class MapPostGISTests(unittest.TestCase):
         self.assertEqual(places[0]["latitude"], 50)
 
 
+    def test_neighbourhoods_are_searchable_but_never_replace_their_city_on_the_map(self):
+        from backend.repositories.discovery import search_places
+        with self.sessions() as session:
+            for name, longitude in (("Darmstadt", 10), ("Bessungen", 10.1)):
+                session.execute(text("""
+                    INSERT INTO discovery_locations(id,name,aliases,search_name,municipality,district,state,ags,population,geom,release_id,active)
+                    VALUES(:id,:name,'',lower(:name),'Darmstadt','','',:ags,100,ST_SetSRID(ST_Point(:lon,50),4326),'fixture',true)
+                """), dict(id=self.prefix+name,name=name,ags=self.prefix,lon=longitude))
+            self.assertTrue(any(place['name']=='Bessungen' for place in search_places(session,'Bessungen')))
+        for zoom in (5,10,16):
+            response=self.client.get('/api/discovery/map/places',params={'bbox':'9.9,49.9,10.2,50.1','zoom':zoom})
+            names=[place['name'] for place in response.json()['places']]
+            self.assertIn('Darmstadt',names)
+            self.assertNotIn('Bessungen',names)
+        # A neighbourhood inside the viewport must not become the canonical city
+        # just because the actual city centre is outside the viewport.
+        response=self.client.get('/api/discovery/map/places',params={'bbox':'10.05,49.9,10.2,50.1','zoom':16})
+        self.assertNotIn('Bessungen',[place['name'] for place in response.json()['places']])
+
     def test_stations_keep_zero_and_filter_topic_bounds_and_active_status(self):
         now = datetime.now(UTC).replace(microsecond=0)
         dataset = "dwd.hourly_temperature"

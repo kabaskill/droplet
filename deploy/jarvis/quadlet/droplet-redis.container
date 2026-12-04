@@ -1,5 +1,5 @@
 [Unit]
-Description=Droplet Redis cache and task broker
+Description=Droplet Redis snapshot cache
 Requires=projects-network.service
 After=projects-network.service
 
@@ -8,8 +8,7 @@ Image=docker.io/library/redis:7-alpine
 ContainerName=droplet-redis
 Pull=never
 Network=projects.network
-Volume=droplet-redis.volume:/data:Z
-Exec=redis-server --appendonly yes --save 60 1
+Exec=sh -c 'exec redis-server --appendonly no --maxmemory 32mb --maxmemory-policy allkeys-lru --save ""'
 HealthCmd=redis-cli ping
 HealthInterval=30s
 HealthRetries=5

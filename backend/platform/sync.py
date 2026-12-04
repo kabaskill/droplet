@@ -34,21 +34,43 @@ def expected_count(adapter, dataset, station, start, end):
     return int((end - start) / HOUR)
 
 
-def pending_windows(session, source):
+def pending_windows(session, source, *, backfill=False):
+    # Recent syncs only need failed recent work. Never materialize the millions
+    # of completed national backfill windows in the job's Python heap.
     rows = session.execute(text("""
-        SELECT w.* FROM synchronization_windows w JOIN monitoring_stations s ON s.id=w.station_id
-        WHERE s.source_id=:source AND
-            (w.status='failed' OR
-             (w.backfill AND w.status IN ('observed','partial','no_data','unavailable')))
+        SELECT w.station_id,w.dataset,min(w.start_at) start_at,max(w.end_at) end_at,
+               'failed' status,false backfill
+        FROM synchronization_windows w JOIN monitoring_stations s ON s.id=w.station_id
+        WHERE s.source_id=:source AND w.status='failed' AND NOT w.backfill
+        GROUP BY w.station_id,w.dataset
     """), {"source": source}).mappings()
     result = defaultdict(list)
     for row in rows:
         result[row["station_id"], row["dataset"]].append(row)
+    if backfill:
+        # PostgreSQL merges adjacent completed ranges before returning them.
+        # A resumed backfill still skips committed work without loading one row
+        # per station per historical hour/day into Python.
+        finished = session.execute(text("""
+            SELECT station_id,dataset,lower(span) start_at,upper(span) end_at,
+                   'observed' status,true backfill
+            FROM (
+                SELECT w.station_id,w.dataset,
+                       range_agg(tstzrange(w.start_at,w.end_at,'[)')) spans
+                FROM synchronization_windows w JOIN monitoring_stations s ON s.id=w.station_id
+                WHERE s.source_id=:source AND w.backfill
+                  AND w.status IN ('observed','partial','no_data','unavailable')
+                GROUP BY w.station_id,w.dataset
+            ) completed CROSS JOIN LATERAL unnest(spans) span
+        """), {"source": source}).mappings()
+        for row in finished:
+            result[row["station_id"], row["dataset"]].append(row)
     checkpoints = {
         (row.station_id, row.dataset): row.latest for row in session.execute(text("""
             SELECT w.station_id,w.dataset,max(w.end_at) latest
             FROM synchronization_windows w JOIN monitoring_stations s ON s.id=w.station_id
-            WHERE s.source_id=:source AND w.succeeded_at IS NOT NULL
+            WHERE s.source_id=:source AND
+                (w.succeeded_at IS NOT NULL OR w.status IN ('no_data','unavailable'))
             GROUP BY w.station_id,w.dataset
         """), {"source": source})
     }
@@ -75,6 +97,10 @@ def plan(source, adapter, stations, pending, checkpoints, start, end, available,
                 yield dataset, [station], lower, min(end, available), False
             # Align grouped UBA request bounds so every day's content is fetched once.
             chunk_start = lower if backfill else max(lower, available)
+            if adapter.grouped and not backfill:
+                # All stations share calendar-day requests, even when their
+                # checkpoints differ. Overlap is safe because writes are upserts.
+                chunk_start = max(available, chunk_start.replace(hour=0, minute=0, second=0, microsecond=0))
             finished = [(row["start_at"], row["end_at"]) for row in previous
                         if row["backfill"] and row["status"] != "failed"]
             for left, right in chunks(chunk_start, end, adapter.batch_size):
@@ -85,7 +111,9 @@ def plan(source, adapter, stations, pending, checkpoints, start, end, available,
                     continue
                 group = (dataset, left, right, None if adapter.grouped else station.provider_id)
                 groups[group].append(station)
-    for (dataset, left, right, _), group in sorted(groups.items()):
+    ordered = sorted(groups.items(), key=lambda item: (item[0][2], item[0][0], item[0][1], item[0][3] or ''),
+                     reverse=not backfill)
+    for (dataset, left, right, _), group in ordered:
         yield dataset, group, left, right, True
 
 
@@ -95,7 +123,9 @@ def run_source(source, *, years=None, until=None):
     # An incremental check can accept already-published records in the latest
     # completed hour. Overlapping windows collect later publications and revisions.
     cutoff = now - adapter.publication_delay if years else now
-    end = min(until or now, cutoff).astimezone(UTC).replace(minute=0, second=0, microsecond=0)
+    end = min(until or now, cutoff).astimezone(UTC).replace(second=0, microsecond=0)
+    if source != 'pegelonline':
+        end = end.replace(minute=0)
     span = timedelta(days=365 * years) if years else adapter.overlap
     backfill = years is not None
     mode = "backfill" if backfill else "sync"
@@ -166,7 +196,7 @@ def ingest(source, adapter, client, start, end, now, backfill, counts):
     available = min(end, available)
     with session_scope() as session:
         store_catalog(session, source, stations, now)
-        pending, checkpoints = pending_windows(session, source)
+        pending, checkpoints = pending_windows(session, source, backfill=backfill)
     for dataset, group, left, right, fetch in plan(
         source, adapter, stations, pending, checkpoints, start, end, available, backfill
     ):

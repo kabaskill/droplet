@@ -40,6 +40,6 @@ Light and dark surfaces are defined in `frontend/src/index.css`. The theme provi
 
 Keep focus indicators, error states and readable contrast in both themes. Keep explanatory text behind labelled disclosures when it is not needed for the first read. The map sidebar owns its vertical scrolling; station lists expand naturally. Daily tables may scroll horizontally on small screens but do not trap vertical page scrolling.
 
-Keycloak owns its forms and account console. The theme shares Droplet styling, and login requests pass the selected language. Existing realms need supported locales configured separately.
+Sign-in, registration, account and administrator forms are part of the React app and use its shared controls and bilingual message catalogues.
 
 Checks: [localization tests](../frontend/tests/i18n.test.ts), [theme provider](../frontend/src/components/theme-provider.tsx), [formatters](../frontend/src/i18n/core.ts).

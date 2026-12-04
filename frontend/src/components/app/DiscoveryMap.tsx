@@ -14,13 +14,7 @@ import { CityDetails } from "./CityDetails"
 import { MapControls } from "./MapControls"
 import { MapStationPreview } from "./MapStationPreview"
 import { MapStationDetails } from "./MapStationDetails"
-import {
-  boundsKey,
-  matchesTopic,
-  type MapPlaces,
-  type MapView,
-  type MapStations,
-} from "./map-data"
+import { boundsKey, type MapPlaces, type MapView } from "./map-data"
 import type { RenderPlaceActions } from "./PlaceActions"
 
 export function DiscoveryMap({
@@ -86,28 +80,25 @@ export function DiscoveryMap({
   }, [])
   const bbox = view ? boundsKey(view.bounds) : ""
   const places = useQuery({
-    queryKey: ["map-places", bbox, (view?.zoom ?? 5) >= 9],
+    queryKey: ["map-places", bbox, filterTopic],
     enabled: !!bbox,
     staleTime: 60_000,
     placeholderData: keepPreviousData,
     queryFn: ({ signal }) =>
       discoveryRequest<MapPlaces>(
-        `/map/places?bbox=${bbox}&zoom=${view?.zoom ?? 5}`,
+        `/map/places?bbox=${bbox}&zoom=${view?.zoom ?? 5}&topic=${filterTopic}`,
         signal
       ),
   })
-  const browsing = useQuery({
-    queryKey: ["map-stations", bbox, filterTopic],
-    enabled: !!bbox,
-    staleTime: 30_000,
-    placeholderData: keepPreviousData,
-    refetchInterval: 60_000,
-    queryFn: ({ signal }) =>
-      discoveryRequest<MapStations>(
-        `/map/stations?bbox=${bbox}&topic=${filterTopic}`,
-        signal
+  const mapPlaces = useMemo(
+    () =>
+      (places.data?.places ?? []).map((place) =>
+        place.summary?.topic === filterTopic
+          ? place
+          : { ...place, summary: undefined }
       ),
-  })
+    [places.data, filterTopic]
+  )
   const topic = inspection?.place === cityId ? inspection.topic : undefined
   const group = topic && city.data?.topics[topic]
   const source = city.data?.stations.find(
@@ -130,16 +121,19 @@ export function DiscoveryMap({
   }, [city.data, sourceTopic, group, source])
   const stations = useMemo(() => {
     if (sourceTopic) return candidates
-    const combined = new Map(
-      (browsing.data?.stations ?? []).map((station) => [station.id, station])
+    const visible = cityId
+      ? candidates.filter(
+          (station) =>
+            filterTopic === "all" || station.products.includes(filterTopic)
+        )
+      : []
+    if (
+      detail.data?.station &&
+      !visible.some((station) => station.id === detail.data.station.id)
     )
-    for (const station of candidates) combined.set(station.id, station)
-    if (detail.data?.station)
-      combined.set(detail.data.station.id, detail.data.station)
-    return [...combined.values()].filter((station) =>
-      matchesTopic(station, filterTopic)
-    )
-  }, [browsing.data, candidates, detail.data, filterTopic, sourceTopic])
+      return [...visible, detail.data.station]
+    return visible
+  }, [candidates, cityId, detail.data, filterTopic, sourceTopic])
   const previewStation = stations.find((station) => station.id === preview?.id)
   const activeId = preview?.pinned
     ? preview.id
@@ -153,10 +147,11 @@ export function DiscoveryMap({
     city,
     stations,
     activeId,
+    labelId: preview?.id,
     sourceId: sourceTopic ? source?.id : undefined,
     selectRef,
     hoverRef,
-    places: places.data?.places ?? [],
+    places: mapPlaces,
     placeRef,
     viewRef,
     topic: sourceTopic ?? filterTopic,
@@ -267,22 +262,7 @@ export function DiscoveryMap({
           }}
           unavailable={places.isError}
           previewOpen={!!previewStation}
-        >
-          {browsing.isError && (
-            <p
-              role="status"
-              className="pointer-events-auto rounded-lg border bg-card px-3 py-2 text-xs"
-            >
-              {t("mapStationsError")}
-              <button
-                className="ml-2 min-h-8 underline"
-                onClick={() => void browsing.refetch()}
-              >
-                {t("retry")}
-              </button>
-            </p>
-          )}
-        </MapControls>
+        />
         {mapError && (
           <p
             role="status"

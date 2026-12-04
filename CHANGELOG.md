@@ -1,5 +1,19 @@
 # Changelog
 
+## Main release — 4 December 2026
+
+- Preserved pre-merge `main` (`c8fa75fe`) on `legacy`, including the previous worker and identity implementation. Merged the optimized runtime into `main`.
+- Promoted the canonical Jarvis checkout at `~/projects/droplet`, with `:main` application images and matching service/timer definitions.
+- Retired the five temporary trial containers, their autostart definitions and the test SSH tunnel after public-site verification. Existing production data, auth settings and source schedules were retained.
+
+## optimized-v2 — 4 December 2026 (awaiting merge)
+
+- Deployed Better Auth and the optimized frontend/API on Jarvis after public HTTPS account and administrator integration checks. Removed the retired identity service, configuration, volume and old runtime images.
+- Replaced persistent Celery worker/Beat services with enabled systemd timers and disposable CLI containers. River/air imports run every 15 minutes; DWD archive checks remain twice daily. Redis is now only a bounded, non-persistent read cache.
+- Stopped loading historical backfill rows into regular syncs; compacted backfill recovery ranges in PostgreSQL, advanced empty checked-through windows, shared UBA day requests and prioritized newest data. River syncs retain minute precision.
+- Added regression checks for recovery/checkpoint behavior and verified real source imports on Jarvis. Updated runtime, account, deployment, testing and operations documentation.
+- Retained the isolated test environment; public email delivery and monitoring remain deferred.
+
 ## 0.2.0 — 29 November 2026
 
 ### Deployment

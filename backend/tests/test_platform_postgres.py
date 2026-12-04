@@ -15,7 +15,7 @@ from backend.api.app import create_app
 from backend.repositories.environment import cache_generation
 from backend.platform.adapters import Batch, Sample, Station
 from backend.platform.storage import record_window, store_catalog, store_samples
-from backend.platform.sync import run_source
+from backend.platform.sync import pending_windows, run_source
 
 DATABASE = os.getenv("DROPLET_TEST_DATABASE_URL")
 DAY = datetime(2026, 10, 16, tzinfo=UTC)
@@ -195,6 +195,29 @@ class PlatformPostGISTests(unittest.TestCase):
             """), {"station": self.station}).one()
             self.assertIsNotNone(checkpoint.succeeded_at)
             self.assertEqual(2, checkpoint.attempts)
+
+    def test_recent_sync_excludes_backfill_and_advances_empty_station_checks(self):
+        with self.sessions() as session:
+            for hour in range(48):
+                record_window(session, self.station, self.dataset, DAY + hour * HOUR,
+                              DAY + (hour + 1) * HOUR, 'observed', 1, backfill=True)
+            record_window(session, self.station, self.dataset, DAY - 2 * HOUR,
+                          DAY - HOUR, 'failed', backfill=True)
+            record_window(session, self.station, self.dataset, DAY + 49 * HOUR,
+                          DAY + 50 * HOUR, 'failed')
+            record_window(session, self.station, self.dataset, DAY + 50 * HOUR,
+                          DAY + 51 * HOUR, 'no_data')
+            pending, checkpoints = pending_windows(session, 'dwd')
+            key = self.station, self.dataset
+            self.assertEqual(1, len(pending[key]))
+            self.assertFalse(pending[key][0]['backfill'])
+            self.assertEqual(DAY + 49 * HOUR, pending[key][0]['start_at'])
+            self.assertEqual(DAY + 51 * HOUR, checkpoints[key])
+            resumed, _ = pending_windows(session, 'dwd', backfill=True)
+            complete = [window for window in resumed[key] if window['backfill']]
+            self.assertEqual(1, len(complete))
+            self.assertEqual((DAY, DAY + 48 * HOUR),
+                             (complete[0]['start_at'], complete[0]['end_at']))
 
     def test_resuming_backfill_skips_committed_stations(self):
         dataset = "dwd.hourly_temperature"

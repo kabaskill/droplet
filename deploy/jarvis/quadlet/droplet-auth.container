@@ -1,0 +1,30 @@
+[Unit]
+Description=Droplet Better Auth
+Requires=projects-network.service droplet-postgres.service
+After=projects-network.service droplet-postgres.service
+
+[Container]
+Image=localhost/droplet-auth:main
+ContainerName=droplet-auth
+Pull=never
+Network=projects.network
+EnvironmentFile=%h/services/config/droplet/auth.env
+Exec=node src/server.ts
+NoNewPrivileges=true
+ReadOnly=true
+Tmpfs=/tmp:rw,nodev,nosuid,size=32m
+LogDriver=journald
+HealthCmd=node -e "fetch('http://127.0.0.1:13000/readyz').then(r=>{if(!r.ok)process.exit(1)}).catch(()=>process.exit(1))"
+HealthInterval=30s
+HealthRetries=3
+HealthStartPeriod=20s
+HealthTimeout=10s
+
+[Service]
+Restart=on-failure
+RestartSec=5
+MemoryMax=384M
+TasksMax=256
+
+[Install]
+WantedBy=default.target

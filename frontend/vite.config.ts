@@ -33,6 +33,7 @@ export default defineConfig({
   },
   server: {
     proxy: {
+      "/auth": process.env.VITE_AUTH_PROXY_TARGET ?? "http://127.0.0.1:13000",
       "/api": process.env.VITE_API_PROXY_TARGET ?? "http://127.0.0.1:15000",
     },
   },

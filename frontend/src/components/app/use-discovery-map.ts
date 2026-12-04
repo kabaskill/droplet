@@ -24,6 +24,7 @@ export function useDiscoveryMap({
   city,
   stations,
   activeId,
+  labelId,
   sourceId,
   selectRef,
   places,
@@ -37,6 +38,7 @@ export function useDiscoveryMap({
   city: { data?: Discovery }
   stations: NearbyStation[]
   activeId?: string | null
+  labelId?: string
   sourceId?: string
   selectRef: React.RefObject<(id: string) => void>
   places: Location[]
@@ -148,7 +150,7 @@ export function useDiscoveryMap({
         source: "places",
         paint: {
           "circle-radius": 3,
-          "circle-color": "#65766e",
+          "circle-color": ["get", "statusColor"],
           "circle-stroke-width": 1.5,
           "circle-stroke-color": "#ffffff",
         },
@@ -158,7 +160,7 @@ export function useDiscoveryMap({
         type: "symbol",
         source: "places",
         layout: {
-          "text-field": ["get", "name"],
+          "text-field": ["get", "label"],
           "text-font": ["Noto Sans Regular"],
           "text-size": 12,
           "text-offset": [0, 0.8],
@@ -166,10 +168,14 @@ export function useDiscoveryMap({
           "symbol-sort-key": ["get", "rank"],
         },
         paint: {
-          "text-color": "#475e55",
+          "text-color": ["get", "statusColor"],
           "text-halo-color": "#f3f5f4",
           "text-halo-width": 2,
         },
+      })
+      const placePopup = new maplibregl.Popup({
+        closeButton: false,
+        closeOnClick: true,
       })
       for (const layer of ["place-points", "place-labels"]) {
         m.on("click", layer, (e) => {
@@ -182,11 +188,23 @@ export function useDiscoveryMap({
           const id = e.features?.[0]?.properties?.id
           if (id) placeRef.current(id)
         })
-        m.on("mouseenter", layer, () => {
+        m.on("mouseenter", layer, (event) => {
           m.getCanvas().style.cursor = "pointer"
+          const feature = event.features?.[0]
+          if (
+            feature?.geometry.type === "Point" &&
+            feature.properties?.statusText
+          )
+            placePopup
+              .setLngLat(feature.geometry.coordinates as [number, number])
+              .setText(
+                `${feature.properties.name}: ${feature.properties.statusText}`
+              )
+              .addTo(m)
         })
         m.on("mouseleave", layer, () => {
           m.getCanvas().style.cursor = ""
+          placePopup.remove()
         })
       }
       m.addSource("stations", {
@@ -282,7 +300,11 @@ export function useDiscoveryMap({
         type: "symbol",
         source: "stations",
         minzoom: 7,
-        filter: ["!", ["has", "point_count"]],
+        filter: [
+          "all",
+          ["!", ["has", "point_count"]],
+          ["==", ["get", "labelled"], true],
+        ],
         layout: {
           "text-field": [
             "step",
@@ -413,13 +435,15 @@ export function useDiscoveryMap({
         instance.setPaintProperty(layer.id, paintKey, value)
       }
     }
-    instance.setPaintProperty(
-      "place-labels",
-      "text-color",
-      dark ? surface.label : "#475e55"
-    )
+    instance.setPaintProperty("place-labels", "text-color", [
+      "get",
+      "statusColor",
+    ])
     instance.setPaintProperty("place-labels", "text-halo-color", surface.land)
-    instance.setPaintProperty("place-points", "circle-color", surface.label)
+    instance.setPaintProperty("place-points", "circle-color", [
+      "get",
+      "statusColor",
+    ])
     instance.setPaintProperty(
       "location-point",
       "circle-color",
@@ -467,6 +491,10 @@ export function useDiscoveryMap({
         properties: {
           id: station.id,
           selected: station.id === activeId,
+          labelled:
+            station.id === activeId ||
+            station.id === labelId ||
+            station.id === sourceId,
           source: station.id === sourceId,
           name: station.name,
           label:
@@ -516,6 +544,7 @@ export function useDiscoveryMap({
     stations,
     city.data,
     activeId,
+    labelId,
     sourceId,
     topic,
     locale,
@@ -535,10 +564,61 @@ export function useDiscoveryMap({
             type: "Point",
             coordinates: [place.longitude, place.latitude],
           },
-          properties: { id: place.id, name: place.name, rank },
+          properties: {
+            id: place.id,
+            name: place.name,
+            rank,
+            statusColor: place.summary
+              ? (resolvedTheme === "dark"
+                  ? {
+                      low: "#fca5a5",
+                      high: "#fca5a5",
+                      normal: "#86efac",
+                      good: "#86efac",
+                      moderate: "#fcd34d",
+                      poor: "#fca5a5",
+                      unknown: "#94a3b8",
+                      stale: "#94a3b8",
+                      missing: "#94a3b8",
+                    }
+                  : {
+                      low: "#b91c1c",
+                      high: "#b91c1c",
+                      normal: "#15803d",
+                      good: "#15803d",
+                      moderate: "#b45309",
+                      poor: "#b91c1c",
+                      unknown: "#64748b",
+                      stale: "#64748b",
+                      missing: "#64748b",
+                    }
+                )[place.summary.kind]
+              : mapSurfaceColors(resolvedTheme === "dark").label,
+            label:
+              place.name +
+              (place.summary?.kind === "low"
+                ? " ↓"
+                : place.summary?.kind === "high"
+                  ? " ↑"
+                  : place.summary?.kind === "poor"
+                    ? " !"
+                    : ""),
+            statusText: place.summary
+              ? t(
+                  ("mapStatus" + place.summary.kind) as Parameters<typeof t>[0]
+                ) +
+                (place.summary.stationName
+                  ? " · " + place.summary.stationName
+                  : "") +
+                (place.summary.observedAt
+                  ? " · " +
+                    new Date(place.summary.observedAt).toLocaleString(locale)
+                  : "")
+              : "",
+          },
         })),
     })
-  }, [ready, places, selected])
+  }, [ready, places, selected, resolvedTheme, locale, t])
   const lat = focusStation?.latitude ?? city.data?.place.latitude
   const lon = focusStation?.longitude ?? city.data?.place.longitude
   useEffect(() => {

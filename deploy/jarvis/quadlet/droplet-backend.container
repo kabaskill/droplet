@@ -4,7 +4,7 @@ Requires=projects-network.service droplet-postgres.service droplet-redis.service
 After=projects-network.service droplet-postgres.service droplet-redis.service
 
 [Container]
-Image=localhost/droplet-backend:0.2.0
+Image=localhost/droplet-backend:main
 ContainerName=droplet-backend
 Pull=never
 Network=projects.network

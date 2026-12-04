@@ -130,6 +130,7 @@ export function MapControls({
             />
             {t("mapMultipleMeasurements")}
           </li>
+          <li>{t("mapCityStatusHelp")}</li>
           <li>{t("mapLegendSelection")}</li>
           <li>{t("mapLegendAge")}</li>
         </ul>
