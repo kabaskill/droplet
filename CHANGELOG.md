@@ -1,5 +1,11 @@
 # Changelog
 
+## Main release — 4 December 2026
+
+- Preserved pre-merge `main` (`c8fa75fe`) on `legacy`, including the previous worker and identity implementation. Merged the optimized runtime into `main`.
+- Promoted the canonical Jarvis checkout at `~/projects/droplet`, with `:main` application images and matching service/timer definitions.
+- Retired the five temporary trial containers, their autostart definitions and the test SSH tunnel after public-site verification. Existing production data, auth settings and source schedules were retained.
+
 ## optimized-v2 — 4 December 2026 (awaiting merge)
 
 - Deployed Better Auth and the optimized frontend/API on Jarvis after public HTTPS account and administrator integration checks. Removed the retired identity service, configuration, volume and old runtime images.

@@ -1,10 +1,10 @@
 # Jarvis operations
 
-The public `optimized-v2` runtime was activated on 4 December 2026. Better Auth and systemd ingestion jobs replace the retired identity and task-queue services. The branch is still separate from `main`. The measurement database was retained.
+The optimized public runtime was activated on 4 December 2026 and subsequently merged into `main`. Better Auth and systemd ingestion jobs replace the retired identity and task-queue services. The previous main release is archived on `legacy` at `c8fa75fe`. The measurement database was retained.
 
 ## Files and services
 
-- Source: `~/projects/droplet-optimized-trial`.
+- Source: `~/projects/droplet` on `main`.
 - Production configuration: `~/services/config/droplet/{backend,auth,postgres}.env`.
 - Maps and geography: `~/services/data/droplet/{maps,geography}`.
 - Quadlets: `~/.config/containers/systemd/droplet-*`.
@@ -12,7 +12,7 @@ The public `optimized-v2` runtime was activated on 4 December 2026. Better Auth 
 - Persistent public containers: `droplet-{frontend,backend,auth,postgres,redis}`.
 - Temporary job containers: `droplet-sync-<source>`; removed automatically after exit.
 
-The trial services have `-trial` suffixes and a separate account schema. They intentionally remain running for testing. Mailpit is trial-only; public account emails are disabled.
+The temporary trial services and Mailpit were removed after merging. Public account emails remain disabled. The inactive test schema is retained, but no running service depends on it.
 
 ## Scheduled imports
 
@@ -35,7 +35,7 @@ podman stats --no-stream
 podman ps --filter name=droplet-sync
 ```
 
-No ingestion container should remain between jobs. The service's own `MemoryPeak` is not a measurement of the separate Podman container cgroup. PostgreSQL/cache memory and the retained test stack are separate from ingestion memory.
+No ingestion container should remain between jobs. The service's own `MemoryPeak` is not a measurement of the separate Podman container cgroup. PostgreSQL/cache memory is separate from ingestion memory.
 
 ## Historical imports
 

@@ -1,23 +1,23 @@
 # Jarvis deployment
 
-The public site at [droplet.oguzkabasakal.com](https://droplet.oguzkabasakal.com/) runs the `optimized-v2` runtime as of 4 December 2026. This branch is deployed for validation and has not been merged into `main`. The existing weather database and geographic assets were retained.
+The public site at [droplet.oguzkabasakal.com](https://droplet.oguzkabasakal.com/) runs the optimized `main` runtime as of 4 December 2026. The previous main release is preserved on `legacy` at `c8fa75fe`. The existing weather database and geographic assets were retained.
 
 ## Services and paths
 
 Persistent containers are the frontend, one-process FastAPI API, Better Auth, PostgreSQL/PostGIS and a bounded Redis read cache. Three systemd timers start temporary ingestion containers. There is no separate worker, scheduler or task broker. The public proxy sends Droplet requests to the frontend, which routes `/api/*` to FastAPI and `/auth/*` to Better Auth.
 
-The deployed branch source is `~/projects/droplet-optimized-trial`. Private production configuration lives in `~/services/config/droplet/{backend,auth,postgres}.env`; maps remain under `~/services/data/droplet/maps`. Quadlets live in `~/.config/containers/systemd/`, timers and job templates in `~/.config/systemd/user/`.
+The production checkout is `~/projects/droplet` on `main`. Private production configuration lives in `~/services/config/droplet/{backend,auth,postgres}.env`; maps remain under `~/services/data/droplet/maps`. Quadlets live in `~/.config/containers/systemd/`, timers and job templates in `~/.config/systemd/user/`.
 
-The isolated trial containers remain available on loopback ports 18010 (app) and 18025 (Mailpit), reached through the laptop SSH tunnel. Their private environment is `trial.env` in the branch source directory. They read shared weather tables and use the restricted `droplet_optimized_test` schema for accounts/saves; production uses public auth tables. Keep those database search paths and issuers separate.
+The temporary trial containers, their autostart definitions and the laptop SSH tunnel were retired after the merge. Production uses public auth tables. The inactive test schema is retained separately; public services do not use it.
 
 ## Build and configure
 
-From the reviewed branch checkout:
+From `~/projects/droplet` after updating the reviewed `main` checkout:
 
 ```sh
-podman build -f deploy/jarvis/backend.Dockerfile -t localhost/droplet-backend:optimized-v2 .
-podman build -f deploy/jarvis/auth.Dockerfile -t localhost/droplet-auth:optimized-v2 .
-podman build -f deploy/jarvis/frontend.Dockerfile -t localhost/droplet-frontend:optimized-v2 .
+podman build -f deploy/jarvis/backend.Dockerfile -t localhost/droplet-backend:main .
+podman build -f deploy/jarvis/auth.Dockerfile -t localhost/droplet-auth:main .
+podman build -f deploy/jarvis/frontend.Dockerfile -t localhost/droplet-frontend:main .
 ```
 
 Use the [backend](backend.env.example), [auth](auth.env.example) and [database](postgres.env.example) templates. Generate a private random auth secret and keep it stable. Public `BETTER_AUTH_URL` is `https://droplet.oguzkabasakal.com`; the API issuer is that origin plus `/auth`. Public account email remains disabled pending a delivery decision. [Configuration](../../docs/configuration.md) explains the settings.
@@ -34,8 +34,8 @@ systemctl --user stop droplet-sync@{pegelonline,uba,dwd}.service
 Apply both application and authentication migrations using the new images:
 
 ```sh
-podman run --rm --network projects --env-file ~/services/config/droplet/backend.env localhost/droplet-backend:optimized-v2 python -m alembic upgrade head
-podman run --rm --network projects --env-file ~/services/config/droplet/auth.env localhost/droplet-auth:optimized-v2 node src/migrate.ts
+podman run --rm --network projects --env-file ~/services/config/droplet/backend.env localhost/droplet-backend:main python -m alembic upgrade head
+podman run --rm --network projects --env-file ~/services/config/droplet/auth.env localhost/droplet-auth:main node src/migrate.ts
 ```
 
 Install the service definitions and timers. The committed timers use defaults; render replacements with `scripts/ingestion_timers.py --env-file <private-settings> --output <directory>` when overriding schedules.
@@ -51,7 +51,7 @@ systemctl --user restart droplet-frontend.service
 systemctl --user enable --now droplet-sync-{pegelonline,uba,dwd}.timer
 ```
 
-A PostgreSQL restart can stop dependent trial services too; restart their auth, API and frontend if that environment is installed. On an existing installation, prefer restarting only components whose image/configuration changed. Quadlets' `WantedBy=default.target` starts persistent services with the user manager; ensure user lingering is enabled for unattended operation.
+On an existing installation, prefer restarting only components whose image/configuration changed. Quadlets' `WantedBy=default.target` starts persistent services with the user manager; ensure user lingering is enabled for unattended operation.
 
 Import [site.Caddyfile](site.Caddyfile) inside the existing public Caddy site, replacing only Droplet's handler. Preserve the external HTTPS scheme and hostname. Validate the complete configuration before restarting/reloading the outer proxy. Do not expose auth/database/cache container ports publicly.
 

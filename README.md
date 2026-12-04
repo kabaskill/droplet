@@ -4,7 +4,7 @@ Droplet shows river level, river flow, rainfall, air temperature and air quality
 
 Browsing is public. Sign in to save places, choose a default and manage your profile. The app supports English/German and light/dark themes.
 
-The `optimized-v2` runtime is live at [droplet.oguzkabasakal.com](https://droplet.oguzkabasakal.com/). Start with the [documentation index](docs/README.md).
+The optimized runtime from `main` is live at [droplet.oguzkabasakal.com](https://droplet.oguzkabasakal.com/). Start with the [documentation index](docs/README.md).
 
 - [Run locally](docs/local-development.md)
 - [User flows](docs/user-flows.md)

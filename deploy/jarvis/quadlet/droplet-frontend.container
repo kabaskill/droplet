@@ -4,7 +4,7 @@ Requires=droplet-auth.service droplet-backend.service projects-network.service
 After=droplet-auth.service droplet-backend.service projects-network.service
 
 [Container]
-Image=localhost/droplet-frontend:optimized-v2
+Image=localhost/droplet-frontend:main
 ContainerName=droplet-frontend
 Pull=never
 Network=projects.network

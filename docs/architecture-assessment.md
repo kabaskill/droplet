@@ -1,12 +1,12 @@
 # Architecture history and compatibility
 
-Droplet 0.2.0 introduced FastAPI and the normalized observation store on 29 November 2026. The `optimized-v2` branch replaces persistent ingestion processes with systemd jobs and replaces the separate heavyweight identity runtime with Better Auth. The optimized runtime is deployed on Jarvis; the branch remains separate from `main` until review and merge.
+Droplet 0.2.0 introduced FastAPI and the normalized observation store on 29 November 2026. The `optimized-v2` branch replaces persistent ingestion processes with systemd jobs and replaces the separate heavyweight identity runtime with Better Auth. The optimized runtime is merged into `main` and deployed on Jarvis. The `legacy` branch preserves pre-merge `main` at `c8fa75fe`, including the previous worker and identity implementation.
 
 ## Runtime
 
 The public frontend, FastAPI API and Better Auth service share the existing Caddy/Cloudflare route. PostgreSQL/PostGIS stores measurements, geography, accounts and saved places. Redis is an expendable read cache. Timers launch short-lived ingestion containers and no ingestion process remains between runs. See [architecture](architecture.md), [ingestion](ingestion.md) and [operations](../deploy/jarvis/operations.md).
 
-An isolated test frontend/API/auth stack remains available through the SSH tunnel. It reads shared public weather tables, but account and saved-place writes use the `droplet_optimized_test` schema and a restricted database role. Public authentication uses the public auth tables. Test and public issuers differ.
+The temporary trial containers and SSH tunnel were retired after the merge. Public authentication uses the public auth tables. The inactive isolated test schema is retained as data, but no production service depends on it. Legacy source is an archive, not a drop-in database/auth rollback.
 
 ## Compatibility boundary
 

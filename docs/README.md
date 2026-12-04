@@ -2,7 +2,7 @@
 
 Droplet shows environmental measurements near places in Germany. It explains recent changes, shows the station behind each reading, and provides history when records are available.
 
-These pages describe `optimized-v2`, deployed on Jarvis on 4 December 2026 and awaiting merge into `main`. The existing weather database and completed historical imports are retained.
+These pages describe the optimized runtime merged into `main` and deployed on Jarvis on 4 December 2026. The `legacy` branch preserves the previous release, including its original ingestion and identity code. The existing weather database and completed historical imports are retained.
 
 ## Start here
 

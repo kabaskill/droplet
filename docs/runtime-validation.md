@@ -1,6 +1,6 @@
 # Runtime validation — 4 December 2026
 
-Checks were run on Jarvis against `optimized-v2`, followed by the approved public-site cutover. The branch is deployed but remains unmerged into `main`. Worker repair commit: `befbede8`; auth verification commit: `064aa224`.
+Checks were run on Jarvis against `optimized-v2`, followed by the approved public-site cutover. This initial validation preceded the merge into `main`; the former main release was subsequently preserved on `legacy` at `c8fa75fe` and the temporary trial stack retired. Worker repair commit: `befbede8`; auth verification commit: `064aa224`.
 
 ## Ingestion
 

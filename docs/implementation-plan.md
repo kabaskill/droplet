@@ -1,6 +1,6 @@
 # Development scope
 
-The `optimized-v2` runtime is deployed on Jarvis. Its Better Auth transition, scheduled ingestion and initial source backfills are complete. This page describes the available app and work that can be evaluated next.
+The optimized runtime from `main` is deployed on Jarvis. Its Better Auth transition, scheduled ingestion and initial source backfills are complete. This page describes the available app and work that can be evaluated next.
 
 ## Available now
 
@@ -29,6 +29,6 @@ flowchart LR
     Document --> Commit[Make a logical commit]
 ```
 
-`optimized-v2` contains the running optimized implementation and remains unmerged into `main`. Use focused branches for new development and preserve unrelated changes. Commit subjects on this branch use `add(scope): description`.
+`main` contains the running optimized implementation. `legacy` preserves the previous main release and `optimized-v2` records the optimization work. Use focused branches for new development and preserve unrelated changes. Commit subjects on this branch use `add(scope): description`.
 
 Use [testing](testing.md) for verification, [local development](local-development.md) for local services and [deployment](../deploy/jarvis/README.md) for production updates.

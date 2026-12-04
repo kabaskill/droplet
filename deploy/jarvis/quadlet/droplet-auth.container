@@ -4,7 +4,7 @@ Requires=projects-network.service droplet-postgres.service
 After=projects-network.service droplet-postgres.service
 
 [Container]
-Image=localhost/droplet-auth:optimized-v2
+Image=localhost/droplet-auth:main
 ContainerName=droplet-auth
 Pull=never
 Network=projects.network

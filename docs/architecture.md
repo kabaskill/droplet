@@ -1,6 +1,6 @@
 # Architecture
 
-The `optimized-v2` runtime runs on Jarvis using Podman, behind Caddy and Cloudflare. It has a browser application, an API, background import jobs, a database and an identity service. Browsing measurements does not require an account.
+The optimized runtime from `main` runs on Jarvis using Podman, behind Caddy and Cloudflare. It has a browser application, an API, background import jobs, a database and an identity service. Browsing measurements does not require an account.
 
 ```mermaid
 flowchart LR

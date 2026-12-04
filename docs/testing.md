@@ -56,11 +56,13 @@ The auth service requires Node 24 and its own dependencies. Run its type checks 
 
 The integration suite creates disposable accounts and cleans them up when `AUTH_DATABASE_URL` is set. Its admin suite uses database access to bootstrap a synthetic administrator, then checks HTTP authorization, role changes, immediate JWT revocation on disable, audit outcomes, self-lockout and the last-admin database guard.
 
-Against the isolated Jarvis trial, run from its source directory:
+For the deployed public runtime, run from `~/projects/droplet` on Jarvis with its private auth database configuration. These operator tests create temporary accounts/roles and remove their own fixtures:
 
 ```sh
-podman run --rm --network projects --env-file trial.env --read-only --tmpfs /tmp:size=32m -v "$PWD/auth/tests:/app/tests:ro,Z" -e AUTH_TEST_URL=http://127.0.0.1:18010 -e AUTH_TEST_REQUEST_URL=http://droplet-frontend-trial:8080 -e AUTH_TEST_MAIL_URL=http://droplet-mail-trial:8025 localhost/droplet-auth:optimized-v2 node --test tests/integration.test.ts tests/admin.test.ts
+podman run --rm --network projects --env-file ~/services/config/droplet/auth.env --read-only --tmpfs /tmp:size=32m -v "$PWD/auth/tests:/app/tests:ro,Z" -e AUTH_TEST_URL=https://droplet.oguzkabasakal.com localhost/droplet-auth:main node --test tests/integration.test.ts tests/admin.test.ts
 ```
+
+The temporary Jarvis trial/Mailpit stack has been retired. For email recovery tests, use a separate development database/auth instance configured with capture SMTP and set `AUTH_TEST_MAIL_URL` to that capture server. Do not enable public outbound email just to run these tests.
 
 `AUTH_TEST_URL` is the browser origin; the optional request URL routes container requests internally without changing CSRF/callback expectations. The lifecycle suite exercises registration, session restoration, private-place isolation, profile/password changes, CSRF, sign-out and API JWTs. With `AUTH_TEST_MAIL_URL`, it also consumes captured reset/email-change links, checks reset-token reuse fails and verifies old API tokens stop after recovery. Without that URL, email steps are omitted; a passing public smoke test alone does not establish real inbox delivery.
 
