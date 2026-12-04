@@ -20,8 +20,24 @@ from backend.tests.test_water_observations import NOW, water, rain, rain_text, W
 class MemoryCache:
     def __init__(self):
         self.entries = {}
+        self.locks = {}
+    def set(self, key, value, nx=False, px=None):
+        if nx and key in self.locks:
+            return False
+        self.locks[key] = value
+        return True
+    def eval(self, script, count, *args):
+        lock = args[0]
+        token = args[count]
+        if self.locks.get(lock) != token:
+            return 0
+        if count == 2:
+            self.entries[args[1]] = args[count + 2]
+        else:
+            del self.locks[lock]
+        return 1
     def get(self, key):
-        return self.entries.get(key)
+        return self.entries.get(key, self.locks.get(key))
     def setex(self, key, ttl, value):
         self.entries[key] = value
 

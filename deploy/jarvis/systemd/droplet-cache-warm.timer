@@ -1,0 +1,11 @@
+[Unit]
+Description=Keep Droplet popular cities warm every two minutes
+
+[Timer]
+OnCalendar=*-*-* *:0/2:00
+Persistent=true
+RandomizedDelaySec=5
+Unit=droplet-cache-warm.service
+
+[Install]
+WantedBy=timers.target

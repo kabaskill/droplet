@@ -38,10 +38,11 @@ def seed_cache_scopes(session):
 def cache_generation(session, identity):
     version = generation(session)
     if identity[0] == "city":
-        # Catalogue changes advance the global generation. Between those
-        # changes, every nearby observation write strictly increases this sum.
+        # Include membership as well as revisions: removing/moving a station must
+        # invalidate even when the remaining stations happen to have the same sum.
         nearby = session.scalar(text("""
-            SELECT coalesce(sum(s.observation_generation),0)::bigint
+            SELECT md5(coalesce(string_agg(s.id || ':' || s.observation_generation::text,
+                                          ',' ORDER BY s.id),''))
             FROM discovery_locations p JOIN discovery_stations s
                 ON ST_DWithin(s.geom::geography,p.geom::geography,150000)
             WHERE p.id=:place AND s.active

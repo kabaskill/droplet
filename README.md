@@ -13,6 +13,6 @@ The optimized runtime from `main` is live at [droplet.oguzkabasakal.com](https:/
 - [API](docs/api.md)
 - [Testing](docs/testing.md)
 
-Data comes from PEGELONLINE, DWD and UBA. React renders the interface; FastAPI serves stored data; systemd timers launch short-lived Python imports; PostgreSQL/PostGIS stores measurements, geography and accounts; Redis caches public views; Better Auth handles sessions and credentials.
+Data comes from PEGELONLINE, DWD and UBA. React renders the interface; FastAPI serves stored data; systemd timers launch short-lived Python imports; PostgreSQL/PostGIS stores measurements, geography and accounts; Redis caches public views and warms 20 cities selected by population and recent visits; Better Auth handles sessions and credentials.
 
 See [architecture history and compatibility](docs/architecture-assessment.md) before changing retained upgrade helpers. Use [Jarvis deployment](deploy/jarvis/README.md) for release updates and [operations](deploy/jarvis/operations.md) for monitoring.

@@ -1,3 +1,4 @@
+import { recordCityVisit } from "@/services/city-visits"
 import { useI18n } from "@/i18n/use-i18n"
 import { DisplayPreferences } from "@/i18n/DisplayPreferences"
 import { useEffect, useRef, useState, type ReactNode } from "react"
@@ -115,6 +116,9 @@ function CityWorkspace() {
     },
   })
   const refreshPlace = path === "/" || path === "/trends" ? cityId : null
+  useEffect(() => {
+    if (refreshPlace) recordCityVisit(refreshPlace)
+  }, [refreshPlace])
   const refreshVisible = !!refreshPlace && refresh.variables === refreshPlace
   const save = useMutation({
     mutationFn: ({

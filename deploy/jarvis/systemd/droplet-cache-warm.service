@@ -1,0 +1,14 @@
+[Unit]
+Description=Droplet popular-city cache warming
+Requires=droplet-postgres.service
+Wants=droplet-redis.service
+After=droplet-postgres.service droplet-redis.service
+
+[Service]
+Type=oneshot
+ExecStartPre=-/usr/bin/podman rm --force --ignore droplet-cache-warm
+ExecStart=/usr/bin/podman run --rm --name droplet-cache-warm --network projects --env-file %h/services/config/droplet/backend.env --memory 384m --cpus 1 --read-only --tmpfs /tmp:rw,nodev,nosuid,size=32m localhost/droplet-backend:main python -m backend.cli warm-cache
+ExecStop=-/usr/bin/podman stop --ignore --time 10 droplet-cache-warm
+ExecStopPost=-/usr/bin/podman rm --force --ignore droplet-cache-warm
+TimeoutStartSec=3min
+TimeoutStopSec=15

@@ -7,7 +7,6 @@ from itertools import batched
 from sqlalchemy import text
 
 from backend.platform.catalog import POLLUTANTS
-from backend.repositories.environment import invalidate
 from backend.services.environment_contracts import digest
 
 TOPICS = {"water_level": "water", "precipitation": "rainfall", "temperature": "temperature",
@@ -64,7 +63,13 @@ def store_catalog(session, source, stations, now):
             VALUES(:id,:name,:source,:river,ST_SetSRID(ST_MakePoint(:lon,:lat),4326),
                 CAST(:products AS jsonb),:now,:active,CAST(:metadata AS jsonb))
             ON CONFLICT (id) DO UPDATE SET name=excluded.name,river=excluded.river,geom=excluded.geom,
-                products=excluded.products,checked_at=excluded.checked_at,active=excluded.active,metadata=excluded.metadata
+                products=excluded.products,checked_at=excluded.checked_at,active=excluded.active,metadata=excluded.metadata,
+                observation_generation=discovery_stations.observation_generation + CASE WHEN
+                    ROW(discovery_stations.name,discovery_stations.river,discovery_stations.geom,
+                        discovery_stations.products,discovery_stations.active,discovery_stations.metadata)
+                    IS DISTINCT FROM ROW(excluded.name,excluded.river,excluded.geom,
+                        excluded.products,excluded.active,excluded.metadata)
+                    THEN 1 ELSE 0 END
         """), params)
         for dataset, options in item.datasets.items():
             register_metrics(session, station, dataset, options)
@@ -75,7 +80,6 @@ def store_catalog(session, source, stations, now):
         session.execute(text("UPDATE discovery_stations SET active=false WHERE source=:source AND checked_at<:now"),
                         {"source": source, "now": now})
 
-    invalidate(session, families=[])
 
 
 def register_metrics(session, station, dataset, metrics):

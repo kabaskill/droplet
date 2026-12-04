@@ -71,3 +71,7 @@ curl -fsS -H 'Range: bytes=0-15' -D - https://droplet.oguzkabasakal.com/api/disc
 The archive request must return 206. Check city selection, source inspection, Trends, registration/sign-in, saved places and account editing in the browser. Refresh reloads stored data; it does not fetch UBA/DWD/river data on demand. Check provider publication times before treating a dated measurement as an importer failure.
 
 The 4 December verification exercised the full backend suite, isolated PostGIS regressions, test-email account recovery and public HTTPS account/admin workflows. Exact sampled resources and job outcomes are recorded in [runtime validation](../../docs/runtime-validation.md). [Testing](../../docs/testing.md) provides reproducible test commands.
+
+## Popular-city cache
+
+The two-minute `droplet-cache-warm.timer` runs a short-lived container and is also triggered after successful ingestion. Use `podman exec droplet-backend python -m backend.cli cache-status` to inspect the selected 20 municipalities, visit counts and Redis memory/evictions. See [caching operations and tests](../../docs/caching.md#operations-and-verification).

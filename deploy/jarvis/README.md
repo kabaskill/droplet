@@ -4,7 +4,7 @@ The public site at [droplet.oguzkabasakal.com](https://droplet.oguzkabasakal.com
 
 ## Services and paths
 
-Persistent containers are the frontend, one-process FastAPI API, Better Auth, PostgreSQL/PostGIS and a bounded Redis read cache. Three systemd timers start temporary ingestion containers. There is no separate worker, scheduler or task broker. The public proxy sends Droplet requests to the frontend, which routes `/api/*` to FastAPI and `/auth/*` to Better Auth.
+Persistent containers are the frontend, one-process FastAPI API, Better Auth, PostgreSQL/PostGIS and a bounded Redis read cache. Three systemd timers start temporary ingestion containers; a two-minute cache timer warms the 20 selected municipalities in another temporary container. There is no separate worker, scheduler or task broker. The public proxy sends Droplet requests to the frontend, which routes `/api/*` to FastAPI and `/auth/*` to Better Auth.
 
 The production checkout is `~/projects/droplet` on `main`. Private production configuration lives in `~/services/config/droplet/{backend,auth,postgres}.env`; maps remain under `~/services/data/droplet/maps`. Quadlets live in `~/.config/containers/systemd/`, timers and job templates in `~/.config/systemd/user/`.
 
@@ -48,7 +48,7 @@ systemctl --user daemon-reload
 systemctl --user restart droplet-postgres.service droplet-redis.service
 systemctl --user restart droplet-auth.service droplet-backend.service
 systemctl --user restart droplet-frontend.service
-systemctl --user enable --now droplet-sync-{pegelonline,uba,dwd}.timer
+systemctl --user enable --now droplet-sync-{pegelonline,uba,dwd}.timer droplet-cache-warm.timer
 ```
 
 On an existing installation, prefer restarting only components whose image/configuration changed. Quadlets' `WantedBy=default.target` starts persistent services with the user manager; ensure user lingering is enabled for unattended operation.
@@ -60,3 +60,5 @@ Run the [operations checks](operations.md#verification), including a real source
 ## Recovery
 
 Use a previously tested image only if it supports the current schema and auth configuration. The retired identity/worker images and their unused storage have been removed; they are not a supported fallback. If database recovery is needed, restore a verified current backup into a separate database and test it before replacing live data. Never assume a destructive downgrade restores lost data.
+
+See [public city caching](../../docs/caching.md) for seed cities, adaptive visit ranking, rebuild coordination and invalidation.

@@ -1,6 +1,7 @@
 [Unit]
 Description=Droplet FastAPI
-Requires=projects-network.service droplet-postgres.service droplet-redis.service
+Requires=projects-network.service droplet-postgres.service
+Wants=droplet-redis.service
 After=projects-network.service droplet-postgres.service droplet-redis.service
 
 [Container]

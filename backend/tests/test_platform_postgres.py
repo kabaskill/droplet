@@ -118,6 +118,70 @@ class PlatformPostGISTests(unittest.TestCase):
                 correction.rollback()
             self.assertEqual(inserted, version("near"))
 
+    def test_catalogue_semantics_and_membership_invalidate_only_affected_cities(self):
+        from dataclasses import replace
+        with self.sessions() as session:
+            for id, lon in (("near", 13.4), ("far", 7)):
+                session.execute(text("""
+                    INSERT INTO discovery_locations(id,name,aliases,search_name,municipality,district,
+                        state,ags,population,geom,release_id)
+                    VALUES(:id,:id,'{}',:id,'','','','',0,ST_SetSRID(ST_MakePoint(:lon,52.5),4326),'test')
+                """), {"id": id, "lon": lon})
+            fixture = Station(self.station.split(":", 1)[1], "Station fixture", 52.52, 13.405,
+                              {self.dataset: ("precipitation",)})
+            version = lambda id: cache_generation(session, ["city", "bundle-v2", id])
+            before, far = version("near"), version("far")
+            store_catalog(session, "dwd", [fixture], DAY + HOUR)
+            self.assertEqual(before, version("near"))
+            store_catalog(session, "dwd", [replace(fixture, name="Renamed")], DAY + HOUR)
+            renamed = version("near")
+            self.assertNotEqual(before, renamed)
+            self.assertEqual(far, version("far"))
+            store_catalog(session, "dwd", [replace(fixture, active=False)], DAY + HOUR)
+            removed = version("near")
+            self.assertNotEqual(renamed, removed)
+            store_catalog(session, "dwd", [replace(fixture, longitude=7)], DAY + HOUR)
+            self.assertEqual(removed, version("near"))
+            self.assertNotEqual(far, version("far"))
+
+    @unittest.skipUnless(os.getenv("DROPLET_TEST_REDIS_URL"), "Requires isolated Redis")
+    def test_visits_are_deduplicated_and_warm_set_uses_municipality_demand(self):
+        from redis import Redis
+        from backend.cache.popularity import record_visit, warm_places
+        cache = Redis.from_url(os.environ["DROPLET_TEST_REDIS_URL"])
+        self.addCleanup(cache.close)
+        with self.sessions() as session:
+            for id, ags, name in (("bkg:berlin", "11000000", "Berlin"),
+                                  ("bkg:city", "99999999", "Visited city"),
+                                  ("bkg:district", "99999999", "District")):
+                session.execute(text("""
+                    INSERT INTO discovery_locations(id,name,aliases,search_name,municipality,district,
+                        state,ags,population,geom,release_id)
+                    VALUES(:id,:name,'{}',:name,'Visited city','','',:ags,0,
+                        ST_SetSRID(ST_MakePoint(13.4,52.5),4326),'test')
+                """), {"id": id, "ags": ags, "name": name})
+            # No eligible demand: start with population seeds.
+            self.assertEqual("Berlin", warm_places(session)[0][0]["name"])
+            for _ in range(3):
+                token = str(uuid4())
+                self.assertTrue(record_visit(session, "bkg:city", token, redis=cache))
+                self.assertFalse(record_visit(session, "bkg:district", token, redis=cache))
+            self.assertFalse(record_visit(session, "missing", str(uuid4()), redis=cache))
+            selected, _ = warm_places(session)
+            self.assertEqual(("Visited city", 3), (selected[0]["name"], selected[0]["visits"]))
+            with patch("backend.api.discovery_routes.session_scope", self.sessions), \
+                    patch("backend.cache.environment.client", return_value=cache):
+                overview = self.client.get("/api/discovery/locations/bkg:city?topic=all").json()
+                water = self.client.get("/api/discovery/locations/bkg:city?topic=water").json()
+                self.assertEqual("miss", overview["meta"]["cache"])
+                self.assertEqual("hit", water["meta"]["cache"])
+                self.assertEqual(overview["topics"]["water"]["stationIds"],
+                                 [row["id"] for row in water["stations"]])
+                self.assertEqual(3, session.scalar(text("SELECT visits FROM city_visit_days WHERE ags='99999999'")))
+            # Demand outside the rolling window must no longer displace the seed.
+            session.execute(text("UPDATE city_visit_days SET day=CURRENT_DATE-7 WHERE ags='99999999'"))
+            self.assertEqual("Berlin", warm_places(session)[0][0]["name"])
+
     def test_assessment_uses_current_revision_and_respects_withdrawal(self):
         from datetime import UTC, datetime
         end = datetime.now(UTC).replace(minute=0, second=0, microsecond=0)

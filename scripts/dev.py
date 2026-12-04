@@ -54,6 +54,20 @@ def timers(action):
         else:
             subprocess.run(['systemctl', '--user', action, unit + '.timer', unit + '.service'], check=False)
 
+    unit = 'droplet-dev-cache-warm'
+    if action == 'start':
+        exists = subprocess.run(['systemctl', '--user', 'is-active', '--quiet', unit + '.timer']).returncode == 0
+        if not exists:
+            subprocess.run([
+                'systemd-run', '--user', '--collect', '--unit=' + unit,
+                '--on-calendar=*-*-* *:0/2:00', '--timer-property=Persistent=true',
+                '--property=Type=oneshot', '--property=TimeoutStartSec=3min',
+                '--working-directory=' + str(ROOT), sys.executable, '-m', 'backend.cli',
+                '--env-file', str(ROOT / '.env.local'), 'warm-cache',
+            ], check=True)
+    else:
+        subprocess.run(['systemctl', '--user', action, unit + '.timer', unit + '.service'], check=False)
+
 
 def start():
     subprocess.run(COMPOSE + ['up', '-d', '--wait', '--remove-orphans'], cwd=ROOT, check=True)

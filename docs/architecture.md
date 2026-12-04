@@ -47,3 +47,5 @@ flowchart LR
 - `deploy/jarvis`: production images, service definitions, backfill units and operations guides.
 
 Read [system design](system-design.md) for runtime behavior and [architecture history and compatibility](architecture-assessment.md) for the legacy boundary.
+
+See [public city caching](caching.md) for shared topic snapshots, adaptive warming of 20 municipalities, anonymous demand counts and version-checked invalidation.

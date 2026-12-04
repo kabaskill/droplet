@@ -1,12 +1,14 @@
-import json
 import os
 from datetime import UTC, datetime
 from pathlib import Path
 from fastapi import APIRouter
+from pydantic import BaseModel
+from uuid import UUID
 from fastapi.responses import FileResponse
 from backend.api.errors import fail
 from backend.api.map_routes import map_router
-from backend.cache.environment import cached_view
+from backend.cache.cities import TOPICS, city_snapshot, project_snapshot
+from backend.cache.popularity import record_visit
 from backend.platform.discovery import air_history as read_air_history, air_source_status
 from sqlalchemy import text
 from backend.models.database import session_scope
@@ -15,14 +17,23 @@ from backend.repositories.discovery import (
     location,
     station_rows,
     evaluate_stations,
-    rank_stations,
-    summarize_topics,
-    snapshot_expiry,
 )
 
 discovery_router = APIRouter(prefix="/api/discovery", tags=["Place discovery"])
 discovery_router.include_router(map_router)
-TOPICS = ("water", "discharge", "rainfall", "temperature", "air")
+
+
+class CityVisit(BaseModel):
+    sessionId: UUID
+
+
+@discovery_router.post("/locations/{place_id}/visit", status_code=204)
+def visit(place_id: str, body: CityVisit):
+    if len(place_id) > 100:
+        fail(400, "invalid_place")
+    with session_scope() as session:
+        record_visit(session, place_id, str(body.sessionId))
+
 
 
 @discovery_router.get("/search")
@@ -47,24 +58,8 @@ def place(place_id: str, topic: str = "water", metadata: str = ""):
             return dict(place=p)
         now = datetime.now(UTC)
 
-        def build_snapshot():
-            stations = evaluate_stations(station_rows(session, place_id), now)
-            data = summarize_topics(stations, TOPICS) if topic == "all" else rank_stations(stations, topic)
-            area = session.scalar(text("""
-                SELECT ST_AsGeoJSON(ST_SimplifyPreserveTopology(geom,0.0002))
-                FROM discovery_areas WHERE id=:ags
-            """), {"ags": p["ags"]})
-            return dict(data=data, boundary=json.loads(area) if area else None,
-                        validUntil=snapshot_expiry(stations, now).isoformat())
-
-        snapshot, cache = cached_view(
-            session, ["city", "v1", place_id, p["releaseId"], topic], build_snapshot, now=now,
-            expires_at=lambda value: datetime.fromisoformat(value["validUntil"]),
-        )
-        data = snapshot["data"]
-        # Ranking is valid until the next transition. Ages and pollutant states
-        # still advance on hits, and run status can change without a new reading.
-        evaluate_stations(data["stations"], now)
+        snapshot, cache = city_snapshot(session, p)
+        data = project_snapshot(snapshot, topic, now)
         checks = session.execute(text("""
             SELECT DISTINCT ON (source_id) source_id, started_at, finished_at, status
             FROM source_runs WHERE mode='sync' ORDER BY source_id, started_at DESC

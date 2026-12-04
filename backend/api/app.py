@@ -54,7 +54,7 @@ def create_app() -> FastAPI:
                   docs_url="/api/docs", openapi_url="/api/openapi.json")
     app.add_middleware(ResponseHeaders)
     origins = [origin.strip() for origin in os.getenv("CORS_ORIGINS", "http://localhost:5173").split(",")]
-    app.add_middleware(CORSMiddleware, allow_origins=origins, allow_methods=["GET", "PUT", "DELETE"],
+    app.add_middleware(CORSMiddleware, allow_origins=origins, allow_methods=["GET", "POST", "PUT", "DELETE"],
                        allow_headers=["Authorization", "Content-Type", "Range"])
 
     @app.exception_handler(HTTPException)
@@ -84,7 +84,7 @@ def create_app() -> FastAPI:
     @app.get("/readyz", tags=["Operations"])
     def readyz():
         with session_scope() as session:
-            session.execute(text("SELECT PostGIS_Version(), (SELECT backfill FROM synchronization_windows LIMIT 1), (SELECT observation_generation FROM discovery_stations LIMIT 1)"))
+            session.execute(text("SELECT PostGIS_Version(), (SELECT backfill FROM synchronization_windows LIMIT 1), (SELECT observation_generation FROM discovery_stations LIMIT 1), (SELECT visits FROM city_visit_days LIMIT 1)"))
         return {"status": "ready"}
 
     app.include_router(api_router)

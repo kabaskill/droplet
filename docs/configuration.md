@@ -7,7 +7,7 @@ Copy the root [.env.example](../.env.example) to `.env.local` for local developm
 - `DATABASE_URL`: SQLAlchemy PostgreSQL URL using `postgresql+psycopg`. PostGIS and pg_trgm are required.
 - `AUTH_DATABASE_URL`: PostgreSQL URL for Better Auth using `postgresql`, without the SQLAlchemy driver suffix.
 - `DATABASE_POOL_SIZE` and `DATABASE_MAX_OVERFLOW`: default to 2 and 1 per API/job process.
-- `REDIS_URL`: optional public-view cache. Jobs do not depend on Redis.
+- `REDIS_URL`: optional public-view cache and anonymous visit deduplication. Source ingestion does not depend on Redis. The separate cache warmer uses it; see [caching](caching.md).
 - `GERMANY_PMTILES_PATH`: readable tile archive; the Jarvis API mounts it at `/app/maps/germany.pmtiles`.
 - `POSTGRES_PASSWORD`: local Compose database bootstrap password; keep it consistent with the connection URLs. Changing it does not reset an existing database.
 

@@ -30,10 +30,30 @@ def main():
             command.add_argument("--years", type=int, choices=range(1, 6), default=1)
             command.add_argument("--end", type=datetime.fromisoformat,
                                  help="Explicit timezone-qualified end for a backfill")
+    commands.add_parser("warm-cache")
+    commands.add_parser("cache-status")
     status = commands.add_parser("status")
     status.add_argument("--source", choices=ADAPTERS)
     args = parser.parse_args()
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")
+    if args.command in {"warm-cache", "cache-status"}:
+        from backend.cache.popularity import warm_cache, warm_places
+        if args.command == "warm-cache":
+            result = warm_cache(session_scope)
+        else:
+            with session_scope() as session:
+                places, missing = warm_places(session)
+            result = dict(cities=[{k: p[k] for k in ("id", "name", "municipalityName", "ags", "visits")} for p in places], missing=missing)
+            from backend.cache.environment import client
+            from redis.exceptions import RedisError
+            try:
+                memory = client().info("memory")
+                result["redis"] = {key: memory[key] for key in ("used_memory", "used_memory_dataset", "maxmemory")}
+                result["redis"]["evicted_keys"] = client().info("stats")["evicted_keys"]
+            except RedisError:
+                result["redis"] = {"status": "unavailable"}
+        print(json.dumps(result, indent=2, ensure_ascii=False))
+        return int(result.get("status") == "unavailable" or bool(result.get("missing")))
     if args.command == "status":
         with session_scope() as session:
             rows = session.execute(text("""

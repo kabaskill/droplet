@@ -1,5 +1,13 @@
 # Changelog
 
+## 4 December 2026 — adaptive public city cache
+
+- Warm 20 municipalities from Germany's population ranking, adapting to seven days of anonymous city selections.
+- Share city snapshots across topics; coordinate rebuilds with expiring Redis leases and refresh ahead of expiry.
+- Invalidate on nearby observation/catalogue changes while preserving caches after unchanged imports. Validate map badge generations too.
+- Run warming in short-lived systemd jobs; retain PostgreSQL fallback and bounded Redis memory.
+
+
 ## Weather schedule correction — 4 December 2026
 
 - Moved DWD archive checks from 03:45/15:45 to 11:30/15:30 Europe/Berlin. The early-morning check ran before the daily weather files were published, leaving newer observations uncollected until the afternoon.
