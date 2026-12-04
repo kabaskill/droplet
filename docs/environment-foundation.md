@@ -64,7 +64,7 @@ The two station tables use the same provider-qualified ID but serve different re
 
 ## User data
 
-`saved_places` uses the composite key `(user_subject, region_id)`. The API keeps the historical field name `regionId` for city IDs. Updates are serialized per subject in PostgreSQL so setting a default clears that user's previous default. Keycloak stores credentials; the application database stores place choices.
+`saved_places` uses the composite key `(user_subject, region_id)`. The API keeps the historical field name `regionId` for city IDs. Updates are serialized per subject in PostgreSQL so setting a default clears that user's previous default. Better Auth stores hashed credentials and sessions in the application PostgreSQL database; place choices remain subject-scoped.
 
 ## Schema compatibility
 

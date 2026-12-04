@@ -1,6 +1,6 @@
 # Development scope
 
-Droplet 0.2.0 is deployed on Jarvis. The architecture transition and initial source backfills are complete. This page describes the available app and work that can be evaluated next.
+The `optimized-v2` runtime is deployed on Jarvis. Its Better Auth transition, scheduled ingestion and initial source backfills are complete. This page describes the available app and work that can be evaluated next.
 
 ## Available now
 
@@ -10,6 +10,8 @@ The backend stores observations and revisions, tracks coverage, schedules source
 
 ## Work to evaluate separately
 
+- Production email delivery/recovery alternatives and monitoring.
+- A more timely current-weather feed in addition to the daily DWD archives.
 - Longer compatible history where supported, with explicit coverage and station metadata.
 - Performance of national imports and repeated historical assessment queries under measured load.
 - Further reduction of compatibility code after checking schema initialization, upgrade and restore dependencies.
@@ -27,6 +29,6 @@ flowchart LR
     Document --> Commit[Make a logical commit]
 ```
 
-`main` contains the released architecture; `droplet-v2` has been merged. Use focused branches for new development and preserve unrelated changes. Commit subjects use forms such as `add(frontend): create trends route` or `fix(backend): adjust source refresh schedule`.
+`optimized-v2` contains the running optimized implementation and remains unmerged into `main`. Use focused branches for new development and preserve unrelated changes. Commit subjects on this branch use `add(scope): description`.
 
 Use [testing](testing.md) for verification, [local development](local-development.md) for local services and [deployment](../deploy/jarvis/README.md) for production updates.

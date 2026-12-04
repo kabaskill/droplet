@@ -2,7 +2,7 @@
 
 Droplet shows environmental measurements near places in Germany. It explains recent changes, shows the station behind each reading, and provides history when records are available.
 
-These pages describe Droplet 0.2.0 on `main`, deployed on Jarvis on 29 November 2026. The initial source backfills completed by 30 November 2026.
+These pages describe `optimized-v2`, deployed on Jarvis on 4 December 2026 and awaiting merge into `main`. The existing weather database and completed historical imports are retained.
 
 ## Start here
 
@@ -21,7 +21,9 @@ These pages describe Droplet 0.2.0 on `main`, deployed on Jarvis on 29 November 
 - [Water and weather](measured-water-weather.md): measurement meanings and aggregation.
 - [Sources](environmental-source-register.md): enabled providers, attribution and coverage limits.
 - [Map discovery](map-discovery.md): place search, station selection and map assets.
-- [Sign-in](sign-in.md): Keycloak, email sign-in, private data and the login theme.
+- [Sign-in](sign-in.md): Better Auth, sessions, private data and administration.
+- [Scheduled ingestion](ingestion.md): timers, recent imports, backfills and resource limits.
+- [Runtime validation](runtime-validation.md): measured checks on Jarvis.
 - [Localization and appearance](localization.md): language, formatting and theme conventions.
 - [Testing](testing.md): frontend, backend and database checks.
 - [Architecture history and compatibility](architecture-assessment.md): the completed transition and retained upgrade helpers.

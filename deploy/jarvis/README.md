@@ -1,63 +1,62 @@
 # Jarvis deployment
 
-Droplet 0.2.0 is running at [droplet.oguzkabasakal.com](https://droplet.oguzkabasakal.com/). It was deployed on 29 November 2026 using Podman and the existing Caddy/Cloudflare routing. The initial source backfills completed by 30 November. See [operations](operations.md) for paths, service status and backfill management.
+The public site at [droplet.oguzkabasakal.com](https://droplet.oguzkabasakal.com/) runs the `optimized-v2` runtime as of 4 December 2026. This branch is deployed for validation and has not been merged into `main`. The existing weather database and geographic assets were retained.
 
-## Running services
+## Services and paths
 
-The Quadlets in [quadlet](quadlet/) define the frontend, FastAPI backend, Celery worker and scheduler, PostgreSQL/PostGIS, Redis and Keycloak. The application images use the `0.2.0` tag. Services share the existing `projects.network`; Caddy routes `/api/*` to the backend, `/auth/*` to Keycloak and other paths to the frontend without stripping prefixes.
+Persistent containers are the frontend, one-process FastAPI API, Better Auth, PostgreSQL/PostGIS and a bounded Redis read cache. Three systemd timers start temporary ingestion containers. There is no separate worker, scheduler or task broker. The public proxy sends Droplet requests to the frontend, which routes `/api/*` to FastAPI and `/auth/*` to Better Auth.
 
-The database and Redis were reset for this release without creating a database backup. Keycloak accounts were retained; old measurements and saved places were not imported. The old measurement volume is no longer available for rollback. This was a one-time reset, not the normal update procedure.
+The deployed branch source is `~/projects/droplet-optimized-trial`. Private production configuration lives in `~/services/config/droplet/{backend,auth,postgres}.env`; maps remain under `~/services/data/droplet/maps`. Quadlets live in `~/.config/containers/systemd/`, timers and job templates in `~/.config/systemd/user/`.
 
-## Configuration and assets
+The isolated trial containers remain available on loopback ports 18010 (app) and 18025 (Mailpit), reached through the laptop SSH tunnel. Their private environment is `trial.env` in the branch source directory. They read shared weather tables and use the restricted `droplet_optimized_test` schema for accounts/saves; production uses public auth tables. Keep those database search paths and issuers separate.
 
-The deployed environment files are under `~/services/config/droplet/`. The [backend](backend.env.example), [PostgreSQL](postgres.env.example) and [Keycloak](keycloak.env.example) examples describe their settings. Keep the database password and connection URL consistent. Preserve the existing realm, subjects and issuer settings when updating Keycloak.
+## Build and configure
 
-The frontend gets sign-in configuration from the API at runtime. Keycloak uses the Droplet login theme with email/password sign-in. External identity providers are disabled. See [configuration](../../docs/configuration.md) and [sign-in](../../docs/sign-in.md).
-
-Maps and geographic import files are under `~/services/data/droplet/`. The backend mounts the PMTiles directory at `/app/maps`; the place index is already imported. [Map setup](../../docs/map-discovery.md) explains how to replace these assets when needed.
-
-## Build images
-
-Run from `~/projects/droplet` on Jarvis:
+From the reviewed branch checkout:
 
 ```sh
-podman build -f deploy/jarvis/backend.Dockerfile -t localhost/droplet-backend:0.2.0 .
-podman build -f deploy/jarvis/frontend.Dockerfile -t localhost/droplet-frontend:0.2.0 .
-podman build -f infrastructure/keycloak.Dockerfile -t localhost/droplet-keycloak:0.2.0 .
+podman build -f deploy/jarvis/backend.Dockerfile -t localhost/droplet-backend:optimized-v2 .
+podman build -f deploy/jarvis/auth.Dockerfile -t localhost/droplet-auth:optimized-v2 .
+podman build -f deploy/jarvis/frontend.Dockerfile -t localhost/droplet-frontend:optimized-v2 .
 ```
 
-These are the current release tags. Use new tags for a later release and update its Quadlets together. Keep the previous working images until the update is verified.
+Use the [backend](backend.env.example), [auth](auth.env.example) and [database](postgres.env.example) templates. Generate a private random auth secret and keep it stable. Public `BETTER_AUTH_URL` is `https://droplet.oguzkabasakal.com`; the API issuer is that origin plus `/auth`. Public account email remains disabled pending a delivery decision. [Configuration](../../docs/configuration.md) explains the settings.
 
-## Update the application
+## Install or update
 
-Normal updates preserve the database, Redis and Keycloak volumes. Review schema changes and take any required recovery copies before applying them.
-
-1. Sync the reviewed release in `~/projects/droplet` and build its images with Podman. For the latest `main`, first confirm the checkout has no local changes, then run:
+Review schema compatibility and take appropriate database recovery copies before future schema changes. An image update must not reset volumes. Suspend timers and stop any active ingestion services before a database maintenance window:
 
 ```sh
-git -C ~/projects/droplet switch main
-git -C ~/projects/droplet pull --ff-only origin main
-```
-2. Stop application writes before applying schema changes:
-
-```sh
-systemctl --user stop droplet-scheduler.service droplet-worker.service droplet-frontend.service droplet-backend.service
-podman run --rm --network projects --env-file ~/services/config/droplet/backend.env localhost/droplet-backend:0.2.0 alembic upgrade head
+systemctl --user stop droplet-sync-{pegelonline,uba,dwd}.timer
+systemctl --user stop droplet-sync@{pegelonline,uba,dwd}.service
 ```
 
-3. Copy the release's Quadlets into `~/.config/containers/systemd/`, reload systemd and start the application:
+Apply both application and authentication migrations using the new images:
 
 ```sh
+podman run --rm --network projects --env-file ~/services/config/droplet/backend.env localhost/droplet-backend:optimized-v2 python -m alembic upgrade head
+podman run --rm --network projects --env-file ~/services/config/droplet/auth.env localhost/droplet-auth:optimized-v2 node src/migrate.ts
+```
+
+Install the service definitions and timers. The committed timers use defaults; render replacements with `scripts/ingestion_timers.py --env-file <private-settings> --output <directory>` when overriding schedules.
+
+```sh
+mkdir -p ~/.config/containers/systemd ~/.config/systemd/user
+cp deploy/jarvis/quadlet/* ~/.config/containers/systemd/
+cp deploy/jarvis/systemd/* ~/.config/systemd/user/
 systemctl --user daemon-reload
-systemctl --user start droplet-backend.service droplet-frontend.service droplet-worker.service droplet-scheduler.service
+systemctl --user restart droplet-postgres.service droplet-redis.service
+systemctl --user restart droplet-auth.service droplet-backend.service
+systemctl --user restart droplet-frontend.service
+systemctl --user enable --now droplet-sync-{pegelonline,uba,dwd}.timer
 ```
 
-Use the new release's image tag in the migration command. Restart Keycloak when its image or theme changes. Do not replace its realm or user storage as part of an application update.
+A PostgreSQL restart can stop dependent trial services too; restart their auth, API and frontend if that environment is installed. On an existing installation, prefer restarting only components whose image/configuration changed. Quadlets' `WantedBy=default.target` starts persistent services with the user manager; ensure user lingering is enabled for unattended operation.
 
-4. Run the [operations checks](operations.md#verification). Verify API readiness inside the backend container, the public API and city readings, map range responses, Trends and the email sign-in flow. Keep initial backfill services disabled unless another historical import is intended.
+Import [site.Caddyfile](site.Caddyfile) inside the existing public Caddy site, replacing only Droplet's handler. Preserve the external HTTPS scheme and hostname. Validate the complete configuration before restarting/reloading the outer proxy. Do not expose auth/database/cache container ports publicly.
+
+Run the [operations checks](operations.md#verification), including a real source job, public session/API checks, saved places and a map range request. Initial historical backfill services remain disabled; timers perform incremental work.
 
 ## Recovery
 
-For an image-only regression, stop the affected services, select the previous compatible image tags in their Quadlets, reload systemd and restart them. A previous image must support the current schema.
-
-For database recovery, use a verified backup of the current database and restore into a separate volume first. The November 2026 reset did not leave a backup of the earlier measurement database. Do not assume a destructive Alembic downgrade can recover it. [Testing](../../docs/testing.md#schema-and-recovery-checks) describes restore verification.
+Use a previously tested image only if it supports the current schema and auth configuration. The retired identity/worker images and their unused storage have been removed; they are not a supported fallback. If database recovery is needed, restore a verified current backup into a separate database and test it before replacing live data. Never assume a destructive downgrade restores lost data.

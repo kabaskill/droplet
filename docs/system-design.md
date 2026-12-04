@@ -58,10 +58,10 @@ Snapshots expire after at most ten minutes, or sooner at a freshness transition.
 ## Failure behavior
 
 - **Provider failure:** keep existing observations; record failed or partial work. Readings can become stale.
-- **Redis failure:** public city reads bypass the cache. Background jobs still need a working broker to receive tasks.
+- **Redis failure:** public city reads bypass the cache; ingestion continues independently.
 - **Database failure:** the API returns a temporary-unavailable error; it does not fabricate readings.
 - **Missing map archive:** the basemap endpoint returns 503. Search and measurements can still work.
-- **Keycloak failure:** public browsing remains independent; sign-in and private operations may fail.
+- **Better Auth failure:** public browsing remains independent; sign-in and private operations may fail.
 - **Missing history or changed station metadata:** show gaps or omit unsupported comparisons.
 
 See [API limits](api.md), [evidence rules](environmental-evidence-contract.md) and [local operations](local-development.md).

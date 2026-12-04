@@ -1,56 +1,73 @@
 # Jarvis operations
 
-Droplet 0.2.0 was deployed on 29 November 2026. The measurement database and Redis were replaced with fresh volumes at the owner's request, without creating a database backup. Keycloak accounts were preserved. Caddy and Cloudflare routing were retained.
+The public `optimized-v2` runtime was activated on 4 December 2026. Better Auth and systemd ingestion jobs replace the retired identity and task-queue services. The branch is still separate from `main`. The measurement database was retained.
 
 ## Files and services
 
-- Project: `~/projects/droplet`.
-- Configuration: `~/services/config/droplet/{backend,postgres,keycloak}.env`.
-- Maps and import inputs: `~/services/data/droplet/{maps,geography}`.
-- Build logs: `~/services/data/droplet/operations`.
-- Podman Quadlets: `~/.config/containers/systemd/droplet-*`.
-- Backfill unit: `~/.config/systemd/user/droplet-backfill@.service`.
+- Source: `~/projects/droplet-optimized-trial`.
+- Production configuration: `~/services/config/droplet/{backend,auth,postgres}.env`.
+- Maps and geography: `~/services/data/droplet/{maps,geography}`.
+- Quadlets: `~/.config/containers/systemd/droplet-*`.
+- Timers/templates: `~/.config/systemd/user/droplet-sync*` and `droplet-backfill@.service`.
+- Persistent public containers: `droplet-{frontend,backend,auth,postgres,redis}`.
+- Temporary job containers: `droplet-sync-<source>`; removed automatically after exit.
 
-The source checkout is `~/projects/droplet`; `~/services/` holds configuration, persistent assets and operation logs. There is no second application checkout under `services`.
+The trial services have `-trial` suffixes and a separate account schema. They intentionally remain running for testing. Mailpit is trial-only; public account emails are disabled.
 
-The backend, frontend and Keycloak images use the `0.2.0` tag. PostgreSQL uses PostGIS 16; Redis supports the cache and Celery broker. Containers share the existing `projects` network. The regular scheduler imports recent readings on the configured source schedules.
-
-## Initial backfills
-
-All three initial source backfills completed successfully by 30 November 2026. Their services are now disabled. A cleanup error caused redundant reruns after successful container removal; the service now uses `podman stop --ignore` so an already-removed container does not trigger a retry. The regular worker and scheduler remain active.
-
-Each source service first imports recent readings, then requests one year of history. Jobs run independently of SSH, retry failures after ten minutes and resume committed backfill windows. PEGELONLINE only supplies its available recent window, approximately 31 days. Upstream gaps remain missing data.
+## Scheduled imports
 
 ```sh
-systemctl --user status droplet-backfill@{pegelonline,dwd,uba}.service
+systemctl --user list-timers --all 'droplet-sync*'
+systemctl --user status droplet-sync@uba.service
+journalctl --user -u droplet-sync@uba.service -n 50 --no-pager
+systemctl --user start droplet-sync@uba.service
+podman exec droplet-backend python -m backend.cli status --source uba
+```
+
+An inactive one-shot service with `Result=success` after completion is normal. Timers must remain active. Read the source-run result as well as the systemd exit status; provider gaps can leave old readings despite a successful import. For current observation timestamps, query the station API or inspect PostgreSQL. [Ingestion](../../docs/ingestion.md) explains schedules, locks, retries and recovery.
+
+Systemd retries a failed job after ten minutes. To retry immediately, use `systemctl --user restart droplet-sync@<source>.service`. Do not launch parallel copies to bypass the source lock.
+
+To inspect running-job resources:
+
+```sh
+podman stats --no-stream
+podman ps --filter name=droplet-sync
+```
+
+No ingestion container should remain between jobs. The service's own `MemoryPeak` is not a measurement of the separate Podman container cgroup. PostgreSQL/cache memory and the retained test stack are separate from ingestion memory.
+
+## Historical imports
+
+Initial one-year backfills completed by 30 November 2026. They are not enabled at boot. To request another backfill, run an explicit CLI command or start a backfill instance:
+
+```sh
+systemctl --user start droplet-backfill@dwd.service
 journalctl --user -u droplet-backfill@dwd.service -f
-podman exec droplet-backend python -m backend.cli status
 ```
 
-After a source finishes successfully, disable its initial backfill service so a later reboot does not request another year. Keep the regular worker and scheduler running.
+The template first syncs recent readings, then resumes/requests a year of history. It retries failures after ten minutes; stop it to cancel. Do not enable completed initial backfills for automatic startup. For a fixed 1–5 year range, use `backend.cli backfill --source <source> --years <n> --end <offset-qualified-time>` in an appropriately configured job container. PEGELONLINE only exposes its available recent interval; unsupported history stays unavailable.
+
+## Authentication
 
 ```sh
-systemctl --user disable droplet-backfill@dwd.service
+podman exec droplet-auth node -e "fetch('http://127.0.0.1:13000/readyz').then(async r=>{console.log(r.status,await r.text());if(!r.ok)process.exit(1)})"
+curl -fsS https://droplet.oguzkabasakal.com/api/auth/config
+curl -fsS https://droplet.oguzkabasakal.com/auth/get-session
 ```
 
-To resume a failed source immediately:
-
-```sh
-systemctl --user restart droplet-backfill@dwd.service
-```
-
-To install the backfill template on another deployment, copy `systemd/droplet-backfill@.service` to `~/.config/systemd/user/`, run `systemctl --user daemon-reload`, then enable the selected source instances. The template expects the service names, network and environment paths above.
+An anonymous session returns null. A protected API request without a token returns 401. Account registration/login, session renewal, sign-out and private places should be checked together. Administrators open `/admin` directly; grant access using the bootstrap CLI only after creating the account. See [sign-in](../../docs/sign-in.md).
 
 ## Verification
 
 ```sh
 podman ps --format '{{.Names}} {{.Status}}'
 podman exec droplet-backend python -c "import urllib.request; print(urllib.request.urlopen('http://127.0.0.1:5000/readyz').status)"
-curl -fsS https://droplet.oguzkabasakal.com/api/auth/config
-curl -fsS https://droplet.oguzkabasakal.com/api/v1/coverage
+curl -fsS https://droplet.oguzkabasakal.com/api/v1/metrics
+curl -fsS 'https://droplet.oguzkabasakal.com/api/discovery/search?q=Darmstadt'
 curl -fsS -H 'Range: bytes=0-15' -D - https://droplet.oguzkabasakal.com/api/discovery/basemap.pmtiles
 ```
 
-The archive request should return `206`. Check search, a city's readings, Trends and email sign-in in the browser. The initial backfills are complete. For any later import, inspect its source-run status; container health alone does not prove completion.
+The archive request must return 206. Check city selection, source inspection, Trends, registration/sign-in, saved places and account editing in the browser. Refresh reloads stored data; it does not fetch UBA/DWD/river data on demand. Check provider publication times before treating a dated measurement as an importer failure.
 
-A future database reset requires an explicit decision to discard data. Normal image updates keep volumes and run Alembic migrations. See the [deployment guide](README.md) for upgrades that preserve data.
+The 4 December verification exercised the full backend suite, isolated PostGIS regressions, test-email account recovery and public HTTPS account/admin workflows. Exact sampled resources and job outcomes are recorded in [runtime validation](../../docs/runtime-validation.md). [Testing](../../docs/testing.md) provides reproducible test commands.

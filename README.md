@@ -4,7 +4,7 @@ Droplet shows river level, river flow, rainfall, air temperature and air quality
 
 Browsing is public. Sign in to save places, choose a default and manage your profile. The app supports English/German and light/dark themes.
 
-Droplet 0.2.0 is live at [droplet.oguzkabasakal.com](https://droplet.oguzkabasakal.com/). Start with the [documentation index](docs/README.md).
+The `optimized-v2` runtime is live at [droplet.oguzkabasakal.com](https://droplet.oguzkabasakal.com/). Start with the [documentation index](docs/README.md).
 
 - [Run locally](docs/local-development.md)
 - [User flows](docs/user-flows.md)
@@ -13,6 +13,6 @@ Droplet 0.2.0 is live at [droplet.oguzkabasakal.com](https://droplet.oguzkabasak
 - [API](docs/api.md)
 - [Testing](docs/testing.md)
 
-Data comes from PEGELONLINE, DWD and UBA. React renders the interface; FastAPI serves stored data; Celery imports observations; PostgreSQL/PostGIS stores measurements and geography; Redis supports jobs and caching; Keycloak handles accounts.
+Data comes from PEGELONLINE, DWD and UBA. React renders the interface; FastAPI serves stored data; systemd timers launch short-lived Python imports; PostgreSQL/PostGIS stores measurements, geography and accounts; Redis caches public views; Better Auth handles sessions and credentials.
 
 See [architecture history and compatibility](docs/architecture-assessment.md) before changing retained upgrade helpers. Use [Jarvis deployment](deploy/jarvis/README.md) for release updates and [operations](deploy/jarvis/operations.md) for monitoring.

@@ -1,32 +1,39 @@
 # Configuration
 
-Use root [.env.example](../.env.example) as the template for local `.env.local`. The development launcher loads it for the API, worker, scheduler and Compose. Direct Python and Alembic commands require exported settings; see [local development](local-development.md).
+Copy the root [.env.example](../.env.example) to `.env.local` for local development. The launcher loads it for the API, authentication service, Compose and transient ingestion timers. Keep real credentials out of Git and image builds.
 
-The frontend calls the same-origin `/api` path. Sign-in settings come from `/api/auth/config` at runtime. No frontend environment file or build-time Keycloak settings are needed. `VITE_API_PROXY_TARGET` optionally changes the development proxy target; its default is `http://127.0.0.1:15000`.
+## Database and cache
 
-## Required settings
+- `DATABASE_URL`: SQLAlchemy PostgreSQL URL using `postgresql+psycopg`. PostGIS and pg_trgm are required.
+- `AUTH_DATABASE_URL`: PostgreSQL URL for Better Auth using `postgresql`, without the SQLAlchemy driver suffix.
+- `DATABASE_POOL_SIZE` and `DATABASE_MAX_OVERFLOW`: default to 2 and 1 per API/job process.
+- `REDIS_URL`: optional public-view cache. Jobs do not depend on Redis.
+- `GERMANY_PMTILES_PATH`: readable tile archive; the Jarvis API mounts it at `/app/maps/germany.pmtiles`.
+- `POSTGRES_PASSWORD`: local Compose database bootstrap password; keep it consistent with the connection URLs. Changing it does not reset an existing database.
 
-- `DATABASE_URL`: SQLAlchemy PostgreSQL connection URL using the `psycopg` driver. The application needs PostgreSQL with PostGIS and pg_trgm.
-- `REDIS_URL`: cache and default Celery broker/result connection.
-- `AUTH_MODE`: `keycloak` for normal use. `demo` is for isolated development and accepts a fixed demo identity; never enable it on a public deployment.
-- `KEYCLOAK_URL`: Keycloak address reachable by the backend.
-- `KEYCLOAK_PUBLIC_URL`: Keycloak address reachable by the browser and expected token issuer. Include `/auth` when deployed with that relative path.
-- `KEYCLOAK_REALM` and `KEYCLOAK_CLIENT_ID`: existing realm and frontend client.
-- `GERMANY_PMTILES_PATH`: readable Germany tile archive. The local default is `.local-data/maps/germany.pmtiles`; the Jarvis Quadlet sets the mounted path.
+## Authentication
 
-`POSTGRES_PASSWORD` and `KEYCLOAK_ADMIN_PASSWORD` in the local template configure Compose containers. They are separate from the application's connection and sign-in settings. Changing bootstrap passwords does not reset existing accounts or volumes.
+- `AUTH_MODE=better-auth`: normal authentication. `demo` is only for isolated development.
+- `BETTER_AUTH_URL`: external application origin, such as `https://droplet.oguzkabasakal.com`.
+- `BETTER_AUTH_SECRET`: random secret of at least 32 characters. Keep it stable across restarts.
+- `AUTH_ISSUER`: external origin followed by `/auth`.
+- `AUTH_JWKS_URL`: backend-reachable `/auth/jwks` endpoint, such as `http://droplet-auth:13000/auth/jwks`.
+- `CORS_ORIGINS`: allowed browser origins; local default is `http://localhost:5173`.
+- `SMTP_URL` and `AUTH_EMAIL_FROM`: enable the auth service's email transport when both are set.
+- `AUTH_EMAIL_ENABLED`: API/UI flag for email recovery and email changes; set true only when the auth transport is configured. Public delivery is currently disabled.
 
-## Optional settings
+The frontend calls same-origin `/api` and `/auth` paths. `/api/auth/config` supplies runtime auth mode and email capability. Local Vite proxies default to API port 15000 and auth port 13000; `VITE_API_PROXY_TARGET` and `VITE_AUTH_PROXY_TARGET` override them. No auth settings are baked into the frontend build.
 
-- `CORS_ORIGINS`: comma-separated browser origins; defaults to `http://localhost:5173`.
-- `CELERY_BROKER_URL` and `CELERY_RESULT_BACKEND`: override `REDIS_URL` only when separate Redis connections are needed.
-- `DROPLET_PEGELONLINE_SCHEDULE`, `DROPLET_DWD_SCHEDULE`, `DROPLET_UBA_SCHEDULE`: minute, hour and day-of-week fields in Europe/Berlin. Defaults are in the root template.
-- `CONTAINER_HOST`: optional Podman service socket for local infrastructure commands.
+## Schedules
 
-Restart application processes after changing settings. An existing frontend build picks up auth settings on page reload because configuration comes from the API.
+`DROPLET_PEGELONLINE_SCHEDULE`, `DROPLET_UBA_SCHEDULE` and `DROPLET_DWD_SCHEDULE` use minute, hour and weekday fields in Europe/Berlin. Defaults are in `.env.example` and [ingestion](ingestion.md). Production timers are rendered from these settings; changing an environment file alone does not rewrite installed units.
+
+```sh
+.venv/bin/python scripts/ingestion_timers.py --env-file .env.local --output /tmp/droplet-timers
+```
+
+Stop/start the local launcher to reload transient timers. For Jarvis, copy regenerated timers to `~/.config/systemd/user/`, run `systemctl --user daemon-reload` and restart the three timers.
 
 ## Jarvis
 
-Use the [backend](../deploy/jarvis/backend.env.example), [PostgreSQL](../deploy/jarvis/postgres.env.example) and [Keycloak](../deploy/jarvis/keycloak.env.example) templates. The deployed files live under `~/services/config/droplet/`; use the templates when adding settings, with real values kept private. Preserve existing Keycloak identity and storage settings during updates. Follow the [deployment guide](../deploy/jarvis/README.md) when changing services.
-
-Environment files are ignored by Git and container builds. Commit only examples without credentials. Old local environment files removed during the 0.2 cleanup were archived under ignored `.local-backups/pre-merge-env-20261129/`; they are not used by the app.
+Use the [backend](../deploy/jarvis/backend.env.example), [authentication](../deploy/jarvis/auth.env.example) and [PostgreSQL](../deploy/jarvis/postgres.env.example) templates. Private files live under `~/services/config/droplet/`. See [deployment](../deploy/jarvis/README.md) for service installation and the public proxy snippet. `CONTAINER_HOST` can select an existing local Podman service socket when needed for development.

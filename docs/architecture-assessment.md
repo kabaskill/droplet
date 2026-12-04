@@ -1,23 +1,19 @@
 # Architecture history and compatibility
 
-The architecture transition is complete. Droplet 0.2.0 was merged into `main` and deployed on Jarvis on 29 November 2026. FastAPI and the normalized observation store replaced the earlier Flask/measured-water application. [Architecture](architecture.md) and [system design](system-design.md) describe the running system.
+Droplet 0.2.0 introduced FastAPI and the normalized observation store on 29 November 2026. The `optimized-v2` branch replaces persistent ingestion processes with systemd jobs and replaces the separate heavyweight identity runtime with Better Auth. The optimized runtime is deployed on Jarvis; the branch remains separate from `main` until review and merge.
 
-## Deployment outcome
+## Runtime
 
-Jarvis runs the frontend, API, worker, scheduler, PostGIS, Redis and Keycloak with Podman. The existing Caddy and Cloudflare routes serve [Droplet](https://droplet.oguzkabasakal.com/).
+The public frontend, FastAPI API and Better Auth service share the existing Caddy/Cloudflare route. PostgreSQL/PostGIS stores measurements, geography, accounts and saved places. Redis is an expendable read cache. Timers launch short-lived ingestion containers and no ingestion process remains between runs. See [architecture](architecture.md), [ingestion](ingestion.md) and [operations](../deploy/jarvis/operations.md).
 
-The measurement database and Redis started with fresh volumes. Old application data, including saved places, was not imported. Keycloak accounts and subjects were preserved. No database backup was created for this reset, and the old measurement volume and source release were removed.
+An isolated test frontend/API/auth stack remains available through the SSH tunnel. It reads shared public weather tables, but account and saved-place writes use the `droplet_optimized_test` schema and a restricted database role. Public authentication uses the public auth tables. Test and public issuers differ.
 
-The BKG place index and PMTiles archive were copied to Jarvis. Initial backfills for PEGELONLINE, DWD and UBA completed by 30 November. A container-cleanup error that retriggered successful jobs was fixed; the initial backfill services are disabled. The regular worker and scheduler continue importing recent readings.
+## Compatibility boundary
 
-## Retained for compatibility
+Older water/weather and typed evidence tables, parsers and repository helpers remain where schema initialization, upgrade or restore checks depend on them. These are database compatibility helpers, not an alternative worker runtime. Current reads and source imports use `backend/platform`; router registration is in `backend/api/app.py`, and schedules are in `backend/schedules.py`.
 
-Older water/weather and typed evidence tables, parsers and repository helpers remain where schema initialization, upgrade or restore checks need them. This is compatibility code, not an unfinished production migration. New reads and source imports use `backend/platform`. Router registration is in `backend/api/app.py`; scheduled tasks are registered in `backend/workers/celery_app.py`.
+Alembic revision `0003_backfill_windows` rejects a destructive downgrade. Future schema changes use forward migrations and verified recovery procedures. Historical entries in the changelog describe past releases, not supported deployment choices.
 
-Check these dependencies before removing legacy definitions. Alembic revision `0003_backfill_windows` rejects a destructive downgrade. Future schema changes use forward migrations and tested recovery procedures.
+## Limits
 
-## Current limits
-
-Stored history is uneven. Nearby readings are not city-wide measurements. Requested backfill periods do not guarantee complete provider coverage or enough history for seasonal comparisons. Redis cache loss is recoverable for reads; PostgreSQL stores the permanent measurements and saved places.
-
-See [Jarvis operations](../deploy/jarvis/operations.md) for the deployed paths and service commands, and [deployment](../deploy/jarvis/README.md) for later updates.
+Nearby readings are not city-wide measurements. Source history is uneven and requested backfills do not guarantee complete coverage. Mailpit remains a test email capture tool; public outbound email and monitoring are deferred. A faster weather feed is also separate from changing the job scheduler.
